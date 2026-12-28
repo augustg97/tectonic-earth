@@ -211,6 +211,10 @@ def main():
         os.path.join(FIELDS, "phan_0000_w.webp"), "WEBP", lossless=True, method=6)
     Image.fromarray(np.dstack([enc_old, coast, shelf])).save(
         os.path.join(FIELDS, "phan_0000_wold.webp"), "WEBP", lossless=True, method=6)
+    # A is the drowned valleys' guide (drown_guide.py, 3.22)
+    import drown_guide as _DG
+    for n in ("phan_0000_w.webp", "phan_0000_wold.webp"):
+        _DG.bake_file(os.path.join(FIELDS, n))
     print(f"present: {kept} real lakes rasterized  max depth {depth.max():.0f} m  "
           f"cover {100.0*(mask>0).mean():.2f}% of grid  -> phan_0000_w.webp")
     print(f"  of which {young} are Holocene/glacial and are held back to the "

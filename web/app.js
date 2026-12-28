@@ -357,8 +357,8 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261110-0154';
-const FIELD_V='20261109-320';   // bumped: the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261228-2314';
+const FIELD_V='20261228-322';   // bumped: the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
@@ -1024,6 +1024,7 @@ function initGL(){
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
     uShore:{value:new THREE.Vector4(+(_sq.get('shore')??1),+(_sq.get('beach')??1),+(_sq.get('lake')??1),+(_sq.get('shaa')??1))},   // the shore (3.20): nearshore water, beach and fringe, lakes, the waterline's antialiasing; 0 = the 3.19 drawing
+    uDrown:{value:new THREE.Vector4(+(_sq.get('fjord')??1),+(_sq.get('ria')??1),0,+(_sq.get('drdbg')??0))},   // drowned valleys (3.22): fjords, rias (0 off); z how glacial the age is, set with the climate
     uShoreB:{value:new THREE.Vector4(+(_sq.get('wline')??1),0,+(_sq.get('shdbg')??0),0)},   // ...the waterline from the baked coast distance (0 = 3.17's warp); ?shdbg=1 draws its decision
     uMatOffK:{value:_sq.get('matoff')==='0'?0:1},   // texture rides the crust through an interval (FRAG gMatOff)
     uEroK2:{value:new THREE.Vector4(+(_sq.get('eroB')??1.5),+(_sq.get('eroR')??0.78),+(_sq.get('eroFa')??2.2),+(_sq.get('eroFb')??4.5))},   // erosion relief below the grid (FRAG): 12 km amplitude x old, ratio per finer octave
@@ -3550,6 +3551,8 @@ function bindClimate(f,ageOv,dryOv){
   const A=DATA.timeline[f.i], B=DATA.timeline[f.j], t=f.t;
   const L=(k)=>A[k]+(B[k]-A[k])*t;
   mat.uniforms.uTemp.value=L('temp');
+  /* iceT is -30 in an ice-free age and above about -13 when sheets stand on land */
+  {const k=Math.min(1,Math.max(0,(L('iceT')+24)/11)); mat.uniforms.uDrown.value.z=k*k*(3-2*k);}
   mat.uniforms.uVeg.value=L('veg');
   /* Grasses: present from the Late Cretaceous, ecologically minor until about
      40 Ma, open grassland through the Oligocene and Miocene, C4 savanna from 8.

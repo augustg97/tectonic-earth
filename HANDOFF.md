@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,8 +10,8 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.16 this round (the waterline as a baked distance,
-  shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the round before (the
+- **Read `README.md` first**: §2 working rules, §5.17 this round (fjords and rias), §5.16 the round before (the waterline as a baked distance,
+  shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
@@ -21,7 +21,21 @@ Paste this whole file as the first message of a new session.
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: the shore (3.20, 2026-11-09)
+## The latest round: fjords and drowned river valleys (3.22, 2026-12-28)
+
+The user: "let's do the fjords and drowned river valleys", with a general review of the planet across
+its timeline (a separate document, not in the repo). README §5.17, traps 7.81-7.82.
+
+- `build/drown_guide.py` writes a guide into the ALPHA of every `_w`; `drownedKm()` in `index__FRAG`
+  draws the network from it, over finished ground. Heights, coast distance and climate are untouched.
+- `FIELD_V='20261228-322'`, built with `DATA_V` 20261228-2314 or later (see docs/index.html). Sheets and preview not re-baked: the globe zoom is unchanged (measured).
+- **Made in a cloud session, on a branch.** It had no `data/`, no Mac GPU and no Google Chrome. So
+  these did NOT run: the label plate check, `audit_biomes`, `audit_perf` and the shot-reading audits
+  (`audit_deeptime`, `audit_island_biomes`, `audit_land_grain`); `docs/` was built with
+  `SKIP_AUDIT=1` (which crashed on an undefined `_here`; fixed). Run `python audit_all.py` and look at Norway on the Mac before or after the merge.
+- **Open:** the inlets are generated, not surveyed; no bathymetry behind a click.
+
+## The round before: the shore (3.20, 2026-11-09)
 
 The user, on the live 3.19: "I really like how much we've improved our mountains, deserts, etc., but
 can we improve our coastlines to make them look less flat and a bit more realistic? There is some good
@@ -54,7 +68,7 @@ traps 7.73-7.78.
   README 5.16 (last paragraph but two), trap 7.80. Sheets re-baked; fields unchanged.
 - **Seen, not touched:** the Sahel's ruled edge and straight-sided biome steps in some deep-time
   interiors (100 Ma North America): the palette's khaki-to-forest step (5.15's open item).
-- **Open:** fjords and rias (the erosion relief may not cut below sea level); the protected
+- **Open:** (fjords and rias: done in 3.22) the protected
   features keep the field's own stairs; present-day lake depth is a distance from shore.
 
 ## The round before: wet coasts, clouds that form, trenches that bow (3.19, 2026-09-26)
@@ -337,6 +351,7 @@ registry` for own drawings, then `fix_form_icons.py` if a form pass ran.
 
 ## State right now
 
+- 3.22 (fjords and rias) is on a branch until the user merges it; the merge is the deploy.
 - Last live deploy: **`DATA_V=20261110-0154`**, release 3.21 (lakes in the colour of their era's
   sea, scaled by size; shader and both sheet sets only, fields unchanged; `SHEET_V`/`IMAGERY_V`
   `'20261110a'`, `FIELD_V` still `'20261109-320'`). Before it:

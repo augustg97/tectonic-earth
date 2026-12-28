@@ -126,6 +126,7 @@ if os.environ.get("SKIP_AUDIT") != "1":
             raise SystemExit("build_site: %s failed -- %s (above). SKIP_AUDIT=1 "
                              "overrides." % (_name, _why))
 
+_here = os.path.dirname(os.path.abspath(__file__))   # used below also when SKIP_AUDIT leaves the block above out
 WEB = "../web"
 SITE = "../docs"   # GitHub Pages serves main:/docs natively
 

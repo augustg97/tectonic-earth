@@ -104,7 +104,7 @@ Ten textures per keyframe (138 MB for the timeline). Elevation is AVIF (§7.13);
 | `_e` | elevation | 4096×2048 | signed-sqrt encoded, so precision concentrates near sea level — the coastline is the one contour that must interpolate cleanly. Matches the 6-arc-minute source DEM, so more pixels would only interpolate |
 | `_r` | rainfall | 1536×768 | smooth, so it costs little |
 | `_m` | plate motion | 128×64 | R = east, G = north, B = confidence |
-| `_w` | lake depth | 2048×1024 (4096×2048 at 0 Ma) | lossless. R baked standing water, sqrt-encoded metres; G the **coast as a signed distance**, codes 1–250 over ±32 km about 126, + on land (`coast_edge.py`, §5.16), with 255 alone marking a desiccated basin and 0 "no field"; B the shelf break as a signed distance (`shelf_edge.py`, §5.14) |
+| `_w` | lake depth | 2048×1024 (4096×2048 at 0 Ma) | lossless. R baked standing water, sqrt-encoded metres; G the **coast as a signed distance**, codes 1–250 over ±32 km about 126, + on land (`coast_edge.py`, §5.16), with 255 alone marking a desiccated basin and 0 "no field"; B the shelf break as a signed distance (`shelf_edge.py`, §5.14); A the drowned valleys' guide, 255 none, never under 60 (`drown_guide.py`, §5.17) |
 | `_d` | surface process | 2048×1024 | drainage, substrate, fetch |
 | `_o` | ocean structure | 2048×1024 | R = **crustal age**, log-companded over 0–52° of spreading (190 Myr, the oldest surviving ocean crust); G/B = spreading direction from the age gradient, with confidence in its length |
 | `_v` | displacement | 1024×512 | how far the crust under each pixel moves to the next keyframe, east/north in degrees of great circle, B = divergence (`build_displacement.py`) |
@@ -648,7 +648,21 @@ The user, on 3.19: "can we improve our coastlines to make them look less flat an
 
 **Measured.** Frame time at 2560×1440, four interleaved repeats, old against new: Aegean 10.2 vs 9.9 ms p50, Great Lakes 10.0 vs 9.8, the Carolinas 9.6 vs 9.0 -- inside the harness's noise (§7.64). Both sheet sets re-baked and the preview rebuilt; `FIELD_V`, `SHEET_V`, `IMAGERY_V` bumped.
 
-**Open.** Fjords and rias: a rugged coast is still the smoothed coast bent by a few km, because the erosion relief may not cut below sea level; drowning its valleys near the shore is the structural way to get them and was not attempted. The protected features (capes with inlets, island groups, straits) keep the field's own stairs. The present-day lakes' depth is a distance from their shore, not bathymetry, so the pale margin is the same width in Superior and in Erie. The river threads are GL lines and do not rasterize headless (§7.16): the lake cut-off was checked in the data, not in a picture. The Sahel's ruled edge and the straight-sided biome steps of some deep-time interiors (100 Ma North America) are the palette's khaki-to-forest step, as recorded in §5.15: seen again this round, not touched.
+**Open.** (Fjords and rias were open here; 3.22 draws them, §5.17.) The protected features (capes with inlets, island groups, straits) keep the field's own stairs. The present-day lakes' depth is a distance from their shore, not bathymetry, so the pale margin is the same width in Superior and in Erie. The river threads are GL lines and do not rasterize headless (§7.16): the lake cut-off was checked in the data, not in a picture. The Sahel's ruled edge and the straight-sided biome steps of some deep-time interiors (100 Ma North America) are the palette's khaki-to-forest step, as recorded in §5.15: seen again this round, not touched.
+
+### 5.17 Drowned valleys: fjords and rias (3.22)
+
+The user: "let's do the fjords and drowned river valleys". A rugged coast was the smoothed coast bent by a few km, so Norway, British Columbia and Patagonia were clean curves at every zoom. A fjord is 2–6 km wide on a ~10–20 km grid, so it has to be drawn per pixel; §5.16 expected that to mean letting the erosion relief cut below sea level, which lakes, marsh and the biomes all lean on it never doing. It does not: the water is drawn over finished ground, as a lake is, and no elevation, coast distance or climate value changes.
+
+**Where: a baked guide** (`build/drown_guide.py`, the alpha of `_w`; RGB untouched). `F = G · (1 − d/90 km)`: d the ground distance to a sea of more than 250,000 km², G how much relief stands behind that stretch of shore (land smoothed at ~25 km, its maximum within ~55 km: 0 under 70 m, 1 over 480 m). G is read at the shore a point drains to, so F only falls inland and a valley cannot be cut off from the sea (§7.81). Its value is how much further a flooded valley may run, its gradient is the way the valleys drain.
+
+**What: a valley network with a sea level in it** (`drownedKm()` in `index__FRAG`). Trunks are one stripe octave of the erosion filter (44 km apart) running down the guide, each flooded to its own head; arms leave them at an acute angle on both sides; on a glaciated coast a second family runs along the shore behind the outermost land, the sounds that make an inside passage. All of it is in the material coordinate, so an inlet rides its crust and holds still through playback. Walls are shaded for a few km either side; water takes the era's sea hue, as lakes do; the coldest inlets carry ice.
+
+**Which kind** is the climate's: fjords where the sea-level temperature is under ~7–12 °C in an age with ice sheets (`uDrown.z`, from the timeline's `iceT`), fading out under a standing ice sheet, where the trough is full of ice; rias elsewhere on hilly, rain-fed coasts, half as strong in an ice-free age, because it is the rise after a glacial that floods river mouths. Seen: today's Norway, Greenland's south, British Columbia, Patagonia; the Gondwanan margin at 300 Ma, Ordovician Gondwana's ice edge at 440 Ma; none on the same latitudes at 90 Ma.
+
+**Checked.** At globe zoom the picture is the same to the noise of a repeat shot (0.003% of pixels), so the sheets were not re-baked (the effect is gone by 7 km a pixel; a sheet texel is 9.8 km). Labrador at 90 Ma: 0.02% of pixels change with it off. 4, 2.5 and 1 Ma and 303, 302 and 301 Ma: the same inlets in the same places. Frame cost over Norway at the closest zoom +0.7 to 2% on a software renderer; a real GPU was not timed. `_w` grows from 39 to 52 MB over 252 files. Knobs: `?fjord= ?ria=` (0 off) and `?drdbg=1` guide, `2` gates, `3` water.
+
+**Open.** The inlets are generated: Sognefjord is not where the atlas has it, and the Chesapeake, on a flat coast, is only what the grid resolves. No bathymetry goes with them, so an inlet reads as dry ground to a click. Fjord lakes inland of the head are not drawn.
 
 ## 6. Build and deploy
 
@@ -712,6 +726,7 @@ python build_arc.py                        # the belt-type alpha of _t for all 2
 python build_preframe.py                   # the Precambrian's own _v, _p and platerot rows from the craton poses (3.17); then rederive_fields.py --ages 545,...,995
 python trench_field.py                     # the trench distance into the alpha of every Phanerozoic and future _f (~4 min; 3.17); --show AGE draws it
 python coast_edge.py                       # the coast distance into the green of every _w (~2 min on 8 workers; 3.20), lossless, R and B untouched; bake_lakes and bake_present_lakes write it themselves. --show AGE draws what it smooths and protects, --stats measures
+python drown_guide.py -j 4                 # the drowned valleys' guide into the alpha of every _w (~2 min on 4 workers; 3.22), RGB untouched; the lake bakes write it themselves; --check, --show AGE
 python reframe_plates.py                   # Merdith's Phanerozoic boundaries onto the terrain's frame (after build_plates_gplates.py, every time)
 python pre_boundaries.py                   # the Precambrian overlay from the craton model (~3 min)
 python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) and web/atlas.webp
@@ -1474,6 +1489,14 @@ The innermost ocean band was a near-white reserved for "the last few metres" -- 
 ### 7.80 True colour for one element of a stylised picture is a mismatch
 
 Deep clear lakes really are near black from orbit, and 3.20 drew them so. But the sea beside them is not drawn in true colour: its level was raised twice on the user's call to a legible bathymetric blue (§5.3), and its hue follows the era. One element at photographic values inside a picture pitched brighter reads as a hole, not as realism -- worst in the Precambrian, where the reference it sits beside is teal. When adding a new kind of something the app already draws, derive its colour from the existing one's (here the sea's hue and shallow tone for the age) and depart from it only by the differences that are real (fresh water, size).
+
+### 7.81 A guide that rises inland strands what follows it
+
+The drowned valleys' guide first took each land point's own relief. Behind a low headland the relief rises inland faster than the distance term falls, so the guide peaked 50 km from the sea and the valleys were flooded in the middle and dry at the mouth: pools of fjord on Gondwana's cape at 440 Ma. Taking the relief from the nearest shore point makes the guide fall all the way inland. If the drawing assumes a field is monotone, build it monotone.
+
+### 7.82 One pixel's slope does not know what coast it is on
+
+The first drowned valleys asked the local slope whether the coast was rugged and which way was up. Every valley has a side that faces inland, so inlets came out as disconnected patches. Character belongs to a stretch of coast; bake it at that scale and let the pixel read it.
 
 ## 8. Sources
 

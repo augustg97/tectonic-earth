@@ -8414,3 +8414,19 @@ design.
 - *River threads in pictures.* GL lines do not rasterize headless; the lake cut-off is a data filter and was not seen rendered.
 
 **3.21 (2026-11-10): the lakes were too dark.** The user, on the live 3.20 at 1000 Ma (a near-black lake on Rodinia beside a teal sea): make them "somewhat consistent with other bodies of water as they change color over time, accounting for size/reflection differences". Cause: 3.20 pitched lakes at true-colour values inside a picture whose sea is a raised bathymetric blue with an era-dependent hue (README 7.80). Fix: base = the sea's hue and shallow tone for the age, x(0.90,1.06,0.92) for fresh water; deep tone x0.88..1.28 by lake size (eight taps on two rings of the lake field); kinds as departures. Two passes: the first (0.62..1.05, a strong blue cut for productive lakes) left small lakes as holes at globe zoom and a bottle-green lake at 1000 Ma. Shots `build/verify/k2_*`.
+
+
+## THE DROWNED VALLEYS ROUND (2026-12-28, 3.22): fjords where ice met the sea, rias where rivers did
+
+**The request.** "let's do the fjords and drowned river valleys."
+
+**What 3.20 thought it needed, and what it did not.** 3.20 left this open because drowning the erosion relief would break "procedural relief may never carve new water". That promise stands: the network is drawn as water over finished ground, so nothing downstream reads a changed height.
+
+**What was tried and failed.**
+- *Ruggedness and direction from the pixel's own slope, reach from the +-32 km coast distance.* Patchy, detached, too short (README 7.82).
+- *A baked guide with each land point's own relief.* Right today, but valleys stranded inland of a low headland at 440 Ma (README 7.81). Now the relief comes from the nearest shore.
+- *Fjord water under thin inland ice.* It now fades from 35% to 85% ice cover.
+
+**What shipped.** README 5.17. Knobs `?fjord= ?ria= ?drdbg=`.
+
+**Not done.** Real fjords by name; bathymetry; the finger lakes above a fjord's head; barrier islands and drowned plains (Chesapeake, Pamlico), which are a flat coast's form and need their own model.
