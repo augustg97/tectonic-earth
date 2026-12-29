@@ -9001,7 +9001,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261229-0401';
+const DATA_V='20261229-1857';
 const FIELD_V='20261228-323';   // bumped: rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -9351,7 +9351,7 @@ function queueUploads(f){
   // And a crossing frame already carries the new frame's label work -- don't
   // stack a speculative upload on the one frame that can least afford it.
   // Instead, spend this one on the OTHER thing the next crossing will need:
-  // the 256x128 CPU elevation raster snapLabel probes against.
+  // the 256x128 CPU elevation raster the cards and click handler read.
   if(f.i!==queueUploads._lf){
     queueUploads._lf=f.i;
     if(typeof elevField==='function'){elevField(Math.max(0,f.i-1));elevField(Math.min(DATA.timeline.length-1,f.j+1));}
@@ -10219,62 +10219,13 @@ function elevAtLL(z,lon,lat){
   const r=Math.min(ELEV_H-1,Math.max(0,Math.round((90-lat)/180*ELEV_H)));
   return z[r*ELEV_W+c];
 }
-const SNAP=new Map();
-function snapLabel(l,fi){
-  // A TRACKED label rides its plate along the real Merdith rotation (`tr`), so
-  // its position is recomputed from the age every frame (smooth, feature-locked)
-  // and only lightly refined onto matching terrain nearby — never flung across
-  // the globe. An UNTRACKED label (deep-Precambrian, authored in its era's frame)
-  // keeps the original wide terrain search, cached per keyframe.
-  const tracked=!!l.tr;
-  const key=l.n+'@'+fi;
-  if(!tracked && SNAP.has(key))return SNAP.get(key);
-  const z=elevField(fi);
-  const base = tracked ? trackPos(l.tr, l.lon, l.lat) : [l.lon, l.lat];
-  let out=base;
-  if(z){
-    // Only seas and oceans belong on water; every other feature type — lakes,
-    // rifts, deserts, forests, ice sheets, basins, plateaus, islands/terranes,
-    // regions, orogens, continents — is a LAND feature and must snap to land.
-    const wantLand=!(l.t==='sea'||l.t==='ocean');
-    // Require a substantial patch, not a single stray pixel.
-    const solid=(lo,la)=>{
-      let hit=0,n=0;
-      for(let dy=-4;dy<=4;dy+=4)for(let dx=-6;dx<=6;dx+=6){
-        const e=elevAtLL(z,((lo+dx+540)%360)-180,Math.max(-88,Math.min(88,la+dy)));
-        n++; if((e>0)===wantLand)hit++;
-      }
-      return hit/n>=0.65;
-    };
-    if(!solid(base[0],base[1])){
-      // Tracked: the plate track already puts the name in the right place, so
-      // only NUDGE onto nearby matching terrain. The radius used to be 24°,
-      // which is ~2600 km at the equator — far enough that a sea whose water had
-      // drained would find the next ocean over and sit there, which is how the
-      // Western Interior Seaway ended up labelled off the southeast US coast.
-      // The paleo-DEM also under-resolves shallow epicontinental seas, so a
-      // "no matching terrain" result is at least as likely to be the DEM's fault
-      // as the track's; staying put is then the honest answer.
-      // Untracked keeps the wide search (to 90°) — a static coord authored in
-      // the present frame really can sit far from where the world moved it.
-      const maxrad=tracked?14:90, astep=tracked?15:10;
-      let best=null;
-      for(let rad=4;rad<=maxrad&&!best;rad+=4){
-        for(let a=0;a<360;a+=astep){
-          const dlon=rad*Math.cos(a*DEG)/Math.max(0.25,Math.cos(base[1]*DEG));
-          const lo=((base[0]+dlon+540)%360)-180;
-          const la=Math.max(-86,Math.min(86,base[1]+rad*Math.sin(a*DEG)));
-          if(solid(lo,la)){best=[lo,la];break;}
-        }
-      }
-      // Tracked keeps its plate position even if terrain disagrees (better than
-      // dropping); untracked drops rather than float a name in open ocean.
-      out = best || (tracked ? base : null);
-    }
-  }
-  if(!tracked){ SNAP.set(key,out); if(SNAP.size>4000)SNAP.clear(); }
-  return out;
-}
+/* Where a name is drawn: its baked track at the displayed age, and nothing else.
+   Until 3.24 this searched the elevation raster for "matching" ground as it drew
+   (14 degrees for a tracked name, 90 for an untracked one) and moved over half
+   the names by more than two degrees at some age, out of sight of every audit.
+   build/label_place.py now settles that choice, once, for a name's whole life;
+   build/audit_label_home.py checks it. Do not add a nudge here. */
+function labelPos(l){return trackPos(l.tr,l.lon,l.lat);}
 function hotspotsNow(){
   const a=state.age;
   return DATA.hotspots.filter(h=>a>=Math.min(h.a0,h.a1)&&a<=Math.max(h.a0,h.a1));
@@ -10286,7 +10237,7 @@ function hotspotsNow(){
    mantle-anchored and stay put while the crust slides past. h.lon/h.lat is the
    present-day position and the fallback. */
 // Interpolate a Merdith track [[age,lon,lat],...] at the current age. Shared by
-// craters/LIPs (featurePos) and now labels (snapLabel), so both ride their plate.
+// craters/LIPs (featurePos) and now labels (labelPos), so both ride their plate.
 function trackPos(tr,lon,lat){
   if(!tr||tr.length<2)return [lon,lat];
   // NOT Math.max(0, ...). That clamp made every future age read the age-0
@@ -10302,10 +10253,14 @@ function trackPos(tr,lon,lat){
   for(let i=0;i<tr.length-1;i++){
     if(a>=tr[i][0]&&a<=tr[i+1][0]){
       const t=(a-tr[i][0])/(tr[i+1][0]-tr[i][0]||1);
-      let lo0=tr[i][1],lo1=tr[i+1][1];
-      if(Math.abs(lo1-lo0)>180){if(lo1>lo0)lo0+=360;else lo1+=360;}  // wrap
-      let lo=((lo0+(lo1-lo0)*t+540)%360)-180;
-      return [lo, tr[i][2]+(tr[i+1][2]-tr[i][2])*t];
+      /* Along the great circle. Interpolating longitude and latitude separately
+         swung a name near a pole through half the map between two keyframes. */
+      const v=[0,0,0];
+      for(const [q,w] of [[tr[i],1-t],[tr[i+1],t]]){
+        const c=Math.cos(q[2]*DEG);
+        v[0]+=w*c*Math.cos(q[1]*DEG); v[1]+=w*c*Math.sin(q[1]*DEG); v[2]+=w*Math.sin(q[2]*DEG);
+      }
+      return [Math.atan2(v[1],v[0])/DEG, Math.atan2(v[2],Math.hypot(v[0],v[1]))/DEG];
     }
   }
   return [lon,lat];
@@ -10627,7 +10582,7 @@ function selectAt(lon,lat,ev){
   const vis=DATA.labels.filter(l=>labelVisible(l));
   const spos=new Map();
   for(const l of vis){
-    const sp=snapLabel(l,fi); if(!sp)continue;
+    const sp=labelPos(l);
     const p=projectLL(sp[0],sp[1]); if(!p.vis)continue;
     spos.set(l,p);
   }
@@ -10725,7 +10680,7 @@ function bearingName(vx,vy){
   return COMPASS[Math.round(b/45)%8];
 }
 function showFeature(l,lon,lat){
-  const at=snapLabel(l,curFrame().i);
+  const at=labelPos(l);
   const useLon=(lon===undefined?at[0]:lon), useLat=(lat===undefined?at[1]:lat);
   $('#infoName').textContent=l.n;
   /* Every type needs an entry. Only four were listed, so the other ten drew the
@@ -11369,8 +11324,7 @@ function layoutLabels(){
   if(state.layers.labels){
     for(const[l,e]of labelEls){
       if(!labelVisible(l)){e.classList.remove('show');continue;}
-      const sp=snapLabel(l,fi);
-      if(!sp){e.classList.remove('show');continue;}
+      const sp=labelPos(l);
       const p=projectLL(sp[0],sp[1]);
       if(!p.vis){e.classList.remove('show');continue;}
       cands.push({e,x:p.x,y:p.y,pri:(PRI[l.t]||40)+(l.w||0)});
@@ -13432,10 +13386,10 @@ function buildLegend(){
   ensureLabels();buildBoundaries();buildRivers();buildHotspots();buildVectors();buildMarkers();buildLegend();buildGmstChart();
   buildEraList();buildScList();buildExtinctionList();buildGlaciationList();buildClimateEventList();buildInterchangeList();markSidebarCurrent();
   /* A handle on the internals. Everything here is derived — label positions
-     are snapped to the elevation field, feature coordinates are back-advected —
+     ride baked tracks, feature coordinates are back-advected —
      so when something does not appear on screen the only way to find out which
      stage dropped it is to be able to call that stage directly. */
-  window.APP={state,DATA,mat,TEXCACHE,snapLabel,projectLL,curFrame,elevField,elevAtLL,   // mat/TEXCACHE: the harness reads uniforms and residency
+  window.APP={state,DATA,mat,TEXCACHE,labelPos,projectLL,curFrame,elevField,elevAtLL,   // mat/TEXCACHE: the harness reads uniforms and residency
               loader:()=>({pending:[..._bmPending.keys()],upQ:_upQ.map(q=>q.k+q.i),missing:[..._bmMissing],frame:_frameNo,
                            mb:Math.round(_texBytes/1048576),hidden:document.hidden,scrubbing:_scrubbing,
                            queued:LOADER.queue.length,active:LOADER.active,stats:{...LOADER.stats},
@@ -13611,7 +13565,7 @@ function buildLegend(){
                   for (const L of cand) {
                     if (drawn >= capS) break;
                     if (!labelVisible(L)) continue;
-                    const sp = snapLabel(L, fi); if (!sp) continue;
+                    const sp = labelPos(L);
                     /* OCCLUSION IS A NORMAL TEST, NOT A DEPTH TEST. z < 1 only
                        says "inside the far plane", which every point on the far
                        side of the globe also satisfies -- so the first version

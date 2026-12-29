@@ -690,6 +690,24 @@ The user, on the review of the planet across its timeline: "I like all of the re
 
 **Checked.** Looked at: 0, 20, 100, 300, 320, 420, 450, 700, 850, 1000 Ma, +150, +250. Both sheet sets and the preview re-baked. Made in a cloud session: no real GPU was timed, and the checks that need `data/` or Google Chrome did not run (HANDOFF).
 
+### 5.19 Every name on its own ground (3.24)
+
+The user: "let's review and ensure that our labels are accurate and accurately placed throughout our timeline. E.g., at 199 Ma, the "Navajo Erg" (desert) is in the middle of the ocean; around the start of the cryogenian, Rodinia's label moves southward and floats before disappearing."
+
+**One place decides where a name stands.** The build tracked a name on its plate, then `snapLabel` in the app moved it again as it was drawn, looking for a patch of the right medium within 14 degrees (tracked) or 90 (untracked). It moved 174 of 340 names by more than two degrees at some age, and no audit could see it. `labelPos()` now draws the baked track and nothing else; `build/label_place.py` is the last word in the build. A name is *crust* (a present-day coordinate riding its plate), a *gap* (the middle of two or more margins), a *ridge* (the nearest drawn axis to the middle of its margins) or *given* (oceans, seeded plateaus, composites). `settle()` then chooses small steps onto the right medium for the whole life of the name at once, by dynamic programming, so it does not twitch.
+
+**Coordinates in `features.LABELS` are present-day ones.** Twenty-four were written where the thing stood in its own era, had no track, and leaned on the 90-degree search: the Navajo and Coconino ergs, the coal forests, the Karoo ice, most Precambrian names. All are now the real place (the Navajo Erg is in Utah).
+
+**Precambrian names ride cratons.** Each block of the generated world is a cut of present-day crust with a pose in `web/platerot.json`, so a present-day coordinate has a Precambrian position (`build/crust_frame.py`). Rodinia rides Laurentia at the Grenville front; it was the middle of the largest landmass, which hopped as the continent broke up. Pannotia rides Amazonia, for the same reason. Pangaea Proxima stays beside Africa.
+
+**Facts corrected with it.** Windows: Navajo Erg 185-201 (carbonate dates of 200.5 and 195.0 Ma, Parrish et al. 2019), Karoo ice to 282 (Griffis et al. 2025), Avalon realm 560-575 (Matthews et al. 2020), Mozambique Ocean to 620, Adamastor Ocean 555-735, Rheic Ocean to 345, Damara Belt 500-545, Argoland 145-165, Anatolide-Tauride Block from 50 (the map draws no ground for it before), Laurentia, Baltica and Siberia back to 700. Duplicate entries for North China, South China and the Kalahari Craton merged. Cards rewritten where they disagreed.
+
+**Where the map has no water.** The elevation model leaves the Eromanga, Bitter Springs, most of the Trans-Saharan, the late Turgai and West Siberian seas and the last of the Nama dry. The name stays on its own crust and the card says so.
+
+**Without `data/`.** `label_tracks_ref.json` holds the pyGPlates tracks of the catalogued points, and `crust_frame` reads the rest from the shipped `_p` fields and `platerot.json`, so `build_labels()` runs in a cloud session. The future half of the tracks is kept from the shipped file there, because it needs the MORVEL file.
+
+**Checked** by `audit_label_home.py`: carry each drawn position back to the present on the plate under it, and compare with the coordinate. 0 findings; every contact map from +210 Myr to 1000 Ma was read by eye.
+
 ## 6. Build and deploy
 
 ```bash
@@ -713,6 +731,7 @@ python audit_all.py --quick   # skip the pyGPlates ones (~2 min)
 | check | baseline | what it catches |
 |---|---|---|
 | `audit_cards` HIGH / MED | 0 / 0 | factual errors, unhedged contested claims, date drift, coverage gaps, anachronistic vocabulary |
+| `audit_label_home` | 0 | a name standing on crust that is not its own, a sea on land or a land name in water without a stated reason, a name sliding against its plate, or an app that moves names again (3.24) |
 | `audit_label_windows` | 2 | a label drawn when the entity it names did not exist |
 | `audit_curated_biota` | 11 exceptions, 0 conflicts | a curated locality the province model would overwrite, or one whose flag disagrees with what it is |
 | `audit_biota` — 14 hard checks | 0 each | per card-age: an organism outside its lifetime, off its crust, outside its own range within a region, under a drawing its classification contradicts, unregistered, or undrawn; a land card with fauna and no flora or the reverse; fewer than four organisms without a stated reason; a label with no home crust; a card missing; land life on ground the DEM draws as deep sea |
@@ -1546,6 +1565,22 @@ Drawn out far enough to read from orbit, the flow noise of the snowball's ice sh
 
 `_p` was written as grey, and one reader took it with `convert("L")`, which is a weighted mean: harmless until G and B meant something else. Read the channel you mean.
 
+### 7.88 A repair at draw time hides the error it repairs
+
+`snapLabel` was written so that a name would never stand on the wrong medium. It succeeded, so a wrong coordinate looked nearly right, moved from frame to frame, and passed every audit that read `labels.json`. Correct positions in the build, where they can be checked, and let the app draw what it is given.
+
+### 7.89 On the right kind of ground is not on its own ground
+
+A desert's name on some other desert passes a land-or-water test, and a name that never jumps passes a motion test. Ask what crust is under it. Tracks can be run backwards: from the drawn position to the present day.
+
+### 7.90 The largest landmass is a different thing at every keyframe
+
+Rodinia, Pannotia and Pangaea Proxima were named at the centroid of the largest landmass. When a continent splits or joins, that centroid leaps (132 degrees for Pannotia at 620 Ma). Name an assembly on the one block that belongs to it all its life.
+
+### 7.91 Longitude is not a distance near a pole
+
+`trackPos` interpolated longitude and latitude separately, so a name at 86 S swept through half the map between two keyframes. It now interpolates along the great circle; craters and lava provinces use the same function.
+
 ## 8. Sources
 
 | role | source |
@@ -1577,7 +1612,7 @@ Drawn out far enough to read from orbit, the flow noise of the snowball's ice sh
 
 - **A small block in a shredded region is below the grid, in any frame.** The Rhodope Massif is the worked example: nine anchors *inside the same massif*, all assigned the same plate, score anywhere from 0.15 to 0.92 on the medium test under **either** rotation model. The spread is the measurement — the answer depends on which texel you land in, not on the reconstruction — so its residual is recorded rather than tuned away.
 
-- **Four labels are authored at coordinates that are water today**, and so are never plate-tracked in any frame: **Gulf of California**, **Red Sea Rift** (both rifts that have already opened into sea), **West Antarctic Rift** (below sea level under ice) and **Kerguelen Microcontinent** (a drowned plateau). `coord_is_present_day()` routes them to `snapLabel`'s terrain search by design — a track follows crust, and a point in open water has no crust to follow. They are correct as authored; the build lists them under "labels left untracked" every run.
+- **Four labels are authored at coordinates that are water today**, which the plate tracker refuses: **Gulf of California**, **Red Sea Rift** (both rifts that have already opened into sea), **West Antarctic Rift** (below sea level under ice) and **Kerguelen Microcontinent** (a drowned plateau). Since 3.24 `label_place.py` carries them on the crust under them (`WET_OK`), so they do move; the build still lists them under "labels left untracked" because that message comes before it.
 - **The oldest ocean crust is capped at 190 Myr, and one basin is probably older than that.** `MAX_CRUST_AGE = 190` is right for the world's ocean floor: everything older has been subducted, which is why the Pacific has no Jurassic floor left. The exception is the deep **eastern Mediterranean** — the Ionian and Herodotus basins may be surviving **Palaeozoic Tethyan floor, 270–340 Ma**, trapped behind the closing of Tethys rather than consumed with it. If so it is by a wide margin the oldest ocean crust on Earth, and this model draws it at 190 Myr like everything else, so it comes out a few hundred metres too shallow and with the wrong fabric age. The dating is contested and the basins are buried under kilometres of Messinian salt, which is part of why. Recorded rather than special-cased: one basin's disputed age is not worth a branch in the depth law.
 
 - **The late Ediacaran draws too little land ice, and that is the price of one reference frame.** `ice_audit` wants 2-10% of land under ice at 570 Ma, for the cool interval after the Gaskiers glaciation; the model draws **0.3%**. It is not the ice model. Pinning the generated Precambrian world to PALEOMAP at the handoff -- so that Siberia and Laurentia stop drifting away from their own names (section 7.14) -- also adopts PALEOMAP's Ediacaran latitudes, and they are tropical: at 570 Ma **60% of all land lies within 30 degrees of the equator and only 7% above 60**, against 46%/16% at 545 and 42%/16% at 650. There is barely any high-latitude land to freeze. The literature figure assumes continents further poleward than this frame puts them. Warming the ice threshold until the number matched would be a compensating error hiding a geography disagreement, so it is recorded instead, and `audit_all` allows exactly this one finding.
