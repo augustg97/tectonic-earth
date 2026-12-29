@@ -1,7 +1,7 @@
 {
   "file": "timeline-preview.webp",
-  "sha256": "2701556ca34ec942e44ce65e5fa159f889630f3dbcdc4974b62afb479d839e92",
-  "bytes": 1755786,
+  "sha256": "37381122c0228c4e53a970274b7625aaaf1116d5f0397a0bd5c156b4861b00b5",
+  "bytes": 1757458,
   "width": 4096,
   "height": 2048,
   "columns": 16,
@@ -37,7 +37,7 @@
     ],
     "sampling": "flippedUVRect assumes createImageBitmap(imageOrientation=flipY), texture.flipY=false. Clamp local sheet UV to its texel centers to avoid neighboring frames."
   },
-  "timelineSHA256": "0cfec8541e27f460c35cf60055743aa84265ee0c930c40b0b6db772d71176628",
+  "timelineSHA256": "91d69a02d91a30f1e1e2e5fdba5f7517b451a8bb8d5300f31a7c39402ba2a668",
   "sourceManifestSHA256": "c1138b952febe7b51a67c566f783697dd0219b3c204e25df78ee3d6019cb8d44",
   "frames": [
     {
@@ -1870,7 +1870,7 @@
       "column": 9,
       "row": 3,
       "source": "phan_0035_s.avif",
-      "sourceSHA256": "6e70673ba069f779ec9b0e25c23577886cc6efad266cc2edafee35e3fc0290bb",
+      "sourceSHA256": "f0d4f7339ed5a428e2f7ed3faac53d743a289f25acffb4dca55f25b2adab9ea6",
       "pixelRect": [
         2304,
         384,
@@ -1902,7 +1902,7 @@
       "column": 10,
       "row": 3,
       "source": "phan_0040_s.avif",
-      "sourceSHA256": "f8f376b23ccda2d0d2cac643270d80043e76c6fb94d3bce51f7cf5ec66c4a507",
+      "sourceSHA256": "b13266794a1edd219e26e5781443ae77e3c5b35bb45f2fe576713d88ef77fe5e",
       "pixelRect": [
         2560,
         384,
@@ -1934,7 +1934,7 @@
       "column": 11,
       "row": 3,
       "source": "phan_0045_s.avif",
-      "sourceSHA256": "adef16601ec009deac8ce76dec824f6f23f3076cb88a6f9c7962ac6c2155a146",
+      "sourceSHA256": "8bb24e9ab3fc07d00215e235e68b8c2775676035ccbb596b0d24eb96ec4d1a1e",
       "pixelRect": [
         2816,
         384,
@@ -1966,7 +1966,7 @@
       "column": 12,
       "row": 3,
       "source": "phan_0050_s.avif",
-      "sourceSHA256": "9c3f6042d16912e84fa9e32d4d05aff7baeddb6f9f2e926e5a3371596eaa35cf",
+      "sourceSHA256": "81600f07c28f040b79f4378fe537d7017f5336f2bcc5de8763eaeaa0a7b6e68c",
       "pixelRect": [
         3072,
         384,
@@ -1998,7 +1998,7 @@
       "column": 13,
       "row": 3,
       "source": "phan_0055_s.avif",
-      "sourceSHA256": "25fbe82da005487e0bd07929bc742f1d20df8692790c24abca2bf34a3ab4ae49",
+      "sourceSHA256": "3cfcb7a6cffb7b13a06fceb032f331284f902a6145084e02e1788b6f18dd5f0c",
       "pixelRect": [
         3328,
         384,
@@ -2030,7 +2030,7 @@
       "column": 14,
       "row": 3,
       "source": "phan_0060_s.avif",
-      "sourceSHA256": "6797ba911d7441d73491d233f56b4e8923ecf5c6b714f147713a84c3bf0206d2",
+      "sourceSHA256": "134fc9af3227dc6047613302eb40ec99e1ee496a56f4a029cf4b284a29b4e789",
       "pixelRect": [
         3584,
         384,
@@ -2062,7 +2062,7 @@
       "column": 15,
       "row": 3,
       "source": "phan_0065_s.avif",
-      "sourceSHA256": "5ff95d2b7178e534a36cd503748135035250d4c183637048ece40ae384a9bed4",
+      "sourceSHA256": "7bd1b889085ee681697ad2ea8b520d9a365d401a15410a662502180130f99d41",
       "pixelRect": [
         3840,
         384,
@@ -2094,7 +2094,7 @@
       "column": 0,
       "row": 4,
       "source": "phan_0070_s.avif",
-      "sourceSHA256": "52c45e44c832fbc128d2a11712bb5e81fb6743bd1a330f4864c013d4e806f495",
+      "sourceSHA256": "1dc6261be3f8bb290857f21a5800b10c99355e316ded84a277c7b8dafd840668",
       "pixelRect": [
         0,
         512,
@@ -2126,7 +2126,7 @@
       "column": 1,
       "row": 4,
       "source": "phan_0075_s.avif",
-      "sourceSHA256": "98cb2a069f9cb177fe42ff9ab741124401c6757daf9955d358759e635bb97378",
+      "sourceSHA256": "efdb6c4902e7e86ef7631d361335cd6d3a1c9eed43061b7f8a9f62a61e0d9ad5",
       "pixelRect": [
         256,
         512,
@@ -2158,7 +2158,7 @@
       "column": 2,
       "row": 4,
       "source": "phan_0080_s.avif",
-      "sourceSHA256": "293e837d64356ed6716deadefb0467b822ecbbf67457eaeae6c19d4e66872b8e",
+      "sourceSHA256": "7ac77eec26485dec8d945147a5f0443249e743f6b4eba85ae719c99b19729076",
       "pixelRect": [
         512,
         512,
@@ -2190,7 +2190,7 @@
       "column": 3,
       "row": 4,
       "source": "phan_0085_s.avif",
-      "sourceSHA256": "84b0547bba3f34ef1fc3e20cd2e1b2aa1c10dfc12dfdd955a7cc7e8252ea91f0",
+      "sourceSHA256": "c57280f7b79af763e8aaa2d279fa89db0a8e9ba9ee53da705fc4dc2c8ad7128d",
       "pixelRect": [
         768,
         512,
@@ -2222,7 +2222,7 @@
       "column": 4,
       "row": 4,
       "source": "phan_0090_s.avif",
-      "sourceSHA256": "e3b32069793cd667e81f666e467e4b6b583b144b5be99b335cb0ffbf275f0e25",
+      "sourceSHA256": "1a8b9a8e6667e2a4d4a8e63c1243f63407bc723c568f1eb98498884ae00b9366",
       "pixelRect": [
         1024,
         512,
@@ -2254,7 +2254,7 @@
       "column": 5,
       "row": 4,
       "source": "phan_0095_s.avif",
-      "sourceSHA256": "8c67c085156cabd7ae296af0b242eac59cfe7c971c19fe23996e585c236c1720",
+      "sourceSHA256": "ffcd3b486daa418162591fa96e792f8e9ab40b8bab297688a5b22179686c0aa6",
       "pixelRect": [
         1280,
         512,
@@ -2286,7 +2286,7 @@
       "column": 6,
       "row": 4,
       "source": "phan_0100_s.avif",
-      "sourceSHA256": "46af4269141918b9497cac7fe68f0bb531f3fba68c858d9601db4a1925995c72",
+      "sourceSHA256": "ddb32c75be64aeae1f27f65c39f36592f4b15ae3fd3bdd407f732789628edfbd",
       "pixelRect": [
         1536,
         512,
@@ -2318,7 +2318,7 @@
       "column": 7,
       "row": 4,
       "source": "phan_0105_s.avif",
-      "sourceSHA256": "c58d6ff295c5747b2f43e0806e5c0de67bcd4944f52072b557ba8d69d0d98656",
+      "sourceSHA256": "c66a8a77387c33c67d0bc77626b8b5e96a4e6359ab5d2526b20c37f9782098dd",
       "pixelRect": [
         1792,
         512,
@@ -2350,7 +2350,7 @@
       "column": 8,
       "row": 4,
       "source": "phan_0110_s.avif",
-      "sourceSHA256": "27e2d8ea38a7185ae83e9b1c3baf3b3c7dbf0f159e94c80f333229ec686613f7",
+      "sourceSHA256": "fbc06fa1fa7d1f36ae2bd754efcc7fc9a999e002fe8a43ff39d3557157383536",
       "pixelRect": [
         2048,
         512,
@@ -2382,7 +2382,7 @@
       "column": 9,
       "row": 4,
       "source": "phan_0115_s.avif",
-      "sourceSHA256": "4e2e546d5a5c1034c95f80f685b13ebe24acd070b839669e51a503f2c032eda8",
+      "sourceSHA256": "68329c741af536187e77f44ccb8baa2c7acce23abf57dffe4f3e04d246be22bc",
       "pixelRect": [
         2304,
         512,
@@ -2414,7 +2414,7 @@
       "column": 10,
       "row": 4,
       "source": "phan_0120_s.avif",
-      "sourceSHA256": "c3b353477e70f12ad593bff80529c2d4cdff5803585d6c18462679680f3a5d2d",
+      "sourceSHA256": "d31790e369f7c835eaacab4e9d9e3c790bede3ac37b2c47880aec0481a49296a",
       "pixelRect": [
         2560,
         512,
@@ -2446,7 +2446,7 @@
       "column": 11,
       "row": 4,
       "source": "phan_0125_s.avif",
-      "sourceSHA256": "55150001c51dfcac62217e824c9c43e4a90e1c80e0eb8c8b633c8d58ecba6e3c",
+      "sourceSHA256": "1d07474cef47910b6e9e94f138f5e0571fdb356cfe7a3c8753cd7421ab9bf11b",
       "pixelRect": [
         2816,
         512,
@@ -5102,7 +5102,7 @@
       "column": 14,
       "row": 9,
       "source": "phan_0540_s.avif",
-      "sourceSHA256": "965c740b7dff5abcd44abec18fc677c536e159ed98d66a7364ac41a610e4c659",
+      "sourceSHA256": "0dd8b34431f91e790abf0307f0381c600a00a558a4cbf629575cdeb752d324b7",
       "pixelRect": [
         3584,
         1152,
@@ -5134,7 +5134,7 @@
       "column": 15,
       "row": 9,
       "source": "pre_0545_s.avif",
-      "sourceSHA256": "be9341f8c20bf3510439bf2678fd32e63a77e016ed4bad60d858c07eda50c845",
+      "sourceSHA256": "e57d0348a17cccc2a621da08ffc9bb051ea78017988af2cabd417fc3e59fffe7",
       "pixelRect": [
         3840,
         1152,
@@ -5166,7 +5166,7 @@
       "column": 0,
       "row": 10,
       "source": "pre_0550_s.avif",
-      "sourceSHA256": "5ed4c08a5459fc92f945bd42c57e8131f3a46c339fd2166a16c7f2dfa7f3ee4d",
+      "sourceSHA256": "574dfdd38ea35890e32a9dd00b3b3966c53b0320c8cfc5aaf6dd8b54ce550c64",
       "pixelRect": [
         0,
         1280,
@@ -5198,7 +5198,7 @@
       "column": 1,
       "row": 10,
       "source": "pre_0555_s.avif",
-      "sourceSHA256": "b861089fb9f36d1019a72633bf175015258da1a15361fa389fde4e044acd3f2e",
+      "sourceSHA256": "cf18f04db198d628b246debc466b3d0c2117632112b12986be87ff0a93563c40",
       "pixelRect": [
         256,
         1280,
@@ -6638,7 +6638,7 @@
       "column": 14,
       "row": 12,
       "source": "pre_0780_s.avif",
-      "sourceSHA256": "9335d350925050904c3e8f2f5c52d0faf14ce1c5bc8c62e355184ac6d4df3dc9",
+      "sourceSHA256": "fc7dcae8efc8c0ccec04b14657a56d4395b802de8a019e0b3a942f6942e5da5a",
       "pixelRect": [
         3584,
         1536,
@@ -6670,7 +6670,7 @@
       "column": 15,
       "row": 12,
       "source": "pre_0785_s.avif",
-      "sourceSHA256": "96131c79439782eedff8b284f6aa5bed654d109a7be73cfe68c6affb89f46a5a",
+      "sourceSHA256": "b3cf1d01ea99d31b73b555e5a5dd2a21e3d0f7efa7ecf06357fcda171ba95bfa",
       "pixelRect": [
         3840,
         1536,
@@ -6702,7 +6702,7 @@
       "column": 0,
       "row": 13,
       "source": "pre_0790_s.avif",
-      "sourceSHA256": "c9254418860b9276be8cbbcb277a1b75b41c86717d14311b4d5475f7bb4664b8",
+      "sourceSHA256": "ffd4f98e075ce11d1e137f354a3ac1c0b598f7db0c1e49bf31d2b177739813ed",
       "pixelRect": [
         0,
         1664,
@@ -6734,7 +6734,7 @@
       "column": 1,
       "row": 13,
       "source": "pre_0795_s.avif",
-      "sourceSHA256": "cc7a2226e674635c12e984b67c9b429abbfe5154b4aff1b1926cefa527642230",
+      "sourceSHA256": "8c57b6875811404a4ed82a3990cb286da3d1632c0e3c383f2c39c9111b790ba3",
       "pixelRect": [
         256,
         1664,
@@ -6766,7 +6766,7 @@
       "column": 2,
       "row": 13,
       "source": "pre_0800_s.avif",
-      "sourceSHA256": "00e4db53f0c619e6718025b992f50ea625bc18e7e0f27fe9af103d73199847e9",
+      "sourceSHA256": "8d5799d0bc643a12d62d932301dbd368d731b687966c4ec39316ea597d2410f9",
       "pixelRect": [
         512,
         1664,
@@ -6798,7 +6798,7 @@
       "column": 3,
       "row": 13,
       "source": "pre_0805_s.avif",
-      "sourceSHA256": "5c8545ff1fd740f7e7bd2f638e199b11729deaec455dfa683235072dc0974488",
+      "sourceSHA256": "d4dcb850cd0e84a59641d0df2790d6cd8041051c39f907ecca231bbcfc13915f",
       "pixelRect": [
         768,
         1664,
@@ -6830,7 +6830,7 @@
       "column": 4,
       "row": 13,
       "source": "pre_0810_s.avif",
-      "sourceSHA256": "e0f1675a754a04ef298fb052007f191e78fa2ea2de8a3fe51786ada69af2ad8f",
+      "sourceSHA256": "7213cdfba15b5f5f8ee7bab03aa3b9ce60bac7f03d9b9f1cfe1b4906dce8a268",
       "pixelRect": [
         1024,
         1664,

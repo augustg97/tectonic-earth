@@ -207,8 +207,8 @@ LABELS = [
     # them from the basin. That is what produced the 75 Ma jump. The seaway is
     # now a clean sequence of phases: Mowry, seaway, Bearpaw, Cannonball.
     ("sea", "Western Interior Seaway", -95, 45, 78, 95),
-    ("sea", "Turgai Strait",         65,  50,   29, 160),
-    ("sea", "Eromanga Sea",         140, -28,   95, 125),
+    ("sea", "Turgai Strait",         64,  50,   33,  97),
+    ("sea", "Eromanga Sea",         141, -27,   97, 125),
     ("orogen", "Cordillera",       -115,  40,   0, 150),
     ("orogen", "Sevier-Laramide",  -108,  42,   55,  95),
     # ---------- Pangaea ----------
@@ -298,7 +298,7 @@ LABELS = [
     ("sea",   "Tornquist Sea",       15,  50,  450, 600),
     ("ocean", "Ural Ocean",          58,  50, 255, 490),
     ("sea",   "Sundance Sea",      -108,  44,  155, 172),
-    ("sea",   "Trans-Saharan Sea",    5,  20,   50, 100),
+    ("sea",   "Trans-Saharan Sea",    4,  16,   50, 100),
     # Ends at 10 Ma, not 3 Ma, because that is where THIS MAP closes it. The
     # last shallow connection really did survive to ~2.8 Ma, but a strait a few
     # tens of km wide is finer than a 20 km global DEM can hold, so a label
@@ -633,7 +633,7 @@ LABELS = [
     ("rift", "West Antarctic Rift", 180, -80, 0, 105),
     # -- seas / marginal basins --
     ("sea", "Gulf of Mexico", -90, 25, 0, 170),
-    ("sea", "West Siberian Sea", 75, 62, 30, 100),
+    ("sea", "West Siberian Sea", 75, 62, 34, 100),
     ("sea", "Tasman Sea", 160, -38, 0, 85),
     ("sea", "South China Sea", 115, 14, 0, 33),
     # -- named mid-ocean ridges (linear features, marked at a mid-point) --
@@ -1170,7 +1170,7 @@ DESCRIPTIONS = {
  "Tornquist Sea": "The narrow sea between Baltica and Avalonia. Its closure was the first stage of the Caledonian collision, before Iapetus itself shut.",
  "Ural Ocean": "The ocean between Siberia and the western continents, and it closed in two stages rather than one. For its first half it separated Siberia from Baltica; after about 423 Ma Baltica was itself part of Laurussia, so the same ocean then lay between Siberia and Laurussia. The Urals rose in the second stage \u2014 Siberia had already welded to Kazakhstania by around 324 Ma, and that combined mass then collided with Laurussia through the Permian, raising the range and closing the last major ocean inside Pangaea by about 250 Ma.",
  "Sundance Sea": "A Jurassic arm of the Arctic reaching south into western North America, leaving the marine shales that underlie the Rocky Mountain foreland.",
- "Trans-Saharan Sea": "A shallow seaway flooding across West Africa during the Cretaceous high-stand, briefly separating the Sahara into islands. This map's elevation model floods it only between about 90 and 75 Ma; outside that the name marks where the water was.",
+ "Trans-Saharan Sea": "A warm sea about 50 metres deep that crossed West Africa from Algeria to Mali and Niger. It advanced and withdrew six times in some 50 million years, and at its widest it met the Gulf of Guinea and left the Hoggar highlands an island. Giant sea snakes and catfish lived along its shores.",
  "Central American Sea": "The open gap between North and South America, and the "
    "last place the Atlantic and Pacific were one ocean at the equator. The volcanic "
    "arc rising through it shoaled the seaway from the Miocene onward, which is where "
@@ -1215,8 +1215,8 @@ DESCRIPTIONS = {
  "Mediterranean (closing)": "Africa's northward push is shutting this basin. In the projection it becomes a suture with mountains, not a sea.",
  "Paratethys": "A brackish inland sea cut off from Tethys as the Alpide mountains rose \u2014 descended from the Peri-Tethys, and at its greatest reaching from the Molasse basin north of the Alps through Vienna, the Carpathians and the Pannonian Basin to the Black, Caspian and Aral seas, its last remnants. Its connections to the ocean were narrow and shallow, so it fell repeatedly into long spells without oxygen; during the Middle Miocene warm peak it grew coral reefs and a fauna found nowhere else, a hotspot that lasted barely three million years before cooling and anoxia ended it.",
  "Western Interior Seaway": "A shallow sea that split North America in two from the Arctic to the Gulf, drowning the continental interior at the Cretaceous sea-level peak.",
- "Turgai Strait": "A north-south seaway flooding western Siberia, separating Europe from Asia for much of the Mesozoic and early Cenozoic. This map's elevation model leaves the strait dry after about 70 Ma, so from then on the name marks where the water was.",
- "Eromanga Sea": "An epeiric sea flooding central Australia during the Cretaceous highstand. This map's elevation model does not flood the basin, so the name stands on dry ground here: it marks where the water was.",
+ "Turgai Strait": "The narrow passage east of the Urals that joined the West Siberian Sea to the seas of Central Asia, and kept Europe's land animals apart from Asia's. Sea creatures were crossing it by about 95 Ma, and it drained near the end of the Eocene, about 34 Ma.",
+ "Eromanga Sea": "A shallow, cool sea that spread south from the Gulf of Carpentaria over inland Australia from about 125 Ma, and was widest near 105 Ma. Its mud now seals the Great Artesian Basin, and its marine reptiles are found as opal at Coober Pedy. By about 95 Ma rivers had filled it in.",
  "Sauk Sea": "The great early-Palaeozoic flooding of Laurentia, laying down sheets of clean quartz sand across a drowned, lifeless continent.",
  "Zechstein Sea": "A hypersaline sea in Pangaea's arid interior that repeatedly evaporated, leaving thick salt beds beneath the North Sea.",
  # continents / terranes
@@ -1352,7 +1352,7 @@ DESCRIPTIONS = {
   "water to drop sea level. Mammoths, horses, bison and people all crossed it.",
  "Bitter Springs Sea": "The shallow epeiric sea across central Australia where the Bitter Springs cherts "
   "formed, preserving microbial cells in three dimensions. Its carbon isotopes swing so "
-  "far between 810 and 780 Ma that the anomaly is used as a global time marker. This map's elevation model does not flood the basin, so the name stands on dry ground here: it marks where the water was.",
+  "far between 810 and 780 Ma that the anomaly is used as a global time marker. The water was so shallow and shut in that thick salt settled out of it.",
  "Boreal Sea": "The cool northern ocean of the Mesozoic, ringed by Siberia, Greenland and Scandinavia. "
   "Its distinctive cold-water faunas are how stratigraphers tell northern rocks from "
   "Tethyan ones.",
@@ -1577,7 +1577,7 @@ DESCRIPTIONS = {
   "Tethys. Its limestones and salt beds record repeated cycles of connection and "
   "evaporation.",
  "Nama Sea": "A shallow shelf sea in southern Gondwana holding the last Ediacaran communities \u2014 and "
-  "the first animals to build mineralised skeletons, just before the Cambrian began. The shelf is drawn dry on this map after 550 Ma, so the name marks where the water was.",
+  "the first animals to build mineralised skeletons, just before the Cambrian began. It filled as mountains rose on two sides of it, and was gone soon after 538 Ma.",
  "Namib": "Arid since the Eocene and hyperarid for much of the Neogene, kept dry by the cold "
   "Benguela current offshore. Its dunes are among the tallest in the world.",
  "Navajo Erg": "A sand sea covering 400,000 square kilometres of western North America in the Early "
@@ -1851,7 +1851,7 @@ DESCRIPTIONS = {
  "Gulf of California": "A young oblique rift where Baja California has been torn from mainland Mexico over the last dozen million years, the spreading having jumped inland from the dying offshore ridge to open a narrow new sea.",
  "West Antarctic Rift": "One of the largest rift systems on Earth, splitting West from East Antarctica and almost wholly buried under ice. Active since the Cretaceous, its stretched crust holds much of West Antarctica below sea level.",
  "Gulf of Mexico": "A marginal ocean basin opened in the Jurassic as North America pulled away from Gondwana. It began as a restricted basin that dried to leave the thick Louann salt, later buried under kilometres of river sediment.",
- "West Siberian Sea": "A vast, shallow sea that flooded the West Siberian lowland through the Late Cretaceous and Palaeogene, linking the Arctic to the Tethys by way of the narrow Turgai Strait. This map draws the lowland dry after about 45 Ma, a little early, so the name then marks where the water was.",
+ "West Siberian Sea": "A vast, shallow sea that flooded the West Siberian lowland through the Late Cretaceous and Palaeogene, linking the Arctic to the Tethys by way of the narrow Turgai Strait. Its opening to the Arctic closed in the middle Eocene, and the rest drained about 34 Ma.",
  "Tasman Sea": "The basin that opened in the Late Cretaceous as the drowned continent of Zealandia rifted away from Australia, spreading new ocean floor for some thirty million years before it stalled.",
  "South China Sea": "The largest marginal sea of the western Pacific, opened by back-arc spreading from the Oligocene into the Miocene as the South China margin stretched and continental blocks slid southward.",
  "Mid-Atlantic Ridge": "The slow-spreading ridge along which the Atlantic has been widening since the Jurassic, adding sea floor to either side a few centimetres a year and tracing the line the continents rifted apart along.",

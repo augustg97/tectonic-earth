@@ -75,7 +75,7 @@ def one(age):
             hi = bf.PRE.precambrian_grid(age, tw=bf.ELEV_W, th=bf.ELEV_H, flood=140.0)
             wq = float(np.clip((age - 540.0) / 20.0, 0, 1))
             wl = float(np.clip((age - 540.0) / 110.0, 0, 1))
-            hi = bf.handoff_blend(G["A_hi"], hi, wq, wl)
+            hi = bf.IS.apply(bf.handoff_blend(G["A_hi"], hi, wq, wl), age)
             save_eo(age, "pre", hi)
         msg = "ok %5d  %.0fs" % (age, time.time() - t0)
     except Exception as ex:                       # report and go on; the census catches it

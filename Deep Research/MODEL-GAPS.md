@@ -8461,4 +8461,6 @@ Checked at the crust each sea covered, every 5 Myr. Wet where a cell stands belo
 | Bitter Springs | 780-812 Ma | all of it (the generated cratons stand high) |
 | Nama | 538-551 Ma | after 550 Ma |
 
-The names stay on their crust and the cards say the water is missing. The repair is in the fields (`epeiric.py`), then a bake of the sheets for those ages.
+**Closed in 3.25** by `build/inland_seas.py` (README §5.20), sheets re-baked at the 30 ages. The Turgai window is now 97-33 Ma.
+
+**Left.** The older seeded seas (Muschelkalk, Zechstein, Sundance and the rest) still go through `epeiric.carve()`, which floods only the middles of its circles where the ground is high; moving them to outlines would give them their real shores.

@@ -53,7 +53,7 @@ def rain_for(age, z, rec):
     lo = PRE.precambrian_grid(age, tw=BF.CLIM_W, th=BF.CLIM_H, flood=140.0)
     A_lo = resample_dem(read_dem(rain_for.idx[rain_for.near540]), BF.CLIM_H, BF.CLIM_W)
     wq = float(np.clip((age - 540.0) / 20.0, 0, 1))
-    return BF.handoff_blend(A_lo, lo, wq)[::-1]
+    return BF.IS.apply(BF.handoff_blend(A_lo, lo, wq), age)[::-1]
 
 
 def main():

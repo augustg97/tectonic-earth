@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,27 +10,36 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.19 this round (labels), §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.20 this round (inland seas), §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.88–7.91 are this round's; 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.92–7.93 are this round's; 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: every name on its own ground (3.24, 2026-12-29)
+## The latest round: the lost inland seas (3.25, 2026-12-29)
+
+README §5.20, traps 7.92-7.93.
+
+- New: `build/inland_seas.py` floods the Eromanga, Trans-Saharan, West Siberian, Turgai, Bitter Springs and Nama seas from outlines in present-day coordinates. `epeiric.carve()` calls it, and so do the Precambrian builders after `handoff_blend`. To add a sea: an outline and a curve in its `SEAS`.
+- 30 keyframes changed (35-125, 540-555, 780-810 Ma): `_e _r _d _x _w _f`, both sheet sets, the preview. `_t _q _m _o _v _p` are as shipped: they come from the plate motions.
+- `rederive_fields.py` and `build_foreland.py` now run without pyGPlates and keep the shipped plate-derived channels.
+- **Made in a cloud session, on a branch:** flooded into the shipped fields. A rebuild from `data/` floods before the mountain relief is added, so its coasts will differ in detail. `audit_biomes`, `audit_perf` and the label plate check did not run.
+- **Open:** the older seeded seas in `epeiric.py` still have the round-falloff shores (MODEL-GAPS).
+
+## The round before: every name on its own ground (3.24, 2026-12-29)
 
 README §5.19, traps 7.88-7.91.
 
 - New: `build/label_place.py` (decides every past position), `build/crust_frame.py` (present to past and back, from shipped files), `build/label_tracks_ref.json`, `build/audit_label_home.py` (in the gate). `snapLabel` is gone from `web/app.js`; `labelPos()` draws the track.
 - To add a name: a present-day coordinate in `features.LABELS`. Water between continents goes in `label_place.GAPS`, a ridge in `RIDGES`. Then `build_labels()`, `build_life()`, `audit_label_home.py`.
 - **Made in a cloud session.** The future halves of the tracks are the shipped ones. On the Mac, run `build_labels()` once with `data/` present and compare: the past should agree within about a degree and the future should be unchanged but for Pangaea Proxima and the Atlantic, Indian and Pacific names. `audit_label_plate` needs pyGPlates and did not run.
-- **Open:** flood the Eromanga, Trans-Saharan, Turgai, West Siberian, Bitter Springs and Nama basins in the elevation fields (MODEL-GAPS). The names are on the right crust; the water is missing.
 
-## The round before: the photoreal round (3.23, 2026-12-28)
+## Before that: the photoreal round (3.23, 2026-12-28)
 
 All eight suggestions of the planet review plus its accuracy list. README §5.18, traps 7.83-7.87.
 

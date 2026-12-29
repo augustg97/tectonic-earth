@@ -177,7 +177,7 @@ Three eras, three sources (`build_fields.py`):
 
 Precambrian coastlines are **generated, not copied**. An earlier version cut cratons out of the modern DEM with lon/lat bounding boxes, which read as rectangles — jittering the edge of a rectangle still leaves a rectangle. Nothing about a 900 Ma coastline is known well enough to trace, so each craton's radius is modulated by three octaves of 3D noise in the craton's own rotating frame.
 
-`epeiric.py` floods the epicontinental seas the 20 km global grid cannot resolve, because otherwise a label describes a sea the map does not show. **The climate solve sees the carved terrain, not the raw DEM** — it did not until July 2026, so every seeded sea changed the coastline without making the air over it any wetter. Feeding it in raises rainfall on land that is still land by 17% at 240 Ma, the deep Pangaean interior by 11%, and the ground within a few cells of the new coast by 13%. Global mean rainfall *falls*, which is not a contradiction: 6% of the grid moved from land, where this model reports rainfall, to sea, where it reports almost none. It carried two — the Trans-Saharan Seaway and the Cannonball Sea — and therefore reached 50–105 Ma and nothing else, which left the interval where the reconstruction is *worst* for shelf sea with no seeded water at all.
+`epeiric.py` and, since 3.25, `inland_seas.py` (§5.20) flood the epicontinental seas the 20 km global grid cannot resolve, because otherwise a label describes a sea the map does not show. **The climate solve sees the carved terrain, not the raw DEM** — it did not until July 2026, so every seeded sea changed the coastline without making the air over it any wetter. Feeding it in raises rainfall on land that is still land by 17% at 240 Ma, the deep Pangaean interior by 11%, and the ground within a few cells of the new coast by 13%. Global mean rainfall *falls*, which is not a contradiction: 6% of the grid moved from land, where this model reports rainfall, to sea, where it reports almost none. It carried two — the Trans-Saharan Seaway and the Cannonball Sea — and therefore reached 50–105 Ma and nothing else, which left the interval where the reconstruction is *worst* for shelf sea with no seeded water at all.
 
 **Measured against Deep Time Maps (Blakey), an independent reconstruction, at 240 Ma we drew 1.8% shallow sea against his 8.0%, and 93% of everything he draws as shelf sea was dry land in ours.** That was also the whole of the +5 to +9 pp land *excess* at 150–240 Ma: never extra continent, always missing sea. Two mechanisms close it.
 
@@ -702,11 +702,34 @@ The user: "let's review and ensure that our labels are accurate and accurately p
 
 **Facts corrected with it.** Windows: Navajo Erg 185-201 (carbonate dates of 200.5 and 195.0 Ma, Parrish et al. 2019), Karoo ice to 282 (Griffis et al. 2025), Avalon realm 560-575 (Matthews et al. 2020), Mozambique Ocean to 620, Adamastor Ocean 555-735, Rheic Ocean to 345, Damara Belt 500-545, Argoland 145-165, Anatolide-Tauride Block from 50 (the map draws no ground for it before), Laurentia, Baltica and Siberia back to 700. Duplicate entries for North China, South China and the Kalahari Craton merged. Cards rewritten where they disagreed.
 
-**Where the map has no water.** The elevation model leaves the Eromanga, Bitter Springs, most of the Trans-Saharan, the late Turgai and West Siberian seas and the last of the Nama dry. The name stays on its own crust and the card says so.
+**Where the map has no water.** The elevation model leaves the Eromanga, Bitter Springs, most of the Trans-Saharan, the late Turgai and West Siberian seas and the last of the Nama dry. The name stays on its own crust and the card says so. (Flooded in 3.25, §5.20.)
 
 **Without `data/`.** `label_tracks_ref.json` holds the pyGPlates tracks of the catalogued points, and `crust_frame` reads the rest from the shipped `_p` fields and `platerot.json`, so `build_labels()` runs in a cloud session. The future half of the tracks is kept from the shipped file there, because it needs the MORVEL file.
 
 **Checked** by `audit_label_home.py`: carry each drawn position back to the present on the plate under it, and compare with the coordinate. 0 findings; every contact map from +210 Myr to 1000 Ma was read by eye.
+
+### 5.20 The lost inland seas (3.25)
+
+The user, asked whether to flood the six basins §5.19 had found dry: "let's merge and fix the basins."
+
+**Why they were dry.** `epeiric.carve()` blends the ground toward a shallow depth under round falloffs, and a blend cannot wet ground much higher than the sea is deep: at +250 m a 110 m sea needs a weight above 0.69. The Trans-Saharan was authored and came out as three ponds. The other five were never authored, and the Precambrian grids never went through `carve()`.
+
+**What replaces it** (`build/inland_seas.py`). A sea is an outline in present-day coordinates, the extent of its marine beds, carried back on its own crust by `crust_frame`. Inside it the regional height is taken out and a shallow floor put in, and the relief that is left stays, damped, as shoals and islands. The shore wanders on noise fixed to the crust, so it is the same shore from keyframe to keyframe. Where a plate boundary cuts the outline the shore stands off the seam. Each sea has a curve of depth and of how far its shore stands outside the outline. It lowers ground and never raises it. Sources are in the module's header.
+
+| sea | wet keyframes | at its widest |
+|---|---|---|
+| Eromanga | 100-125 Ma | 1.6 million km² |
+| Trans-Saharan (Gao, Iullemmeden, the Bornu and Bida arms) | 50-100 Ma | 70 and 95 Ma, round the Hoggar |
+| West Siberian | 35-100 Ma; its Arctic gate 50-95 | with Turgai, over 3 million km² |
+| Turgai, with the Turan plain | 35-95 Ma | |
+| Bitter Springs | 780-810 Ma | 1.6 million km² |
+| Nama | 540-555 Ma | 0.8 million km² at 540 |
+
+**The rain follows.** The climate solve is run on the ground before and after, and only the difference, smoothed, is added to the shipped `_r`, so the anchoring and softening already in it stand. The coasts of the new seas are wetter and greener. Then drainage, lakes, coast distance and foreland (`rederive_fields.py --ages`), and `inland_seas.py --settle` puts the shipped `_d`, `_w` and `_f` back everywhere more than six degrees from new water: re-encoding `_e` moves codes by one all over the world, which is enough to flip a pond on the far side of it.
+
+**Windows.** The Turgai Strait is 97-33 Ma, from 160-29: before the late Cenomanian the name had been standing on a different sea by the Caspian. Eromanga 125-97, West Siberian 100-34. `audit_label_home`'s DRY list is empty.
+
+**Two liberties.** The Bitter Springs Sea drained through the Adelaide Rift; this plate model has a continent against that side of Australia, so its mouth is on the ocean the model does have. At 540 Ma the map has mountains over southern Namibia, and the Nama is cut into them, with its mouth across the Rio de la Plata side.
 
 ## 6. Build and deploy
 
@@ -778,6 +801,7 @@ python reframe_plates.py                   # Merdith's Phanerozoic boundaries on
 python pre_boundaries.py                   # the Precambrian overlay from the craton model (~3 min)
 python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) and web/atlas.webp
 python emulate_fold.py 0 44 58 26 36 z.png  # draw the atlas at (φ, ψ) over a window, no browser
+python inland_seas.py                      # floods the six inland seas into the shipped _e and _r, once (web/inland_seas.json remembers; 3.25), needs no data/; the full build calls it itself. Then rederive_fields.py --ages ..., inland_seas.py --settle OLD_FIELDS
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
 python bake_sheets.py --width 2048         # the lean set the ambient build runs on, into web/sheets2048 (the folder follows the width since 3.20, §7.79)
 ```
@@ -1580,6 +1604,14 @@ Rodinia, Pannotia and Pangaea Proxima were named at the centroid of the largest 
 ### 7.91 Longitude is not a distance near a pole
 
 `trackPos` interpolated longitude and latitude separately, so a name at 86 S swept through half the map between two keyframes. It now interpolates along the great circle; craters and lava provinces use the same function.
+
+### 7.92 A blend toward a shallow floor cannot flood a plain
+
+`z*(1-m) + (-depth)*m` is negative only where `m > z/(z+depth)`. A 100 m sea on ground 250 m up needs 0.71, so a soft footprint floods its middle and nothing else, and its outline is whatever the falloff was. Take the regional height out first, then put the floor in.
+
+### 7.93 Re-encoding a field changes it everywhere
+
+One edited corner of an `_e` means a new AVIF of the whole world, a code step here and there, and every field derived from it with thresholds (lakes, rivulets, coast distance) comes out different on the far side. Compare with the files from before and put back what is nowhere near the edit.
 
 ## 8. Sources
 

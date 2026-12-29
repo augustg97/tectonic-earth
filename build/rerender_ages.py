@@ -18,6 +18,7 @@ from build_frames import index_dems, read_dem
 from render import resample_dem
 import precambrian as PRE
 import epeiric as EP
+import inland_seas as IS
 import paleo_tracks
 
 MAN = os.path.join(OUT, "manifest.json")
@@ -37,7 +38,8 @@ def _pre_grids(age, a_hi, a_lo):
     wq = float(np.clip((age - 540.0) / 60.0, 0, 1))
     # the SAME land-preserving handoff build_fields uses; a straight blend of
     # metres here would quietly put the drowned-continent artefact back
-    return handoff_blend(a_hi, hi, wq), handoff_blend(a_lo, lo, wq)
+    return (IS.apply(handoff_blend(a_hi, hi, wq), age),
+            IS.apply(handoff_blend(a_lo, lo, wq), age))
 
 
 def main(ages):

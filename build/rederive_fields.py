@@ -57,8 +57,14 @@ def main():
     """--future: only the 50 future keyframes (after rebuild_future.py, which
     writes their _t itself); the past's _t and the present-day lakes are
     left alone."""
-    from multiprocessing import Pool
+    from multiprocessing import Pool as _Pool
     global ALL
+    Pool = lambda n: _Pool(min(n, os.cpu_count() or n))
+    try:
+        import pygplates                                       # noqa: F401
+        plates = True
+    except ImportError:
+        plates = False       # _t and _q come from the plate motions: the shipped ones stand
     future_only = "--future" in sys.argv
     if future_only:
         ALL = list(range(-250, 0, 5))
@@ -70,14 +76,15 @@ def main():
     t0 = time.time()
     st = lambda m: print("[%5.0fs] %s" % (time.time() - t0, m), flush=True)
     past = [a for a in ALL if a in PAST]
-    if past:
+    if past and plates:
         with Pool(12) as p:
             p.map(tect, past, chunksize=4)
         st("tectonic _t: %d" % len(past))
     import build_foldphase as BFP, build_drainphase as BDP
-    with Pool(12) as p:
-        q = [r for r in p.map(BFP.bake, ALL, chunksize=4) if r]
-    st("fold coordinates _q: %d" % len(q))
+    if plates:
+        with Pool(12) as p:
+            q = [r for r in p.map(BFP.bake, ALL, chunksize=4) if r]
+        st("fold coordinates _q: %d" % len(q))
     with Pool(12) as p:
         x = [r for r in p.map(BDP.bake, ALL, chunksize=4) if r]
     st("drainage coordinates _x: %d" % len(x))
@@ -101,7 +108,8 @@ def main():
     stale = []
     for a in ALL:
         te = os.path.getmtime(F + stem(a) + "_e.avif")
-        kinds = ("q", "x", "d", "w", "f") + (("t",) if a < 1000 else ())
+        kinds = ("x", "d", "w", "f") + (("q",) if plates else ()) + (
+            ("t",) if a < 1000 and plates else ())
         for k in kinds:
             p = F + stem(a) + "_" + k + ".webp"
             if not os.path.exists(p) or os.path.getmtime(p) < te:

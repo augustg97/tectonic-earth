@@ -42,17 +42,10 @@ def _curve(age, points):
 
 
 SEAS = {
-    # The Trans-Saharan Seaway flooded the Iullemmeden, Malian and Taoudeni
-    # basins, joining Tethys to the Gulf of Guinea and cutting West Africa into
-    # islands. Two high-stands -- the Cenomanian-Turonian and again in the
-    # Paleocene -- with final withdrawal in the Eocene as the basins filled and
-    # the region rose. Footprint anchors are the modern basins.
-    "Trans-Saharan Sea": {
-        "anchors": [(-3.0, 17.5, 550), (2.0, 20.0, 500), (7.5, 16.0, 500),
-                    (6.5, 12.0, 420), (1.0, 14.0, 450), (10.0, 20.0, 400)],
-        "depth": [(50, 0), (55, 55), (60, 110), (66, 130), (75, 95),
-                  (85, 120), (94, 165), (100, 90), (105, 0)],
-    },
+    # The Trans-Saharan Seaway was the first entry here. Blended toward 110 m
+    # under round falloffs it wet three ponds in West Africa and left the rest
+    # dry (+249 m at its label), so it moved to inland_seas.py (3.25), with the
+    # Eromanga, the Turgai Strait, West Siberia, the Bitter Springs and the Nama.
     # The Cannonball Formation: a brief Paleocene arm of the Boreal sea reaching
     # down into the Dakotas, the last time salt water crossed the continent.
     "Cannonball Sea": {
@@ -439,6 +432,8 @@ def carve(z, age, reconstructor=None, verbose=False):
 
     z is (H, W), row 0 = north, spanning the globe. Returns a new grid.
     """
+    import inland_seas as IS
+    z = IS.apply(z, age)
     total = sum(_curve(age, s["depth"]) for s in SEAS.values())
     shelfw = _curve(age, SHELF_WINDOW)
     if total <= 0 and shelfw <= 0:
