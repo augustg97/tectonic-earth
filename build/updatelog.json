@@ -2,6 +2,44 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.23",
+   "date": "28 December 2026",
+   "title": "A more lifelike planet",
+   "summary": "Sunlight, air, plants, rock, sea and ice have all been redrawn, at every age. The globe now has a day side and an atmosphere, forests thin into savanna and desert, bare ancient continents show their rock, and warm shallow seas have reefs and banks.",
+   "sections": [
+    {
+     "name": "Light and air",
+     "items": [
+      "Sunlight falls from one side, the sea reflects the sun, and the atmosphere thickens toward the edge of the globe. The air changes with the age: clearest on Snowball Earth, haziest over the bare continents of a billion years ago.",
+      "When you stop moving, the globe sharpens to full detail after half a second."
+     ]
+    },
+    {
+     "name": "Land",
+     "items": [
+      "Plant cover grades from forest through woodland, savanna and scrub to desert, following rain and warmth. Before grasses evolved, open country is fern and shrub.",
+      "Continents before land plants show granite, red sandstone, dark lava and braided rivers.",
+      "Mountain ranges of the deep past and far future no longer look like mazes, and their valleys are no longer full of water.",
+      "Forest edges no longer follow ruler-straight lines."
+     ]
+    },
+    {
+     "name": "Seas",
+     "items": [
+      "The sea is a truer blue, with pale banks and reefs in warm shallow seas, most of all between 540 and 250 million years ago.",
+      "The sea floor is calmer and more even."
+     ]
+    },
+    {
+     "name": "Ice",
+     "items": [
+      "Snowball Earth now has old blue ice in the tropics, dusty in bands, with snow toward the poles and dry, rocky valleys on tropical land.",
+      "The Tibetan Plateau no longer has an ice sheet 20 million years ago."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.22",
    "date": "28 December 2026",
    "title": "Fjords and drowned river valleys",

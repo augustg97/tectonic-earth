@@ -104,6 +104,17 @@ MARGIN_W = 3.2
 LOBE_AMP = 0.0      # audit runs noise-free; the app perturbs the margin
 
 
+_SNOW = {}
+
+
+def _snowball(age):
+    """The keyframe's uSnowball, from the shipped timeline."""
+    if not _SNOW:
+        for r in json.load(open(os.path.join(FIELDS, "manifest.json"))):
+            _SNOW[int(r["age"])] = float(r.get("snowball", 0.0))
+    return _SNOW.get(int(round(age / 5.0) * 5), 0.0)
+
+
 def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
     """The shader's ice arithmetic, minus the zero-mean noise.
 
@@ -138,6 +149,7 @@ def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
     gmin = np.minimum(np.minimum(t4[0], t4[1]), np.minimum(t4[2], t4[3]))
     mee = np.minimum((0.25 * np.clip(gmac - 500.0, 0, None) + 0.75 * np.clip(gmin - 500.0, 0, None))
                      * 0.0011, 5.5) * np.clip((base + 5.0) / 15.0, 0, 1) * (z >= 0.0)
+    t0sl = base                         # the air at sea level, before the massif warms it
     base = base + mee
     T = base - zp * 0.0058
     r4 = _taps(z, 3.2 / 2048.0 * 180.0)
@@ -168,7 +180,9 @@ def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
     # bare while the mountains beside it were white. Scale it by how close the
     # cell is to its own threshold instead, so it frays the edge and leaves
     # the middle alone.
-    dT = ice_thr - T
+    # 3.23: a sheet needs a cold world under it, not only a high floor
+    k = np.clip((t0sl - 5.0) / 6.0, 0, 1)
+    dT = ice_thr - T - 9.0 * k * k * (3 - 2 * k) * (1.0 - _snowball(age))
     near = np.exp(-(dT * dT) / (2.0 * MARGIN_W * MARGIN_W))
     land_ice = np.clip((dT + lobe * near) / LAND_RAMP, 0, 1) * land
     # Sea ice is PACK ice -- a thin skin, not a sheet -- and it forms more
@@ -188,11 +202,12 @@ def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
     arid = 1.0 - np.clip(rfe / 0.85, 0, 1)
     ela = np.clip((base - (-5.0 - 7.0 * arid)) / 0.0058, 300.0, 6200.0)
     sig = np.minimum(0.55 * np.clip(zp - gmac, 0, None) + 300.0 * rug, 1000.0) * _ss(1500.0, 3200.0, zp)
-    glac = np.clip((zp - ela + 0.8 * sig) / (520.0 + 1.6 * sig) + 0.08, 0, 1) * land
+    zg = zp - np.clip(gmac - 5000.0, 0, None)     # 3.23: no plateau stands above 5 km on average
+    glac = np.clip((zg - ela + 0.8 * sig) / (520.0 + 1.6 * sig) + 0.08, 0, 1) * land
     snowline = ela - 380.0
     snowfall = np.clip(0.30 + 0.70 * _ss(0.015, 0.22, rfe), 0, 1)
-    snowfall = snowfall + (1.0 - snowfall) * np.clip((zp + sig - snowline) / 1100.0, 0, 1) * 0.80
-    snow = np.maximum(np.clip((zp - snowline + sig) / (400.0 + 2.0 * sig), 0, 1) * snowfall, glac)
+    snowfall = snowfall + (1.0 - snowfall) * np.clip((zg + sig - snowline) / 1100.0, 0, 1) * 0.80
+    snow = np.maximum(np.clip((zg - snowline + sig) / (400.0 + 2.0 * sig), 0, 1) * snowfall, glac)
     return land, land_ice, sea_ice, glac, snow, T
 
 

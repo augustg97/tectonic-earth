@@ -31,6 +31,7 @@ import paleo_tracks
 import precambrian as PRE
 import rain_anchor as RA
 import rain_fill as RFILL
+import rain_soften as RS
 
 
 def rain_for(age, z, rec):
@@ -88,6 +89,8 @@ def main():
         # the present-day anchor, exactly as export() applies it
         land_hi = RA.land_mask(zc[::-1], BF.RAIN_H, BF.RAIN_W)
         rain = RA.apply(rain, age, land_hi, BF.RF_MAX)
+        # no ruled shadows (rain_soften.py), then the sea filled from that land
+        rain = RS.apply(rain, land_hi, zc[::-1], age)
         rain = RFILL.apply(rain, land_hi)
         r = BF._gray(polar_lowpass(rain))
         path = os.path.join(BF.OUT, "%s_%04d_r.webp" % (tags[age], abs(age)))

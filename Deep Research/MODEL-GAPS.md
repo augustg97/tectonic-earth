@@ -8430,3 +8430,21 @@ design.
 **What shipped.** README 5.17. Knobs `?fjord= ?ria= ?drdbg=`.
 
 **Not done.** Real fjords by name; bathymetry; the finger lakes above a fjord's head; barrier islands and drowned plains (Chesapeake, Pamlico), which are a flat coast's form and need their own model.
+
+---
+
+## THE PHOTOREAL ROUND (2026-12-28, 3.23): what is drawn and what is only illustrated
+
+**The request.** "I like all of the recommended improvements - let's implement all of them."
+
+**Illustrative, not reconstructed.**
+- *The Precambrian's haze and its dun tint.* Dust off unvegetated land and a thin organic haze are argued for; no optical depth is retrieved here.
+- *Where a carbonate bank sits on its shelf.* The platforms are placed by warmth, depth and distance from river mouths, then by a noise of the crust's coordinate. Their strength by age and the reefs' are tables by hand (`EPOCH_BANK`, `EPOCH_REEF`): Ordovician to Devonian and Cretaceous highs, gaps after each great extinction.
+- *Granite, greenstone, sandstone and basalt on bare continents.* The kinds are right for the time; their places are a noise.
+- *The snowball's dust bands and dry valleys*, by latitude and noise, in line with the sea-glacier models.
+- *Clouds by age* keep the observed decks' shapes, mirrored by hemisphere.
+
+**Corrected.** No ice sheet on Tibet at 20 Ma; no straight forest edges from the rainfall solve.
+
+**Not done.** Volcanoes along past arcs; the leftover basins at +250 Myr; the evenly spaced round islands of 600 to 500 Ma, which are the source grid's; drainage and lakes rebuilt on the softened rain.
+

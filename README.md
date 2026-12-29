@@ -664,6 +664,32 @@ The user: "let's do the fjords and drowned river valleys". A rugged coast was th
 
 **Open.** The inlets are generated: Sognefjord is not where the atlas has it, and the Chesapeake, on a flat coast, is only what the grid resolves. No bathymetry goes with them, so an inlet reads as dry ground to a click. Fjord lakes inland of the head are not drawn.
 
+### 5.18 The photoreal round: light, air, ground, sea, ice and rest (3.23)
+
+The user, on the review of the planet across its timeline: "I like all of the recommended improvements - let's implement all of them". Eight items and the accuracy list, in one round.
+
+**One sun, one air** (`web/shaders/_air.glsl`, spliced where a source carries `/*@air*/`). The terrain, the sheets, the preview, the clouds and the ambient page each had their own idea of a terminator and a limb. They now share one: a sun fixed to the camera's upper right (`SUN_V`), light that falls off toward the far edge, air that thickens and whitens toward the limb and warms at the terminator, a sun reflection on water only. The halo (`HVERT/HFRAG`) is a function of how close a ray passes to the ground. `uAir` carries the era: haze, day falloff, glint, and a dun tint before 540 Ma (illustrative).
+
+**Vegetation is a cover, not a stop** (`coverAt()`). Forest, woodland, savanna, grass and scrub, desert follow from rain over evaporation and warmth, fitted to 60 places of the present. Before grasses (`uGrass`) the open classes are fern and shrub, greener and greyer, with no savanna gold.
+
+**Bare continents have geology** (the `bareG` block): domed granite, greenstone, dykes close up, rusty sandstone basins, flood basalt, braidplains. Where each body sits is a noise of the crust's own coordinate, not a map.
+
+**The sea.** Hue moved off violet at the same brightness; carbonate platforms and a reef line at the shelf break by age (`EPOCH_BANK`, `EPOCH_REEF`, in `uEpoch.y/.z`), on warm shelves away from river mouths, none for ten million years after a great extinction; plumes gathered at mouths; the abyssal-hill fabric at 0.62 from 1.55 with its floors raised.
+
+**Snowball.** Bare blue glacier ice in the tropics, drawn out along the meridians, with dust bands; snow poleward of ~20 degrees; dry valleys on tropical land; no shore, because the ice runs over it.
+
+**Mountains.** The ranges before ~70 Ma and after +70 Myr are relief.py's, and their finest band is rows of gullies one texel apart. Shaded like a survey they were a maze. `uHsK`, `uShadeK` and `uEroK` ease between 60 and 160 Myr from the present: that band is mostly handed to the shader's own erosion relief. A valley floor on broken ground is no longer painted as water (§7.85).
+
+**Ruled lines** had two causes. The rainfall solve carries moisture along rows and columns, so its dry shadows were boxes and the forests copied them (58 E at 20 Ma, a strip south of every highland at 320 Ma): `rain_soften.py` reads land rain through a gentle wander and a 130 km mean, off high relief, for every age but the present. And the crust's texture coordinate jumps at a plate boundary: `build_seams.py` writes the neighbour's slot and the distance to the seam into G and B of `_p`, and `seamFbm/seamNoise` read coarse tones in both frames and mix them there.
+
+**Tibet at 20 Ma** was a solid ice cap. Two causes: the ice-sheet test asked only whether the ground was cold, which altitude alone answers (a sheet now needs a cold sea level too), and the source grid puts the whole young plateau at 6 to 8 km, which no crust holds (the massif's excess over 5 km is taken off before the snowline is asked).
+
+**The first clouds wait for their picture.** Until the cloud image arrived the deck was drawn from its broad bodies alone, smooth white slabs over the opening view. The first fade now starts when the image is in, or when it is known not to be coming.
+
+**Sharpen at rest** (`refineWanted()`, in the ground cache). A wide view draws from sheets whose texel is 9.8 km. 450 ms after the view stops, the live shader redraws the cached ground in 32 strips, and then nothing is drawn until something moves. `?refine=0` turns it off.
+
+**Checked.** Looked at: 0, 20, 100, 300, 320, 420, 450, 700, 850, 1000 Ma, +150, +250. Both sheet sets and the preview re-baked. Made in a cloud session: no real GPU was timed, and the checks that need `data/` or Google Chrome did not run (HANDOFF).
+
 ## 6. Build and deploy
 
 ```bash
@@ -727,6 +753,8 @@ python build_preframe.py                   # the Precambrian's own _v, _p and pl
 python trench_field.py                     # the trench distance into the alpha of every Phanerozoic and future _f (~4 min; 3.17); --show AGE draws it
 python coast_edge.py                       # the coast distance into the green of every _w (~2 min on 8 workers; 3.20), lossless, R and B untouched; bake_lakes and bake_present_lakes write it themselves. --show AGE draws what it smooths and protects, --stats measures
 python drown_guide.py -j 4                 # the drowned valleys' guide into the alpha of every _w (~2 min on 4 workers; 3.22), RGB untouched; the lake bakes write it themselves; --check, --show AGE
+python rain_soften.py                      # takes the boxes out of every shipped _r but the present's, once (web/rain_soft.json remembers; 3.23); bake_rain and build_fields.export() call it themselves
+python build_seams.py                      # neighbour slot and seam distance into G and B of every _p (3.23), R untouched; after anything that rewrites _p
 python reframe_plates.py                   # Merdith's Phanerozoic boundaries onto the terrain's frame (after build_plates_gplates.py, every time)
 python pre_boundaries.py                   # the Precambrian overlay from the craton model (~3 min)
 python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) and web/atlas.webp
@@ -1497,6 +1525,26 @@ The drowned valleys' guide first took each land point's own relief. Behind a low
 ### 7.82 One pixel's slope does not know what coast it is on
 
 The first drowned valleys asked the local slope whether the coast was rugged and which way was up. Every valley has a side that faces inland, so inlets came out as disconnected patches. Character belongs to a stretch of coast; bake it at that scale and let the pixel read it.
+
+### 7.83 A solver that marches along the grid leaves its shadows square
+
+Rain carried cell by cell along rows and columns makes a dry shadow with straight sides and square corners, and nothing downstream knows it is an artefact: the forest edge, the lakes and the snowline all followed it. It looks like a seam in the drawing, and an hour went into the plate raster first. Draw each input field on its own, in the picture's projection, before suspecting the code that reads them.
+
+### 7.84 A coordinate that is rigid per plate jumps at every plate boundary
+
+Any tone keyed to it jumps too, along the raster's staircase. Fading the tone out at the seam trades a line for a dead band. Reading it in both plates' frames and mixing half and half on the seam costs one more noise there and shows nothing.
+
+### 7.85 "Lower than its ring" is every valley
+
+On a 10 km grid a low cell in a range is a valley floor, not a river, and painted as water it floods the belt. Rivers and lakes have their own fields.
+
+### 7.86 A line integral at a fixed step beats against its own step
+
+Drawn out far enough to read from orbit, the flow noise of the snowball's ice showed even ripples across the flow. Stretching the noise's own coordinate (longitude as a direction, latitude at a sixth of its rate) gives the same streaks with nothing to beat.
+
+### 7.87 One channel or three
+
+`_p` was written as grey, and one reader took it with `convert("L")`, which is a weighted mean: harmless until G and B meant something else. Read the channel you mean.
 
 ## 8. Sources
 

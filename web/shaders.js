@@ -149,7 +149,9 @@ uniform vec4 uNearK;      // close-zoom detail slope: x on, y share of the base 
 uniform float uBasin;
 uniform float uAtlasOn;
 float gFineFade;   // per-fragment footprint fade, set in main before elevDetail runs
-vec4 gDbgV=vec4(0.0); // ?show=17..20: snow, sub-grid peak spread/1 km, mass-elevation warming/6 C, aridity
+vec4 gDbgV=vec4(0.0); // ?show=17..20: snow, sub-grid peak spread/1 km, mass-elevation warming/6 C, aridity; 21: the vegetation axes, red moisture index, green warmth, blue cover
+vec3 gDbgE=vec3(0.0);
+vec3 gBareC=vec3(0.0);
 float gNearW=0.0;  // close-zoom weight (1 where a pixel is ~1 km), set in main with the land gradient
 float gZSm=-9999.0;
 /* THE SHELF BREAK, CRISP (3.17): 0..1 across the -180 m isobath of a denoised
@@ -200,11 +202,72 @@ float gScov=1.0;
    A continental slope sustains one downslope direction across that whole
    window; a basin floor does not, whatever its local relief. */
 float gWide=0.0;   // 5-tap smoothed depth, set in main; -9999 = not computed
+uniform vec4 uEpoch;      // x age (Myr), y carbonate banks, z reefs (0..1 by age), w how far the surface is reconstruction (0 surveyed present)
 uniform float uSnowball;  // 0 ordinary world .. 1 ice line at the equator (Cryogenian)
 uniform float uTime;      // seconds, drives the sea-surface sheen only
 uniform vec2 uTexel;
 varying vec2 vUv;
-varying vec3 vVN;         // view-space surface normal, for limb haze
+varying vec3 vVN;         // view-space surface normal
+varying vec3 vVP;         // view-space position: the light needs the direction to the eye
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 
 const float Z_RANGE=8000.0, RF_MAX=1.3, TEMP_REF=-0.55;
 const float LAKE_DMAX=2600.0;   // must match bake_lakes.DMAX
@@ -594,6 +657,26 @@ float abyssFbm(vec3 q, vec2 w){
   return vnoise3(q)
        + w.x*vnoise3(q*2.13+11.0)
        + w.y*vnoise3(q*4.47+31.0);
+}
+/* WHERE TWO PLATES MEET (3.23). The rotation is one per plate, so every tone
+   keyed to it jumped at a plate boundary, and the boundary is a line on a
+   0.35 degree raster: a forest ended ruler-straight at 58 E at 20 Ma, a sand
+   sea on a staircase at 300 Ma. The plate raster now carries, beside the
+   slot, the slot across the nearest seam and the distance to it
+   (build_seams.py), and a noise coarse enough for the jump to show is read in
+   both frames and mixed, half and half on the seam and the plate's own beyond
+   gMatW's reach. Finer grain than ~100 km never showed the seam and keeps the
+   single read. gM2 is this pixel in the other plate's frame. */
+float gMatW=0.0; vec3 gM2=vec3(0.0);
+float seamFbm(vec3 m, float f, float o){
+  float a=fbm3(m*f+o);
+  if(gMatW>0.004) a=mix(a,fbm3(gM2*f+o),gMatW);
+  return a;
+}
+float seamNoise(vec3 m, float f, float o){
+  float a=vnoise3(m*f+o);
+  if(gMatW>0.004) a=mix(a,vnoise3(gM2*f+o),gMatW);
+  return a;
 }
 /* Per-octave level of detail. In the stretched domain the octaves span roughly
    23 km down to 1.2 km, which brackets the 2-5 km of real abyssal hills -- but
@@ -1568,7 +1651,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      Chromaticity below is (0.372, 0.468, 1.0) -- the measured mean -- and the
      ancient-sea variant keeps the same construction with the iron-and-algae
      green mixed into the hue rather than into one end of a ramp. */
-  vec3 hue = mix(vec3(0.128,0.300,0.300), vec3(0.130,0.163,0.350), uSeaTint);
+  vec3 hue = mix(vec3(0.128,0.300,0.300), vec3(0.084,0.184,0.336), uSeaTint);
   /* Brightness across the range the sea floor actually occupies. Gentle: the
      reference's whole abyss, trench floor to ridge crest, spans about 1.4x in
      luminance, and we were spending three times that. Widened once, though:
@@ -1749,7 +1832,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      clear oligotrophic water returns almost nothing. Bright shallow water needs
      a bright floor as well as a shallow one, and that means a carbonate bank or
      a sand flat, tens of metres down -- not a volcanic peak. */
-  vec3 shallow = mix(vec3(0.300,0.612,0.545), vec3(0.260,0.400,0.600), uSeaTint);
+  vec3 shallow = mix(vec3(0.300,0.612,0.545), vec3(0.165,0.447,0.590), uSeaTint);
   /* The bottom-return exponential swings seventeenfold per 70 m -- over the
      shelf band's +/-150 m of texel noise that is a per-pixel coin flip
      between bright bottom and dark water, and it is the margin lace that
@@ -1828,8 +1911,8 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      reason: these are floor colours, and you only see the floor where light
      gets back off it. Without that gate the sequence fires on any peak that
      happens to reach the right depth, wherever it is. */
-  c=mix(c, vec3(0.190,0.270,0.470), smoothstep(-1500.0,-260.0,zc)*0.26);
-  c=mix(c, vec3(0.390,0.500,0.700), smoothstep(-320.0,-90.0,zsb)*0.60*sqrt(botRet)*sE);
+  c=mix(c, vec3(0.125,0.305,0.455), smoothstep(-1500.0,-260.0,zc)*0.26);
+  c=mix(c, vec3(0.285,0.550,0.690), smoothstep(-320.0,-90.0,zsb)*0.60*sqrt(botRet)*sE);
   if(uShore.x<=0.0){
     c=mix(c, vec3(0.545,0.665,0.810), smoothstep(-90.0,-28.0,z)*0.65);
     c=mix(c, vec3(0.640,0.790,0.860), smoothstep(-28.0,-4.0,z)*0.70);
@@ -1861,7 +1944,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     float w40=smoothstep(-95.0,-18.0,zsb);
     float w10=exp(zn/9.0);
     float w3=exp(zn/2.5);
-    vec3 cOut =mix(vec3(0.420,0.560,0.640), vec3(0.500,0.660,0.790), clearw);
+    vec3 cOut =mix(vec3(0.420,0.560,0.640), vec3(0.400,0.695,0.775), clearw);
     vec3 cMid =mix(vec3(0.270,0.430,0.430), vec3(0.150,0.560,0.540), clearw);
     vec3 cFlat=mix(vec3(0.360,0.430,0.350), vec3(0.380,0.680,0.620), clearw);
     /* An ancient sea keeps its own hue in the shallows too (uSeaTint 0 is the
@@ -1887,6 +1970,46 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     c=mix(c, cFlat, clamp(w3*0.72,0.0,1.0)*uShore.x);
   }
 
+  /* THE OPEN SEA'S OWN CLIMATE (3.23): clear blue under the subtropical highs,
+     a shade greener and greyer toward the cold, mixed, plankton-rich latitudes.
+     A smooth zonal grade with no mottle, a few per cent at most: the mottled
+     version painted whole basins and came out (above). */
+  { float al=abs(sin(radians(latd)));
+    c*=mix(vec3(1.0),vec3(0.98,1.035,0.93),smoothstep(0.55,0.92,al)); }
+  /* CARBONATE PLATFORMS AND REEFS (3.23). For most of the last billion years
+     the flooded continents were warm, shallow and starved of mud, and built
+     limestone up to the waterline: the Ordovician seas over Laurentia were a
+     Bahama Bank the size of a continent. The model carries one smooth depth
+     over them, so they drew as a flat pool of one blue. Banks are given to the
+     water that would have grown them -- warm, on the shelf, away from river
+     mouths -- as platforms and channels welded to the crust; the reef line is
+     drawn just inside the shelf break, broken by passes, in the ages that had
+     reef builders. uEpoch y and z carry the era's appetite for each: none for
+     the surveyed present, where the real depths already say where the banks
+     are, and no reefs for ten million years after each great extinction. Where
+     a bank sits within its shelf is illustrative (MODEL-GAPS). */
+  if(uEpoch.y+uEpoch.z>0.001){
+    /* Mud by nearness, as the plume's: the rain field fills the sea from the
+       land around it, so read raw it called every inland sea a river mouth. */
+    float clr=1.0-0.90*max(gSeaRiv*smoothstep(0.02,0.45,gSeaRing), 0.85*smoothstep(0.62,0.90,gSeaRing));
+    float inSh=gShelfE>=0.0 ? gShelfE : smoothstep(-260.0,-120.0,zsb);
+    vec3 mq=matDir(sd);
+    float carb=smoothstep(16.0,23.0,gSeaT)*clr*inSh*smoothstep(-340.0,-120.0,zsb)*uEpoch.y;
+    if(carb>0.003){
+      float bk=0.74*seamFbm(mq,15.0,17.0)+0.26*seamFbm(mq,67.0,5.0);
+      float bank=smoothstep(0.44,0.58,bk), sand=smoothstep(0.56,0.70,bk);
+      c=mix(c, mix(vec3(0.115,0.420,0.560),vec3(0.300,0.560,0.470),0.75*(1.0-uSeaTint)), carb*(1.0-bank)*0.35);
+      c=mix(c, mix(vec3(0.190,0.590,0.610),vec3(0.300,0.640,0.520),0.75*(1.0-uSeaTint)), carb*bank*0.68);
+      c=mix(c, vec3(0.560,0.790,0.720), carb*sand*0.52);
+    }
+    if(gShelfE>=0.0 && uEpoch.z>0.001){
+      float rw=max(4.0,1.2*gPxKm);
+      float pass=smoothstep(0.36,0.56,vnoise3(mq*150.0+3.0));
+      float rl=exp(-pow((gShelfK-1.1*rw)/(0.75*rw),2.0))*pass*clr*smoothstep(19.0,24.0,gSeaT)*min(1.0,9.0/rw);
+      c=mix(c, vec3(0.640,0.850,0.810), clamp(rl*uEpoch.z*0.62,0.0,0.7));
+    }
+  }
+
   /* Sea-floor colour follows the ELEVATION field now, not a procedural texture.
      seafloor.py bakes real relief -- age-graded abyss, ridges, fracture zones,
      plateaus -- into the shipped bathymetry, so the ordinary depth ramp and the
@@ -1896,6 +2019,28 @@ vec3 oceanColour(float z, vec3 sd, float latd){
   return c;
 }
 
+float ramp01(float a,float x0,float x1){ return clamp((a-x0)/(x1-x0),0.0,1.0); }
+vec3 band3(float w,vec3 cold,vec3 mid,vec3 hot){
+  return w<0.5 ? mix(cold,mid,clamp(w*2.0,0.0,1.0)) : mix(mid,hot,clamp((w-0.5)*2.0,0.0,1.0));
+}
+/* HOW MUCH OF THE GROUND PLANTS COVER, from the moisture index and the warmth
+   (3.23). The old curve, one smoothstep from 0.03 to 0.61 at every warmth, was
+   chosen so that no reference desert drew as forest and no forest as desert;
+   it met that by closing the canopy over everything between, and northern
+   Ghana, the miombo and Arnhem Land (index 0.6, savanna woodland all three)
+   came out as rainforest. Read off the shader at sixty present-day sites, the
+   index orders the tropics correctly from the Sahara (0.00) through the Sahel
+   (0.11 to 0.17), Kano (0.20), the Deccan and Miombo (0.61) to the Congo (over
+   1.2), so the curve can simply follow it. Cool ground closes its canopy on
+   half the water: the evaporation term under-corrects there (taiga 0.41,
+   prairie 0.29). */
+float coverAt(float a,float w){
+  float hot =0.15*ramp01(a,0.03,0.10)+0.13*ramp01(a,0.10,0.17)+0.12*ramp01(a,0.17,0.25)+0.12*ramp01(a,0.25,0.45)
+            +0.14*ramp01(a,0.45,0.65)+0.14*ramp01(a,0.65,0.90)+0.20*ramp01(a,0.90,1.25);
+  float cool=0.18*ramp01(a,0.04,0.11)+0.12*ramp01(a,0.11,0.20)+0.13*ramp01(a,0.20,0.28)+0.20*ramp01(a,0.28,0.38)
+            +0.24*ramp01(a,0.38,0.52)+0.13*ramp01(a,0.52,0.70);
+  return mix(cool,hot,smoothstep(0.52,0.80,w));
+}
 void main(){
   vec2 uv=vUv;
   if(uMapProj>1.5){
@@ -1937,6 +2082,16 @@ void main(){
     vec4 q=uPlateQ[clamp(slot,0,47)];
     gMatAxis=normalize(q.xyz+vec3(0.0,0.0,1e-9)); gMatAng=q.w;
     gMatOff=(dirFromUv(wA(uv))-dirFromUv(uv))*uMatOffK;
+    // the seam: distance read smoothly from four nearest cells, the far slot from this one
+    vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=fract(sp), sk=floor(sp)+0.5;
+    float sDst=mix(mix(texture2D(plateA,sk/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,0.0))/vec2(1024.0,512.0)).b, sf.x),
+                 mix(texture2D(plateA,(sk+vec2(0.0,1.0))/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,1.0))/vec2(1024.0,512.0)).b, sf.x), sf.y);
+    gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
+    if(gMatW>0.004){
+      vec4 q2=uPlateQ[clamp(int(texture2D(plateA,wA(uv)).g*255.0+0.5),0,47)];
+      vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
+      gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
+    }
   }
   if(gTrW>0.001){
     /* WHERE THE BAND ENDS (3.19). The shipped distance stops at arbitrary
@@ -2891,7 +3046,7 @@ void main(){
          end is a tell; real belts run through rugged sections and smoother
          saddles and gaps, a few hundred kilometres each. A ~450 km noise welded
          to the crust takes the depth between 0.55 and 1.45 of itself. */
-      a0*=0.55+0.90*vnoise3(matDir(sdir)*14.0+vec3(3.1,7.7,1.3));
+      a0*=0.55+0.90*seamNoise(matDir(sdir),14.0,3.1);
       /* The deficit, interpolated across the interval like the elevation it was
          measured on. Missing stack band (still loading): no coarse octaves. */
       float dA=stkFore(wA(uv)).b;
@@ -3122,8 +3277,14 @@ void main(){
        straight coast and further into bays and gulfs, where plumes pool. */
     float river=clamp((Rf-0.16)/0.55,0.0,1.0)*smoothstep(0.0,0.45,landRing);
     float pn=fbm3(sdir*10.0+21.0);
-    float plume=shallow*river*(0.45+0.55*pn);
-    col=mix(col, vec3(0.34,0.41,0.31), clamp(plume,0.0,0.55));
+    /* A plume leaves a MOUTH (3.23). At an even strength along every wet coast
+       the mud drew as a ribbon of one width round the whole continent. Two
+       crust-fixed scales gather it: whole reaches of coast that carry the big
+       rivers, and lobes a few tens of km across that curl off them. */
+    float reach=smoothstep(0.44,0.66,seamNoise(matDir(sdir),21.0,33.0));
+    float curl=smoothstep(0.34,0.72,fbm3(sdir*74.0+vec3(pn*5.0)));
+    float plume=shallow*river*(0.45+0.55*pn)*mix(0.12,1.0,reach)*mix(0.45,1.15,curl);
+    col=mix(col, mix(vec3(0.27,0.44,0.34),vec3(0.47,0.42,0.28),smoothstep(0.16,0.46,plume)), clamp(plume*1.25,0.0,0.66));   // green at its edge, brown at its heart (3.23)
     /* RIVER DELTAS. A big river builds a fan of its own sediment where it meets
        the sea -- shallower, browner, lobate. Sample the drainage field just
        INLAND of this water pixel (step landward along the sea-floor gradient is
@@ -3160,9 +3321,9 @@ void main(){
        rather than with the compass. */
     float ari=Rf/(0.46*pet);
     vec3 bd=matDir(sdir);
-    float nA=fbm3(bd*2.0+11.3)-0.5;                  // large, wandering
-    float nB=fbm3(bd*6.4+41.9)-0.5;                  // patchy detail
-    float nC=vnoise3(bd*17.0+5.0)-0.5;               // fine fraying
+    float nA=seamFbm(bd,2.0,11.3)-0.5;                  // large, wandering
+    float nB=seamFbm(bd,6.4,41.9)-0.5;                  // patchy detail
+    float nC=seamNoise(bd,17.0,5.0)-0.5;               // fine fraying
     /* JITTER THE BOUNDARY, NOT THE FIELD. Perturbing the index everywhere
        pushed the Congo and Amazon cores below the canopy threshold and the
        rainforest broke into patches -- the opposite defect from the straight
@@ -3185,7 +3346,7 @@ void main(){
        enough to need it. Chosen by minimising misclassification SEVERITY, not
        count: nothing is off by more than one class, so no desert draws as
        forest. See MODEL-GAPS section Q iteration 39. */
-    float h0=smoothstep(0.03,0.61,ari);
+    float h0=coverAt(ari,w);
     float edge=4.0*h0*(1.0-h0);
     ari*=1.0+(nA*0.62+nB*0.32+nC*0.16)*edge;
     /* ...and real terms, not only noise: uplands wring rain out of the air
@@ -3233,7 +3394,6 @@ void main(){
        (73.1) were each measured and each cost more green than they bought.
        Left as-is deliberately: the win this round is upstream, in the corridor
        widths, which cost 0.24 greenness for 43 banding points. */
-    float h=smoothstep(0.03,0.61,ari);
     /* Warmth is a smooth function of latitude, so biome edges derived from it
        alone run dead straight across the map. Real vegetation boundaries
        wander: they follow terrain, drainage and local exposure. Perturb both
@@ -3243,6 +3403,8 @@ void main(){
     // maritime margin at the same latitude, which is the other half of why the
     // taiga reaches so much further south in Siberia than in Norway.
     w=clamp(w+(nA*0.15+nB*0.07+nC*0.04)-contl*0.05,0.0,1.0);
+    float h=coverAt(ari,w);          // 0 bare desert .. 0.25 dry grass or scrub .. 0.5 savanna, steppe .. 0.75 open woodland .. 1 closed forest
+    gDbgE=vec3(clamp(ari,0.0,1.0),w,h);
     /* Named biomes, not a two-stop green ramp.
 
        This used to interpolate three colours -- one dry, one middling, one wet
@@ -3257,39 +3419,36 @@ void main(){
        WET axis: taiga, temperate broadleaf, monsoon forest, equatorial rain
        forest. The wet end is deliberately darkest and least yellow -- closed
        canopy absorbs almost everything. */
-    /* The dry axis before grasses is not steppe. A seasonally dry interior in the
-       Mesozoic is fern and cycad scrub over open ground, and in the Palaeozoic
-       less than that -- browner, greyer and barer than a grassland, because what
-       makes a grassland green is the grass. Pull the two grassy stops toward the
-       stony/sandy ones by (1 - uGrass). */
-    vec3 dryCold = mix(vec3(0.545,0.533,0.443), vec3(0.501,0.478,0.420), 1.0-uGrass);
-    vec3 dryMid  = mix(vec3(0.862,0.578,0.318), vec3(0.774,0.575,0.376), 1.0-uGrass);
-    vec3 dry = (w<0.5)
-      ? mix(dryCold, dryMid, clamp(w*2.0,0.0,1.0))
-      : mix(dryMid, vec3(0.985,0.660,0.372), clamp((w-0.5)*2.0,0.0,1.0));
-    vec3 mid = (w<0.5)
-      ? mix(vec3(0.282,0.373,0.263), vec3(0.494,0.557,0.302), clamp(w*2.0,0.0,1.0))
-      : mix(vec3(0.494,0.557,0.302), vec3(0.678,0.594,0.345), clamp((w-0.5)*2.0,0.0,1.0));
-    /* G1 (reassessment 2026-08-01): the reference Earth's icons are its
-       colours, and every stop below was measurably too pale and too olive.
-       The wet end is a CLOSED CANOPY -- the Amazon from orbit is nearly as
-       dark as the ocean beside it; taiga is a dark conifer green, not
-       grey-olive; the hot sand is warm orange, not beige. */
-    /* WET STOPS PULLED BACK 22% TOWARD NEUTRAL, luminance preserved.
-       Iteration 84 widened these to close a between-biome separation deficit
-       (0.67x of reference). Measured now in normalised chroma against the same
-       reference, it OVERSHOT: separation ours 63.8 against Blue Marble's 54.7,
-       and the Congo's mean 45.8 against 36.0. The Sahara meanwhile matches
-       almost exactly (-18.0 against -18.6), so the error is entirely at the wet
-       end and a global scalar would have moved the desert too.
-       At 0.22 the two land together -- Congo 34.9 and separation 53.1 measured
-       at 0.25, interpolated here -- which is the first time these two have moved
-       the same way rather than trading against each other. */
-    vec3 wet = (w<0.5)
-      ? mix(vec3(0.128,0.209,0.151), vec3(0.145,0.281,0.151), clamp(w*2.0,0.0,1.0))
-      : mix(vec3(0.186,0.320,0.188), vec3(0.059,0.165,0.077), clamp((w-0.5)*2.0,0.0,1.0));
-    col = (h<0.45) ? mix(dry,mid,clamp(h/0.45,0.0,1.0))
-                   : mix(mid,wet,pow(clamp((h-0.45)/0.55,0.0,1.0),0.85));
+    /* FIVE STOPS ALONG THE COVER, THREE CLIMATES (3.23). There were three --
+       dry, middling, wet -- and the moisture curve ran from bare to closed
+       canopy so steeply that the Sahara met the Congo's green in two hundred
+       kilometres. The cover is now calibrated on sixty present-day sites (see
+       coverAt), and each stop is a thing that exists: bare ground, dry grass or
+       scrub, savanna or steppe, open woodland, closed forest.
+
+       Before grasses the second and third stops are not steppe and savanna. A
+       seasonally dry interior in the Mesozoic is fern, cycad and conifer scrub
+       over open ground, and in the Palaeozoic less than that: browner and
+       darker than a grassland and never gold, because the gold is the grass. */
+    float g0=1.0-uGrass;
+    vec3 c0=band3(w, mix(vec3(0.545,0.533,0.443),vec3(0.501,0.478,0.420),g0),
+                     mix(vec3(0.862,0.600,0.350),vec3(0.774,0.575,0.376),g0), vec3(0.985,0.660,0.372));
+    vec3 c1=band3(w, mix(vec3(0.520,0.500,0.360),vec3(0.450,0.430,0.345),g0),
+                     mix(vec3(0.735,0.610,0.375),vec3(0.600,0.500,0.345),g0),
+                     mix(vec3(0.815,0.625,0.365),vec3(0.690,0.520,0.335),g0));
+    vec3 c2=band3(w, mix(vec3(0.405,0.435,0.280),vec3(0.350,0.375,0.270),g0),
+                     mix(vec3(0.530,0.525,0.300),vec3(0.415,0.425,0.270),g0),
+                     mix(vec3(0.590,0.530,0.285),vec3(0.455,0.440,0.260),g0));
+    vec3 c3=band3(w, vec3(0.245,0.320,0.205),
+                     mix(vec3(0.325,0.405,0.215),vec3(0.285,0.360,0.210),g0),
+                     mix(vec3(0.330,0.385,0.185),vec3(0.285,0.350,0.185),g0));
+    /* The wet end is closed canopy, darkest and least yellow of all: the Amazon
+       from orbit is nearly as dark as the ocean beside it. Its chroma was
+       measured against the reference (iteration 84 and after) and stays. */
+    vec3 c4=(w<0.5) ? mix(vec3(0.128,0.209,0.151), vec3(0.145,0.281,0.151), clamp(w*2.0,0.0,1.0))
+                    : mix(vec3(0.150,0.285,0.150), vec3(0.059,0.165,0.077), clamp((w-0.5)*2.0,0.0,1.0));
+    float hs=h*4.0;
+    col=mix(mix(mix(mix(c0,c1,clamp(hs,0.0,1.0)),c2,clamp(hs-1.0,0.0,1.0)),c3,clamp(hs-2.0,0.0,1.0)),c4,clamp(hs-3.0,0.0,1.0));
     /* Savanna is not just "half-way to forest". It is grass with trees standing
        in it, and from orbit that is a coarse two-tone stipple rather than a
        blend -- which is what makes the Sahel and the cerrado read as themselves
@@ -3319,7 +3478,7 @@ void main(){
        from the terrain -- so the noise only decides WHICH red bed or which
        shield, while hardness decides the family. */
     float lith=vnoise3(sdir*3.7+61.0);
-    float lith2=mix(vnoise3(matDir(sdir)*11.0+29.0), hardness, 0.55);
+    float lith2=mix(seamNoise(matDir(sdir),11.0,29.0), hardness, 0.55);
     vec3 redbed = vec3(0.671,0.416,0.267);
     /* Arid HARD ground on old shields is lateritic -- iron-stained regolith.
        This is what makes central Australia read RED from orbit (G1). */
@@ -3400,6 +3559,12 @@ void main(){
     float sharp=clamp(chan/aac*0.8+0.5,0.0,1.0);          // thin AA channel line
     float trunk2=smoothstep(0.72,0.86,drain)*0.6;         // faint fill only on the biggest trunks
     float river=max(trunk2, sharp)*(1.0-clamp(uSchem,0.0,1.0));
+    /* NOT WATER IN EVERY VALLEY (3.23). The drainage field runs along each valley
+       of a range at much the same strength, and painted as open water that made
+       a wet belt a net of blue troughs. A mountain river is a few hundred metres
+       of water at most: on broken ground only the trunk shows, and elsewhere a
+       channel takes the share of the pixel it could fill. */
+    river*=mix(1.0,0.12,smoothstep(0.10,0.28,rugC))*mix(clamp(3.0/gPxKm,0.30,1.0),1.0,trunk2);
     col=mix(col, mix(vec3(0.157,0.333,0.412), vec3(0.102,0.259,0.353), h), river*0.9);
     /* The tree line. Cold and wet used to come out dark forest green, because
        the lookup only ever asked how WET the ground was -- so the Arctic coast,
@@ -3451,7 +3616,7 @@ void main(){
        substrate-hardness field so the pattern follows geology rather than
        floating over it, darkening slightly with hardness -- applied to ALL
        land, vegetated or barren. */
-    float meso=(fbm3(mdc*6.5+83.0)-0.5)+(fbm3(mdc*16.0+29.0)-0.5)*0.55;
+    float meso=(seamFbm(mdc,6.5,83.0)-0.5)+(seamFbm(mdc,16.0,29.0)-0.5)*0.55;
     float mesoAmp=0.15+0.08*(1.0-moistw);
     col*=1.0+meso*mesoAmp;
     /* ...and HUE, not just brightness. Real provinces differ in colour family
@@ -3459,12 +3624,69 @@ void main(){
        one tan can never read as geology. A second low-frequency field swings
        the colour between a warm-red and a cool-pale cast, strongest where
        vegetation is thin so forests stay forests. */
-    float prov=fbm3(mdc*4.2+7.0)-0.5;
+    float prov=seamFbm(mdc,4.2,7.0)-0.5;
     vec3 warmT=vec3(1.075,0.985,0.90);
     vec3 coolT=vec3(0.935,1.000,1.065);
     col*=mix(coolT, warmT, clamp(0.5+prov*1.6,0.0,1.0))*(1.0-moistw*0.55)
         +vec3(1.0)*(moistw*0.55);
     col*=1.0-smoothstep(0.55,0.95,hardness)*0.06;
+    /* BARE CONTINENTS HAVE GEOLOGY (3.23). For the first six tenths of this
+       timeline nothing grew on land, and the ground wore its rocks in the open:
+       this was one mottled brown ramp, painted over everything the blocks above
+       had worked out. A bare craton from orbit is the Pilbara, Labrador and the
+       Tibesti: pale granite domes with dark greenstone wrapped between them, red
+       sandstone basins with their beds showing as rings, black plateaus of flood
+       basalt. Each is a body with a size and an edge, welded to the crust so it
+       rides its continent, and each is placed by what the fields know -- basins
+       where the ground sits low, old belts where the substrate is hard. Which
+       craton held which belt is not in the model: illustrative (MODEL-GAPS).
+       Moved ABOVE the desert block, so sand seas, pans and hamada lie on top of
+       it as they lie on bedrock; they used to be painted out. */
+    float bareG=pow(1.0-uVeg,0.5)*clamp(0.92+0.08*(1.0-h)+zp/9000.0,0.0,1.0);
+    if(uVeg<0.999){
+      vec3 wq3=vec3(seamNoise(mdc,9.0,3.0),seamNoise(mdc,9.0,13.0),seamNoise(mdc,9.0,23.0))-0.5;
+      vec3 gq=mdc+wq3*0.055;
+      // the shield: grey-pink gneiss, paler and pinker on granite domes
+      float dome=vnoise3(gq*34.0+71.0)*0.6+vnoise3(gq*88.0+9.0)*0.4;
+      vec3 rock=mix(vec3(0.505,0.462,0.415), vec3(0.668,0.590,0.512), smoothstep(0.34,0.66,dome));
+      rock=mix(rock, vec3(0.640,0.520,0.420), 0.45*smoothstep(0.40,0.66,lith));
+      // greenstone belts: dark ribbons a few tens of km wide, wrapped round the domes
+      float crat=smoothstep(0.40,0.60,seamNoise(mdc,3.3,37.0)*0.75+hardness*0.25);
+      float gsN=abs(vnoise3(gq*17.0+51.0)*0.68+vnoise3(gq*41.0+15.0)*0.32-0.5);
+      float gs=(1.0-smoothstep(0.018,0.060,gsN))*crat*smoothstep(0.30,0.52,seamNoise(mdc,26.0,81.0));
+      rock=mix(rock, vec3(0.262,0.258,0.240), gs*0.78);
+      // dykes, thin and straight, only when a pixel can hold them
+      if(gPxKm<4.0){
+        float dk=abs(fract(dot(mdc,normalize(vec3(0.61,0.23,-0.76)))*46.0+0.6*wq3.x)-0.5);
+        rock=mix(rock, vec3(0.300,0.285,0.262), (1.0-smoothstep(0.006,0.020,dk))*crat*0.40*(1.0-smoothstep(2.0,4.0,gPxKm)));
+      }
+      // sedimentary basins: rusty sandstone, its beds outcropping as rings
+      float bs=seamFbm(mdc,4.6,19.0);
+      float basin=smoothstep(0.50,0.60,bs+0.10*smoothstep(150.0,-350.0,zp-gMac))*(1.0-smoothstep(0.30,0.60,rugC));
+      // faint, uneven and only here and there: a full set of even rings read as a fingerprint
+      float beds=0.5+0.5*sin((bs+0.10*vnoise3(gq*13.0+5.0)+0.05*vnoise3(gq*46.0+5.0))*96.0)*0.55*smoothstep(0.45,0.70,vnoise3(mdc*15.0+63.0));
+      vec3 sst=mix(vec3(0.640,0.372,0.262), vec3(0.742,0.520,0.372), beds);
+      sst=mix(sst, vec3(0.725,0.655,0.545), 0.55*smoothstep(0.56,0.74,seamNoise(mdc,12.0,44.0)));
+      rock=mix(rock, sst, basin*0.80);
+      // flood basalt: rare, black, stepped at the edge where the flows end
+      float fbz=seamFbm(mdc,3.7,97.0)+0.03*vnoise3(gq*60.0+2.0);
+      float lip=smoothstep(0.640,0.652,fbz)*0.55+smoothstep(0.664,0.674,fbz)*0.25+smoothstep(0.690,0.700,fbz)*0.20;
+      rock=mix(rock, vec3(0.235,0.216,0.205), lip*0.80);
+      /* Wet ground without roots: darker, greyer regolith and a skin of
+         microbial crust in the hollows; dry ground keeps its iron. */
+      rock=mix(rock, rock*vec3(0.70,0.68,0.65), smoothstep(0.35,1.0,h)*0.75);
+      rock=mix(rock, vec3(0.470,0.440,0.400), 0.35*smoothstep(1400.0,3200.0,zp));
+      rock*=1.0+(fine*0.15+fine2*0.10+duri*0.12);
+      rock*=(1.0+meso*0.30)*mix(coolT, warmT, clamp(0.5+prov*1.6,0.0,1.0));
+      col=mix(col, rock, clamp(bareG,0.0,1.0));
+      /* Rivers with no roots to hold their banks did not meander: they spread
+         into braidplains tens of km wide, pale gravel laced with shifting water. */
+      float bp=smoothstep(0.46,0.70,max(drain,trunk))*bareG;
+      float br=abs(vnoise3(mdc*420.0+wq3*9.0)-0.5);
+      vec3 braid=mix(vec3(0.660,0.602,0.515), vec3(0.330,0.385,0.380), (1.0-smoothstep(0.05,0.16,br))*0.75*smoothstep(0.02,0.14,Rf));
+      col=mix(col, braid, bp*0.62);
+      col=mix(col, vec3(0.180,0.290,0.320), river*bareG*0.70);
+    }
     /* DESERT IS NOT ONE TAN (G6). Measured on the frame, the Sahara's interior
        carries a HUE standard deviation of 3.2 -- its brightness varies, its
        colour does not, which is exactly what makes it read as an airbrushed
@@ -3495,7 +3717,7 @@ void main(){
          because sand needs a basin to collect in over millions of years. A
          low-frequency crust-locked mask supplies that: it decides WHERE a sand
          sea is, while relief and drainage decide how far it reaches. */
-      float ergBody=smoothstep(0.40,0.66, fbm3(mdc*3.4+53.0));
+      float ergBody=smoothstep(0.40,0.66, seamFbm(mdc,3.4,53.0));
       /* AND A BASIN TO COLLECT IN. Flat, dry and undrained also describes the
          top of a range where the relief happens to be gentle, and the crest
          of a desert orogen came out as orange dune fields at 3 km. A sand sea
@@ -3596,23 +3818,14 @@ void main(){
        the land is at all wet, dark drainage tracery (wadis) where it is arid.
        This is what makes the Ob or a Cretaceous trunk river read from orbit. */
     float wetp=moistw;
-    vec3 corridorWet=mix(col, vec3(0.318,0.416,0.282), 0.5);
+    vec3 corridorWet=mix(col, mix(vec3(0.560,0.520,0.450),vec3(0.318,0.416,0.282),uVeg), 0.5);   // no green before there was any (3.23)
     vec3 corridorDry=col*0.90;
     col=mix(col, mix(corridorDry,corridorWet,wetp), clamp(trunk*0.72,0.0,0.62));
     float core=clamp((0.30-h)/0.30,0.0,1.0)*clamp((w-0.45)*2.2,0.0,1.0);
     vec3 coreCol=mix(vec3(0.722,0.608,0.400), vec3(0.706,0.502,0.353),
                      smoothstep(0.38,0.68,lith));
     coreCol*=1.0+(fine*0.13+fine2*0.08+duri*0.09);
-    col=mix(col, coreCol, core*0.5);
-    if(uVeg<0.999){
-      vec3 barrenA=mix(vec3(0.639,0.576,0.478), vec3(0.518,0.467,0.400), clamp(zp/2400.0,0.0,1.0));
-      vec3 barrenB=mix(vec3(0.663,0.494,0.376), vec3(0.541,0.424,0.341), clamp(zp/2400.0,0.0,1.0));
-      vec3 barren=mix(barrenA, barrenB, smoothstep(0.34,0.66,lith));
-      barren=mix(barren, vec3(0.475,0.443,0.392), smoothstep(0.45,0.75,lith2)*0.45);
-      barren*=1.0+(fine*0.15+fine2*0.09+duri*0.10);
-      float bf=pow(1.0-uVeg,0.5)*clamp(0.92+0.08*(1.0-h)+zp/9000.0,0.0,1.0);
-      col=mix(col,barren,clamp(bf,0.0,1.0));
-    }
+    col=mix(col, coreCol, core*0.5*(1.0-0.75*bareG));
     /* (The bare-rock band used to live here, as clamp((zp-1700)/1500) -- one
        absolute altitude for the whole planet, ramped over 1.5 km. It moved
        below the ELA solve and became a TREELINE, because 1,700 m means alpine
@@ -3710,7 +3923,13 @@ void main(){
        peaks, ~0.8 in the Karakoram, under 0.2 on the plateau interior.
        ?peak=0 restores the plain ramp. */
     float sigS=uPeakK*min(0.55*max(zp-gMac,0.0)+300.0*rug, 1000.0)*smoothstep(1500.0,3200.0,zp);
-    float glac=clamp((zp-ela+0.8*sigS)/(520.0+1.6*sigS)+tongue+0.08,0.0,1.0);
+    /* NO PLATEAU STANDS ABOVE 5 KM ON AVERAGE (3.23): crust that thick flows.
+       The source grid puts the young Tibet's whole surface at 6-7.8 km from 35
+       to 10 Ma, above any snow line, and the plateau froze over solid. The
+       massif's excess over 5 km is taken off before the snow is asked about; a
+       peak still stands above its own massif and keeps its ice. */
+    float zg=zp-max(gMac-5000.0,0.0);
+    float glac=clamp((zg-ela+0.8*sigS)/(520.0+1.6*sigS)+tongue+0.08,0.0,1.0);
     /* Perennial snow sits BELOW the glacier line. A glacier needs enough snow
        to survive the summer and then keep piling until it flows; snow only
        needs to survive the summer, which it manages a few hundred metres
@@ -3749,11 +3968,11 @@ void main(){
        Faded in over a kilometre of excess height, so an arid massif sitting
        near its own line still comes out brown; the Atacama's six-kilometre
        volcanoes are the control and they stay bare. */
-    snowfall=mix(snowfall,1.0,clamp((zp+sigS-snowline)/1100.0,0.0,1.0)*0.80);   // the peaks' excess, sigS below
+    snowfall=mix(snowfall,1.0,clamp((zg+sigS-snowline)/1100.0,0.0,1.0)*0.80);   // the peaks' excess, sigS below
     // Same story as the glacier above: the polar temperature-only substitution
     // that used to sit here was a disc, so it is gone. Snow is the ELA band
     // everywhere, and the filtered elevation keeps it clean at the pole.
-    float snow=clamp((zp-snowline+sigS)/(400.0+2.0*sigS)+tongue*0.6,0.0,1.0)*snowfall;
+    float snow=clamp((zg-snowline+sigS)/(400.0+2.0*sigS)+tongue*0.6,0.0,1.0)*snowfall;
     gDbgV=vec4(snow, sigS/1000.0, mee/6.0, arid);
     snow=max(snow,glac);
     /* The snowfield edge takes the same multi-scale fraying as the ice-sheet
@@ -3901,10 +4120,12 @@ void main(){
   float dT=uIceT-T;
   float nearL=exp(-(dT*dT)/(2.0*3.2*3.2));
   float landIce=0.0;
+  gBareC=col;                  // the ground before any ice, for the snowball's dry valleys
   /* How much FLOATING ice covers this pixel. Needed further down, where the
      sea-floor relief is shaded: pack ice is a raft, and what you see from
      above is its own surface, not the bathymetry five kilometres beneath it. */
   float floatIce=0.0;
+  float sa_g=0.0;              // how much of the sea here is under ice of either kind
   if(z>=wl){
     /* CONTINENTAL ICE, REDRAWN (fidelity round, 2026-07-31). The old margin
        was one 7-degree lobe noise on a SIX-DEGREE-C linear ramp painted flat
@@ -3935,6 +4156,13 @@ void main(){
                 + (fbm3(sdir*34.0+11.0)-0.5)*2.6*nearL
                 + (fbm3(sdir*110.0+47.0)-0.5)*1.3*nearL
                 + (smoothstep(0.15,0.75,drain)-0.5)*0.6*nearL;
+    /* A SHEET NEEDS A COLD WORLD UNDER IT, not only a high floor (3.23). The
+       thermal test alone froze the whole Tibetan plateau solid at 20 Ma, on
+       altitude, at 33 N under a warm sea-level climate; the oldest evidence of
+       extensive ice there is under a million years old. Where the air at sea
+       level is mild the high ground carries valley glaciers and snow, which the
+       alpine block already draws, and no sheet. */
+    iceIm-=9.0*smoothstep(5.0,11.0,T0sl)*(1.0-uSnowball);
     landIce=smoothstep(-0.45,0.45,iceIm);
     if(landIce>0.001){
       vec3 mdi=matDir(sdir);
@@ -3999,13 +4227,16 @@ void main(){
     float thr=mix(uSeaT, uIceT, shelf);
     float dS=thr-T;
     float nearS=exp(-(dS*dS)/(2.0*3.2*3.2));
-    float sa=clamp((dS+lobe*nearS*1.6+(packn-0.5)*2.2*nearS*(1.0-shelf))/4.5,0.0,1.0);
+    /* The pack's edge wanders and breaks into floes (3.23): it was one parallel
+       of latitude drawn soft, a ruled line round the whole planet. */
+    float sa=clamp((dS+(lobe*2.7+((packn-0.5)*4.0+(fbm3(sdir*47.0+5.0)-0.5)*3.2)*(1.0-shelf))*nearS)/3.6,0.0,1.0);
     vec3 shelfCol=mix(vec3(0.812,0.878,0.910)*(0.94+0.10*packn),
                       vec3(0.898,0.929,0.953), shelf);
     col=mix(col, shelfCol, sa);
     // ...and it FLOATS only where the water is too deep to ground on. Antarctica's
     // below-sea-level bedrock is ice ON ground and keeps its relief.
     floatIce=sa*(1.0-shelf);
+    sa_g=sa;
   }
 
   /* SNOWBALL REFUGIA (Cryogenian only, gated by uSnowball).
@@ -4022,13 +4253,50 @@ void main(){
      within about ten degrees of the equator -- rather than as a comfortable
      open ocean. Everything poleward stays solid ice. */
   if(uSnowball>0.01){
-    float trop=1.0-smoothstep(5.0,16.0,abs(lat));
-    float leadn=fbm3(sdir*6.0+13.0);
-    float lead=smoothstep(0.60,0.79,leadn)*trop*uSnowball;
-    // a lead over ocean is open water; over land it is wind-scoured bare rock
-    vec3 openc = z<wl ? mix(vec3(0.047,0.153,0.161), vec3(0.031,0.106,0.204), uSeaTint)
-                       : vec3(0.325,0.310,0.290);
-    col=mix(col, openc, clamp(lead,0.0,1.0)*0.85);
+    /* AN ICE WORLD IS NOT A WHITE BALL (3.23). With the sea frozen over, what
+       air there is still lifts vapour off the tropics and drops it as snow
+       toward the poles, so the equatorial belt loses its snow and shows the ice
+       itself: old, compressed, grey-blue glacier ice, kilometres thick, flowing
+       off the thicker ice of high latitude toward the equator and streaked
+       along its flow. Volcanic ash and dust from the bare tropical continents
+       have nowhere to wash to, so they darken it in bands year on year. Snow
+       takes over poleward of about twenty degrees. On land the same belt is
+       the Dry Valleys: ground too starved of snow to keep a sheet. */
+    vec3 md=matDir(sdir);
+    float al=abs(lat);
+    float wob=(vnoise3(sdir*2.3+3.0)-0.5)*24.0+(fbm3(sdir*6.0+1.0)-0.5)*20.0+(fbm3(sdir*19.0+8.0)-0.5)*9.0;
+    float bareI=(1.0-smoothstep(9.0,29.0,al+wob))*uSnowball;
+    float iced=z<wl ? clamp(max(sa_g,landIce),0.0,1.0) : landIce;
+    /* Flow: a noise drawn out along the meridians, equatorward as the ice creeps.
+       Longitude enters as a direction and latitude at a sixth of its rate; the
+       line integral used first beat against its own step into even ripples. */
+    vec3 wq0=(vec3(vnoise3(sdir*4.0+5.0),vnoise3(sdir*4.0+15.0),vnoise3(sdir*4.0+25.0))-0.5)*0.16;   // the flow lines bend
+    vec2 mrd=(sdir.xz+wq0.xz)/max(length(sdir.xz+wq0.xz),0.05);
+    float flow=clamp((fbm3(vec3(mrd*26.0,sdir.y*4.5)+7.0)-0.5)*2.6
+                    +(fbm3(vec3(mrd*92.0,sdir.y*13.0)+31.0)-0.5)*1.9*(1.0-smoothstep(6.0,16.0,gPxKm)),-1.0,1.0);
+    vec3 blueI=mix(vec3(0.335,0.465,0.555), vec3(0.545,0.645,0.700), clamp(0.5+0.55*flow+(fbm3(sdir*11.0+6.0)-0.5)*1.4,0.0,1.0));
+    // refrozen cracks: pale straight-ish seams across the flow
+    float ck=abs(vnoise3(sdir*42.0+vec3(fbm3(sdir*9.0)*3.0))-0.5);
+    blueI=mix(blueI, vec3(0.690,0.750,0.780), (1.0-smoothstep(0.006,0.024,ck))*0.42*smoothstep(0.50,0.66,vnoise3(sdir*31.0+17.0)));   // in broken lengths, never a closed loop
+    // dust and ash, combed by the same flow and thickest nearest the equator
+    float ash=smoothstep(0.46,0.70,fbm3(vec3(sdir.x,sdir.y*2.6,sdir.z)*3.9+21.0+2.0*wq0)+0.10*flow)*(1.0-smoothstep(4.0,24.0,al+0.5*wob));
+    blueI=mix(blueI, vec3(0.400,0.368,0.325), ash*0.70);
+    vec3 snowC=(z<wl ? vec3(0.675,0.718,0.757) : vec3(0.720,0.752,0.782))*(1.0+0.07*(fbm3(sdir*60.0+4.0)-0.5)+0.045*flow+0.20*(fbm3(sdir*7.0+30.0)-0.5));
+    vec3 iceW=mix(snowC, blueI, bareI);
+    float bed=dot(col,vec3(0.36,0.40,0.24));
+    col=mix(col, iceW, iced*uSnowball*0.96);
+    // dry valleys: bedrock bare in the tropics where the ground is broken or the air driest
+    if(z>=wl){
+      float dv=smoothstep(0.50,0.66,seamFbm(md,8.0,61.0)+0.22*smoothstep(0.12,0.40,rugC)+0.05)*(1.0-smoothstep(9.0,20.0,al+0.6*wob))*uSnowball;
+      col=mix(col, gBareC*mix(0.92,1.05,seamFbm(md,40.0,0.0)), dv*0.86);
+      gIceA*=1.0-dv*0.8;
+    }
+    /* Refugia: leads as cracks that opened, thin and few, not lakes in the ice. */
+    float trop=1.0-smoothstep(5.0,16.0,al);
+    float ln=abs(vnoise3(sdir*15.0+13.0)*0.7+vnoise3(sdir*47.0+2.0)*0.3-0.5);
+    float lead=(1.0-smoothstep(0.006,0.018,ln))*smoothstep(0.50,0.66,fbm3(sdir*6.0+13.0))*trop*uSnowball*(z<wl?1.0:0.0);
+    vec3 openc = mix(vec3(0.047,0.153,0.161), vec3(0.025,0.112,0.190), uSeaTint);
+    col=mix(col, openc, clamp(lead,0.0,1.0)*0.80);
     // cryoconite ponds: small dark meltwater pools ON the surviving ice
     float pond=smoothstep(0.86,0.96, fbm3(sdir*30.0+7.0))*trop*uSnowball*(1.0-lead);
     col=mix(col, vec3(0.075,0.290,0.345), clamp(pond,0.0,1.0)*0.80);
@@ -4180,7 +4448,9 @@ void main(){
        across them, from orbit -- went white. Where the bed breaks through a
        sheet, broken or steep ground is rock. */
     bare=max(bare, nunIce*gIceA*max(smoothstep(0.30,0.70,rugC), smoothstep(0.05,0.18,slope)));
-    vec3 rockc=mix(vec3(0.404,0.365,0.318), vec3(0.525,0.475,0.404), vnoise3(matDir(sdir)*33.0));
+    // a snowball's ice runs out over the coast: the drop to the sea bed under it is no cliff
+    bare*=1.0-0.97*uSnowball*landIce*exp(-max(gShoreKm-30.0,0.0)/25.0);
+    vec3 rockc=mix(vec3(0.404,0.365,0.318), vec3(0.525,0.475,0.404), seamNoise(matDir(sdir),33.0,0.0));
     col=mix(col, rockc, bare*0.6);
     /* THE VALLEYS AS TONE (the erosion relief). Shading alone cannot show a
        valley on the side of a range facing away from the sun -- there every
@@ -4232,9 +4502,16 @@ void main(){
     float chan=smoothstep(0.42,0.82,below)*flatf;
     float trunk=smoothstep(0.66,0.92,below)*flatf;   // the deepest, biggest channels
     float river=chan*supply*warm*(0.62+0.38*hn);
+    /* A MOUNTAIN VALLEY IS NOT FULL OF WATER (3.23). "Below" is measured on the
+       10 km field, so in a belt the whole floor of every valley passed as a
+       channel, and wet ranges were laced with broad blue troughs. On broken
+       ground, and where the relief itself is modelled (uEpoch.w), a hint is
+       left; lakes and the drawn rivers carry the water. */
+    float dryV=max(0.92*smoothstep(0.05,0.18,rugC), 0.80*uEpoch.w);
+    river*=1.0-dryV;
     vec3 rivc=mix(vec3(0.243,0.310,0.286), vec3(0.157,0.271,0.353), supply);  // silty -> clear water-blue
     col=mix(col, rivc, clamp(river,0.0,0.72));
-    col=mix(col, vec3(0.176,0.306,0.376), clamp(trunk*supply*warm*0.55,0.0,0.45));  // water on the trunks
+    col=mix(col, vec3(0.176,0.306,0.376), clamp(trunk*(1.0-dryV)*supply*warm*0.55,0.0,0.45));  // water on the trunks
     // Marsh: broad flat wet lowland that is not an incised channel -- reedy,
     // dark green-brown, water-mottled.
     float marsh=smoothstep(0.14,0.5,below)*(1.0-chan)*flatf*supply*warm;
@@ -5116,8 +5393,11 @@ void main(){
          A quiet lineament is the whole of it -- the trough itself is already
          baked into the elevation by seafloor.py, and drawing it twice would
          just make a dark line. What the fabric has to do is stop. */
-      float amp = 1.55 * gFineFade * rough * aniso * deepw * flatw * mix(0.50,1.0,sedq)
-                * mix(0.50, 1.30, bakedRough)
+      /* EVENER (3.23). At 1.55 with a floor of 0.50 on both burial terms, young
+         flanks came out as zebra stripes and the oldest floors as blank card in
+         one frame. The contrast between provinces stays; the range halves. */
+      float amp = 0.62 * gFineFade * rough * aniso * deepw * flatw * mix(0.72,1.0,sedq)
+                * mix(0.72, 1.18, bakedRough)
                 * (1.0 - 0.80*fzone)
                 * (1.0 - 0.65*trF);                // quieter under the bending faults
       /* BOUND IT AS A SLOPE -- but with a knee, not a wall. gUV is added into a
@@ -5169,7 +5449,7 @@ void main(){
       gT *= inversesqrt(1.0 + (gm*gm)/(K*K));
       nrm = normalize(nrm + vec3(gT, 0.0));
       // the same grain in tone, so it reads face-on and not only where it is lit
-      col *= 1.0 + sAcross*0.30*gFineFade*rough*aniso*deepw;
+      col *= 1.0 + sAcross*0.16*gFineFade*rough*aniso*deepw;
       /* KNOLL PEPPER (iteration 20). The reference Pacific floor is dusted
          with small shaded seamounts -- dense dot fields around the Hawaiian
          chain and across old crust -- and ours had none below the baked
@@ -5182,7 +5462,7 @@ void main(){
       vec3 Lh3=normalize(Eax*Lh.x+Nax*Lh.y);
       float kn1=vnoise3(kd*310.0+7.0);
       float knL=vnoise3(kd*310.0+Lh3*0.38+7.0);
-      float knm=smoothstep(0.34,0.66,vnoise3(kd*23.0+29.0));
+      float knm=smoothstep(0.34,0.66,seamNoise(kd,23.0,29.0));
       float spotm=smoothstep(0.775,0.85,max(kn1,knL))*knm*deepw*gFineFade
                  *step(0.003,aniso*deepw);   // this block's own gate, now that trenches also open it
       col *= 1.0 + clamp((knL-kn1)*5.5,-1.0,1.0)*spotm*0.24;
@@ -5222,7 +5502,7 @@ void main(){
       vec2 aT = vec2(vnoise3(apd*470.0+11.0)-0.5, vnoise3(apd*470.0+77.0)-0.5)*1.45
               + vec2(vnoise3(apd*1150.0+31.0)-0.5, vnoise3(apd*1150.0+91.0)-0.5)*0.80
               + vec2(fbm3(apd*230.0+53.0)-0.5, fbm3(apd*230.0+137.0)-0.5)*0.55;
-      nrm = normalize(nrm + vec3(aT*apr*0.72, 0.0));
+      nrm = normalize(nrm + vec3(aT*apr*0.72*0.45, 0.0));   // under half since 3.23: speckle at globe zoom
       /* The TONE term carries most of the work here, and deliberately. The swell
          around a big edifice is shallow, and shallow water is drawn pale and
          nearly face-on, so a perturbed normal barely changes its shade -- the
@@ -5230,7 +5510,7 @@ void main(){
          read flat. A grain that does not depend on the lighting angle is what
          makes that surface legible. */
       col *= 1.0 + ((vnoise3(apd*470.0+11.0)-0.5)*0.72
-                   +(vnoise3(apd*1150.0+31.0)-0.5)*0.38)*0.30*apr;
+                   +(vnoise3(apd*1150.0+31.0)-0.5)*0.38)*0.13*apr;
     }
 
     /* SUBMARINE CANYONS on the continental slope. The slope is the steepest,
@@ -5512,6 +5792,10 @@ void main(){
      encoding, or the atmosphere shell -- all measured and eliminated. Open, with
      audit_ocean_tone.py as the instrument. */
   float hw=(z<wl)? mix(0.94,0.90,clamp(-z/5200.0,0.0,1.0)) : 1.0;
+  /* Where ice covers land and sea alike there is no shore to see: the sheet
+     flows over the coast and floats. The drop from land to sea bed was still
+     shaded there, a dark broken outline round every snowball continent (3.23). */
+  if(uSnowball>0.01) hw*=1.0-uSnowball*(z<wl ? sa_g*max(0.86,0.96*exp(-max(gShoreKm-20.0,0.0)/20.0)) : landIce*0.94*exp(-max(gShoreKm-20.0,0.0)/20.0));
   /* SUBMARINE RELIEF CONTRAST, expanded about the mean rather than about 0.5.
      The comment above records that widening the depth ramp 4.5x bought 14% of
      contrast and that specular, glint, fabric, sRGB and the atmosphere shell
@@ -5700,8 +5984,8 @@ void main(){
              holes at globe zoom);
            - and the kinds 3.20 introduced (green and productive, brine,
              rock flour, ice), now as departures from that base. */
-      vec3 seaHue=mix(vec3(0.128,0.300,0.300), vec3(0.130,0.163,0.350), uSeaTint);
-      vec3 seaShal=mix(vec3(0.300,0.612,0.545), vec3(0.260,0.400,0.600), uSeaTint);
+      vec3 seaHue=mix(vec3(0.128,0.300,0.300), vec3(0.084,0.184,0.336), uSeaTint);
+      vec3 seaShal=mix(vec3(0.300,0.612,0.545), vec3(0.165,0.447,0.590), uSeaTint);
       float lfr=0.0;
       for(int k=0;k<8;k++){
         float ang=float(k)*0.7853982;
@@ -5709,13 +5993,15 @@ void main(){
         lfr+=step(0.052, mix(texture2D(waterA,wA(uv+lw+lo)).r, texture2D(waterB,wB(uv+lw+lo)).r, mixf));
       }
       float sizeL=smoothstep(0.20,0.85,lfr*0.125);
-      vec3 lakeHue=seaHue*vec3(0.90,1.06,0.92);
+      // a greener Precambrian sea already carries the shift: twice over it was bottle green (3.23)
+      vec3 lakeHue=seaHue*mix(vec3(0.96,0.97,1.04), vec3(0.90,1.06,0.92), uSeaTint);
+      float trE=mix(0.15,1.0,uSeaTint);
       vec3 deepL=lakeHue*mix(0.88,1.28,sizeL);
       vec3 shalL=mix(lakeHue*1.7, seaShal, 0.55)*mix(0.90,1.0,sizeL);
       /* (The productive shift is small: taking the blue out of an already
          green Proterozoic hue left a bottle-green lake beside a teal sea.) */
-      deepL=mix(deepL, deepL*vec3(0.92,1.03,0.82), trophL*0.70);
-      shalL=mix(shalL, shalL*vec3(0.90,1.0,0.76), trophL*0.80);
+      deepL=mix(deepL, deepL*vec3(0.92,1.03,0.82), trophL*0.70*trE);
+      shalL=mix(shalL, shalL*vec3(0.90,1.0,0.76), trophL*0.80*trE);
       shalL=mix(shalL, mix(seaShal, vec3(0.420,0.660,0.620), 0.5), aridL*0.80);
       deepL=mix(deepL, seaShal*0.80, aridL*0.55);
       shalL=mix(shalL, vec3(0.300,0.580,0.600), glacL);
@@ -5782,10 +6068,10 @@ void main(){
         /* The sea's own hue for the age, as the lakes take it: a fjord is
            hundreds of metres deep to its walls, so it is the deep tone with a
            thin margin; a ria is a shallow estuary, greener, with a wide one. */
-        vec3 hueD=mix(vec3(0.128,0.300,0.300), vec3(0.130,0.163,0.350), uSeaTint);
-        vec3 shD=mix(vec3(0.300,0.612,0.545), vec3(0.260,0.400,0.600), uSeaTint);
+        vec3 hueD=mix(vec3(0.128,0.300,0.300), vec3(0.084,0.184,0.336), uSeaTint);
+        vec3 shD=mix(vec3(0.300,0.612,0.545), vec3(0.165,0.447,0.590), uSeaTint);
         vec3 deepD=mix(mix(hueD*1.15,shD,0.42), hueD*1.18, fjS);
-        deepD=mix(deepD, mix(shD,vec3(0.300,0.440,0.660),0.5*uSeaTint), 0.85*(1.0-smoothstep(2.0,22.0,inD)));
+        deepD=mix(deepD, mix(shD,vec3(0.200,0.490,0.650),0.5*uSeaTint), 0.85*(1.0-smoothstep(2.0,22.0,inD)));
         vec3 edgD=mix(vec3(0.240,0.370,0.350), vec3(0.200,0.330,0.420), fjS);
         vec3 wD=mix(edgD, deepD, smoothstep(0.0,mix(1.6,0.7,fjS),sD));
         vec3 rdD=sdir*540.0+vec3(uTime*0.045);
@@ -5796,30 +6082,6 @@ void main(){
       }
       if(uDrown.w>0.5) col=uDrown.w<1.5 ? gDrDbg : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
     }
-  }
-
-  /* Day/night terminator, city-light-free -- GLOBE ONLY. The flat map is a data
-     plate meant to be read whole, so it stays fully lit; only the sphere, which
-     reads as a body in space, gets a terminator. The sun is fixed in VIEW space,
-     so the terminator holds a steady place on screen while the spinning Earth
-     carries continents through it -- sun fixed, Earth turning. vVN is the view-
-     space surface normal; the sun sits off the view axis so the line crosses the
-     visible disc (~65% lit). The night side has NO artificial lights -- just a
-     dark, faintly star-lit surface -- with a warm sliver along the terminator
-     where the sun grazes. Age-independent geometry, so it holds across time. */
-  float lit=1.0;
-  if(uSchem<0.5 && uMapProj<0.5){
-    float sd=dot(normalize(vVN), normalize(vec3(0.54,0.22,0.86)));
-    lit=smoothstep(-0.15,0.20,sd);
-    vec3 nightCol=col*0.10+vec3(0.020,0.030,0.060);
-    float dusk=exp(-pow(sd/0.12,2.0))*lit;
-    col=mix(nightCol, col, lit);
-    col=mix(col, col*vec3(1.20,0.86,0.62), dusk*0.35);
-    /* Atmospheric haze toward the limb. Airmass thickens at grazing angles, so
-       the globe's edge fades into a pale blue veil -- atmospheric perspective,
-       the "seen from space" rim. */
-    float limb=pow(1.0-clamp(vVN.z,0.0,1.0),3.0);
-    col=mix(col, vec3(0.60,0.71,0.86), limb*0.55*(0.30+0.70*lit));
   }
 
   if(uSchem>0.001){
@@ -5873,6 +6135,15 @@ void main(){
                   * (1.0 - smoothstep(-1100.0, -250.0, z));
     col=mix(col, salt, 0.80*saltAmt);
   }
+  /* THE SUN AND THE AIR -- GLOBE ONLY (_air.glsl). The flat map is a data plate
+     meant to be read whole, so it stays fully lit; only the sphere, which reads
+     as a body in space, gets a day side. The sun is fixed in VIEW space, so the
+     dusk line holds a steady place on screen while the spinning Earth carries
+     continents through it. Last of all, after the salt: until 3.23 a drained
+     basin was painted over the light, and shone on the night side. */
+  if(uSchem<0.5 && uMapProj<0.5)
+    col=sunAndAir(col,normalize(vVN),normalize(-vVP),
+                  z<wl ? 1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))) : 0.0);
   /* The sheet's alpha is the OCEAN MASK of this keyframe -- 0.5 water, 1 land
      -- which is what lets the lite material keep the coastline sharp between
      two sheets: it takes the interpolated height's own verdict and blends only
@@ -5901,8 +6172,9 @@ void main(){
             : clamp(dot(normalize(vec3(-gEroE, gEroN, 300.0)), normalize(vec3(Lh,0.63))),0.0,1.0);
     col=vec3(clamp(v,0.0,1.0));
     if(uShow>13.5) col = uShow<14.5 ? gAlb : uShow<15.5 ? vec3(clamp(gShd*0.62,0.0,1.0))
-                     : uShow<16.5 ? vec3(vnoise3(matDir(sdir)*30.0), vnoise3(matDir(sdir)*30.0+7.0), 0.5)
+                     : uShow<16.5 ? vec3(seamNoise(matDir(sdir),30.0,0.0), seamNoise(matDir(sdir),30.0,7.0), 0.5)
                      : vec3(clamp(uShow<17.5 ? gDbgV.x : uShow<18.5 ? gDbgV.y : uShow<19.5 ? gDbgV.z : gDbgV.w, 0.0, 1.0));
+    if(uShow>20.5) col=gDbgE;
   }
   /* ?shdbg=1: the waterline's decision as colour (red the coast distance
      about mid-grey, green how far it is trusted, blue land). It is how the
@@ -5916,7 +6188,66 @@ LFRAG:`precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
-varying vec2 vUv; varying vec3 vVN;
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -6003,19 +6334,15 @@ void main(){
     col=mix(col,sc,uSchem);
   }
   if(uSchem<0.5 && uMapProj<0.5){
-    float sd=dot(normalize(vVN), normalize(vec3(0.54,0.22,0.86)));
-    float lit=smoothstep(-0.15,0.20,sd);
-    vec3 nightCol=col*0.10+vec3(0.020,0.030,0.060);
-    float dusk=exp(-pow(sd/0.12,2.0))*lit;
-    col=mix(nightCol, col, lit);
-    col=mix(col, col*vec3(1.20,0.86,0.62), dusk*0.35);
-    float limb=pow(1.0-clamp(vVN.z,0.0,1.0),3.0);
-    col=mix(col, vec3(0.60,0.71,0.86), limb*0.55*(0.30+0.70*lit));
+    // the sheet's own alpha says water; a frozen sea is water that shows white
+    float sea=(1.0-smoothstep(0.55,0.90,ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf)))
+             *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
+    col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   }
   gl_FragColor=vec4(col,1.0);
 }
 `,
-VERT:`varying vec2 vUv; varying vec3 vVN;
+VERT:`varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 uniform sampler2D elevA, elevB, dispA;
 uniform float mixf, uDisp, uMapProj, uWarp;
 float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
@@ -6033,7 +6360,7 @@ void main(){
                 vDec(texture2D(elevB,uv+(1.0-mixf)*w).r), mixf);
     p+=normal*z*uDisp;
   }
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+  vec4 vp=modelViewMatrix*vec4(p,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;
 } 
 `,
 CFRAG:`precision highp float;
@@ -6072,7 +6399,66 @@ uniform float uCloudDetailBlend;
    ?wind=), y the renewal cycle in weather seconds (?wcyc=), z orographic
    cloud (?orog=), w marine stratocumulus (?scu=). */
 uniform vec4 uWind;
-varying vec2 vUv;varying vec3 vN;
+varying vec2 vUv;varying vec3 vN;varying vec3 vVP;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 const float PI=3.14159265359;
 /*@cnoise*/
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
@@ -6187,8 +6573,17 @@ vec2 windAt(float lon,float lat,float t){
    mean opacity within 7% of the cross-fade's over open ocean, with the
    translucent share (alpha 0.1-0.5) down from 37% of the sky to 18%, and over
    the subtropical deserts from 34% to 7%. */
+/* EVERY AGE HAS ITS OWN SKY (3.23). The renewal clock used to know only the
+   weather's seconds, so a visitor who opened the page and walked a billion
+   years saw one real day's fronts over every world. The era winds the same
+   clock: forty million years is one renewal, so ages far apart draw on
+   unrelated stretches of the observed field, a running timeline watches its
+   weather form and dissolve, and no age ever cuts to another's. Half of the
+   deep-time stretches are read mirrored across the equator, storms and all --
+   today's stormy Southern Ocean belongs to today's continents. The present
+   keeps today's hemispheres. */
 vec2 renewalAt(float t,float ph,int i){
-  float s=t/max(uWind.y,5.0)+0.5*float(i)+ph;
+  float s=t/max(uWind.y,5.0)+0.5*float(i)+ph-uEra*0.025;
   float cyc=floor(s);
   return vec2(s-cyc,cyc*2.0+float(i));        // life fraction, cycle key
 }
@@ -6208,6 +6603,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float age=r.x*T;
     float sLon=lon-W.x*age/cl+oLon;
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
+    if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
     float raw=texture2D(uCloudDetail,q).r;
     float broad=texture2D(uCloudDetail,q,2.0).r;
@@ -6440,7 +6836,9 @@ void main(){
   float mu=uCloudMap>0.5?1.0:max(normalize(vN).z,0.0);
   float path=mix(1.0,1.35,1.0-mu);
   float alpha=1.0-exp(-cloud.x*path);
-  float lit=uCloudMap>0.5?1.0:smoothstep(-0.06,0.18,dot(normalize(vN),normalize(vec3(0.54,0.22,0.86))));
+  vec3 nn=normalize(vN);
+  float sd=dot(nn,SUN_V);
+  float lit=uCloudMap>0.5?1.0:airTerm(sd);
   float face=uCloudMap>0.5?1.0:smoothstep(-0.05,0.18,vN.z);
   if(uShadow>0.5){gl_FragColor=vec4(0.012,0.025,0.045,(1.0-exp(-cloud.x*0.30))*0.26*uCloud*face*lit);return;}
   // A smooth height proxy gives billows relief; use the geographic footprint
@@ -6449,18 +6847,21 @@ void main(){
   float footprint=max(length(dFdx(geo))+length(dFdy(geo)),0.0001);
   float relief=min(18.0,0.025/footprint);
   vec3 bumpN=normalize(vec3(-dFdx(cloud.y)*relief,-dFdy(cloud.y)*relief,1.0));
-  vec3 L=normalize(vec3(0.54,0.22,0.86));
-  float shade=0.70+0.30*max(dot(bumpN,L),0.0);
+  float shade=0.70+0.30*max(dot(bumpN,SUN_V),0.0);
   float rim=0.08*pow(1.0-max(bumpN.z,0.0),3.0);
   vec3 daylight=vec3(0.95,0.975,1.0)*(shade+rim);
-  vec3 linear=mix(vec3(0.002,0.004,0.009),daylight,lit);
-  vec3 color=pow(max(linear,vec3(0.0)),vec3(1.0/2.2));
+  vec3 linear=daylight;
+  if(uCloudMap<0.5){   // the same sun and the same air as the ground beneath (_air.glsl)
+    linear=daylight*airDay(sd)*airWarm(sd)+vec3(0.0010,0.0018,0.0040)*(1.0-lit);
+    linear=airOver(linear,sd,clamp(dot(nn,normalize(-vVP)),0.0,1.0));
+  }
+  vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
 }
 `,
-CVERT:`varying vec2 vUv; varying vec3 vN;
+CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
     void main(){ vUv=uv; vN=normalize(normalMatrix*normal);
-      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);} 
+      vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;} 
 `,
 PFRAG:`precision highp float;
 /* THE TIME PREVIEW (the Atlas port, 2026-09-07). A 4096x2048 atlas holds a
@@ -6478,7 +6879,66 @@ PFRAG:`precision highp float;
 uniform sampler2D uPreview;
 uniform vec2 uFrames, uPreviewTexel;
 uniform float mixf, uMapProj, uMapLon, uSchem;
-varying vec2 vUv; varying vec3 vVN;
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 const float PI=3.14159265359;
 vec3 frameColor(float frame, vec2 uv){
   // the bitmap is decoded pre-flipped, so row 0 of the atlas is the TOP of the texture
@@ -6508,21 +6968,15 @@ void main(){
     col=mix(col,sc,uSchem);
   }
   if(uSchem<0.5 && uMapProj<0.5){
-    float sd=dot(normalize(vVN), normalize(vec3(0.54,0.22,0.86)));
-    float lit=smoothstep(-0.15,0.20,sd);
-    vec3 nightCol=col*0.10+vec3(0.020,0.030,0.060);
-    float dusk=exp(-pow(sd/0.12,2.0))*lit;
-    col=mix(nightCol, col, lit);
-    col=mix(col, col*vec3(1.20,0.86,0.62), dusk*0.35);
-    float limb=pow(1.0-clamp(vVN.z,0.0,1.0),3.0);
-    col=mix(col, vec3(0.60,0.71,0.86), limb*0.55*(0.30+0.70*lit));
+    float sea=smoothstep(0.02,0.14,col.b-max(col.r,col.g))*(1.0-smoothstep(0.42,0.62,col.r));
+    col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   }
   gl_FragColor=vec4(col,1.0);
 }
 `,
-PVERT:`varying vec2 vUv; varying vec3 vVN;
+PVERT:`varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 void main(){ vUv=uv; vVN=normalize(normalMatrix*normal);
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+  vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;}
 `,
 AFRAG:`precision highp float;
 /* THE AMBIENT GLOBE (ambient.html, WP-10 plan C; moved here from the page on
@@ -6530,10 +6984,69 @@ AFRAG:`precision highp float;
    other on the displacement warp -- the same contract as the app's lite
    material, without the height field: a coastline that moves within an
    interval dissolves over that interval, which at ambient speeds is a few
-   seconds and below notice -- a terminator fixed in view space, and a limb
-   haze. */
+   seconds and below notice -- under
+   the light and the air every lit surface shares (_air.glsl). */
 uniform sampler2D sheetA, sheetB, dispA; uniform float mixf, uWarp;
-varying vec2 vUv; varying vec3 vVN;
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 const float V_DEG=12.0;
 vec2 warpAt(vec2 uv){
   if(uWarp<0.5) return vec2(0.0);
@@ -6546,20 +7059,15 @@ void main(){
   vec2 w=warpAt(vUv);
   vec4 cA=texture2D(sheetA,vUv-mixf*w), cB=texture2D(sheetB,vUv+(1.0-mixf)*w);
   vec3 col=mix(cA.rgb,cB.rgb,mixf);
-  float sd=dot(normalize(vVN), normalize(vec3(0.54,0.22,0.86)));
-  float lit=smoothstep(-0.15,0.20,sd);
-  vec3 nightCol=col*0.10+vec3(0.020,0.030,0.060);
-  float dusk=exp(-pow(sd/0.12,2.0))*lit;
-  col=mix(nightCol, col, lit);
-  col=mix(col, col*vec3(1.20,0.86,0.62), dusk*0.35);
-  float limb=pow(1.0-clamp(vVN.z,0.0,1.0),3.0);
-  col=mix(col, vec3(0.60,0.71,0.86), limb*0.55*(0.30+0.70*lit));
+  float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,mixf)))
+           *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
+  col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   gl_FragColor=vec4(col,1.0);
 }
 `,
 AVERT:`/* THE AMBIENT GLOBE (ambient.html): a sphere carrying the world sheets. */
-varying vec2 vUv; varying vec3 vVN;
-void main(){ vUv=uv; vVN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
+void main(){ vUv=uv; vVN=normalize(normalMatrix*normal); vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp; }
 `,
 ACFRAG:`precision highp float;
 /* THE AMBIENT PAGE'S CLOUDS (2026-09-08): the app's cloud layer (index__CFRAG)
@@ -6576,7 +7084,66 @@ ACFRAG:`precision highp float;
    enables them. uNz is the noise lattice, spliced at the marker below. */
 uniform sampler2D sheetA,sheetB,uNz,uCloudDetail;
 uniform float mixf,uWeatherTime,uCloud,uEra,uSnowball;
-varying vec2 vUv;varying vec3 vN;
+varying vec2 vUv;varying vec3 vN;varying vec3 vVP;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
 const float PI=3.14159265359;
 /*@cnoise*/
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
@@ -6593,7 +7160,7 @@ vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
   float t=uWeatherTime;
-  float sourceLon=lon-mod(t*0.0040,2.0*PI)+sin(uEra*0.003)*0.9;
+  float sourceLon=lon-mod(t*0.0040,2.0*PI)+uEra*0.0060;   // the era turns the field once per billion years, so no two ages share a sky
   vec3 p=sphere(sourceLon,lat);
   vec3 seed=vec3(7.0,19.0,11.0)+uEra*0.001;
   float n0=cn(p*2.0+seed)-0.5;
@@ -6629,24 +7196,123 @@ void main(){
   float mu=max(normalize(vN).z,0.0);
   float path=mix(1.0,1.35,1.0-mu);
   float alpha=1.0-exp(-cloud.x*path);
-  float lit=smoothstep(-0.06,0.18,dot(normalize(vN),normalize(vec3(0.54,0.22,0.86))));
+  vec3 nn=normalize(vN);
+  float sd=dot(nn,SUN_V);
+  float lit=airTerm(sd);
   float face=smoothstep(-0.05,0.18,vN.z);
   vec3 geo=sphere(lon,lat);
   float footprint=max(length(dFdx(geo))+length(dFdy(geo)),0.0001);
   float relief=min(18.0,0.025/footprint);
   vec3 bumpN=normalize(vec3(-dFdx(cloud.y)*relief,-dFdy(cloud.y)*relief,1.0));
-  vec3 L=normalize(vec3(0.54,0.22,0.86));
-  float shade=0.70+0.30*max(dot(bumpN,L),0.0);
+  float shade=0.70+0.30*max(dot(bumpN,SUN_V),0.0);
   float rim=0.08*pow(1.0-max(bumpN.z,0.0),3.0);
   vec3 daylight=vec3(0.95,0.975,1.0)*(shade+rim);
-  vec3 linear=mix(vec3(0.002,0.004,0.009),daylight,lit);
-  vec3 color=pow(max(linear,vec3(0.0)),vec3(1.0/2.2));
+  // the same sun and the same air as the ground beneath (_air.glsl)
+  vec3 linear=daylight*airDay(sd)*airWarm(sd)+vec3(0.0010,0.0018,0.0040)*(1.0-lit);
+  linear=airOver(linear,sd,clamp(dot(nn,normalize(-vVP)),0.0,1.0));
+  vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
 }
 `,
 ACVERT:`/* THE AMBIENT CLOUD SHELL (ambient.html): the app's cloud vertex contract. */
-varying vec2 vUv; varying vec3 vN;
-void main(){ vUv=uv; vN=normalize(normalMatrix*normal); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }
+varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
+void main(){ vUv=uv; vN=normalize(normalMatrix*normal); vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp; }
+`,
+HFRAG:`precision highp float;
+/* THE HALO (3.23), drawn on the inside of a shell 3% above the surface. The
+   shell used to be coloured by its own normal, a rim that was right from one
+   distance only and had to be dimmed and sharpened by hand as the camera came
+   closer. Now each pixel asks where its line of sight passes closest to the
+   planet, and how high: the air there thins away exponentially, white against
+   the horizon, blue above it, nothing on the night side, amber where the sun
+   is setting. Distance, lean and zoom need no special case. The thickness is
+   about seven times the real one, or it would be a third of a pixel wide. */
+varying vec3 vVP; varying vec3 vVC;
+/* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
+   terrain shader, the sheet material, the time preview, both cloud shells, the
+   ambient globe and the halo all carry the marker this file replaces, so the
+   light can no longer differ between two paths. check_shader.py splices it.
+
+   What it replaced was a flat disc: a smoothstep across the terminator and
+   nothing else, so ground under the noon sun and ground at 70 degrees from it
+   were equally bright, and a pale veil mixed in by the view angle alone.
+
+   uAir: x how much haze the era's air carries (1 is today), y how far the
+   day side falls off from noon to dusk (1 on the globe, less on a leaned-over
+   close view, where the fixed sun would put the whole ground in evening),
+   z the strength of the sun's reflection on the sea, w the haze's tint
+   (0 blue-white, 1 dun). All arithmetic is linear light; the colours that
+   come in and go out are display values. */
+uniform vec4 uAir;
+const vec3 SUN_V=vec3(0.519700,0.211730,0.827670);   // the sun, fixed in view space
+vec3 airLin(vec3 c){ return pow(max(c,vec3(0.0)),vec3(2.2)); }
+/* Out to the display, with a shoulder: above 0.62 the scale bends so that snow
+   and cloud under the noon sun keep their modelling where a clip gave one white. */
+vec3 airOut(vec3 c){
+  c=max(c,vec3(0.0));
+  vec3 hi=0.62+0.38*(1.0-exp(-(c-0.62)/0.38));
+  return pow(mix(c,hi,step(vec3(0.62),c)),vec3(1.0/2.2));
+}
+float airTerm(float sd){ return smoothstep(-0.12,0.18,sd); }
+/* Brightness across the day side: a shade flatter than Lambert, as a rough,
+   hazy planet is, and set so the middle of the disc keeps the brightness the
+   colours were tuned at. */
+float airDay(float sd){ return mix(1.0,1.22*pow(clamp(sd,0.0,1.0),0.75),uAir.y)*airTerm(sd); }
+// low sun is a warm sun: the long path takes the blue out first
+vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14*e,1.0-0.34*e); }
+/* The air between the eye and the ground. Optical path grows as 1/mu toward
+   the horizon; what it scatters in is blue where the path is short, whitens as
+   it lengthens (multiple scattering), and turns amber along the dusk line. */
+vec3 airOver(vec3 lin,float sd,float mu){
+  float path=1.0/max(mu,0.085);
+  float a=1.0-exp(-0.055*uAir.x*path);
+  vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
+  sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
+  float amber=exp(-pow((sd-0.02)/0.13,2.0));
+  sky*=mix(vec3(1.0),vec3(1.55,0.86,0.42),0.62*amber);
+  return lin*(1.0-0.70*a)+sky*(0.80*a*pow(clamp(sd+0.12,0.0,1.0),0.6));
+}
+/* Ground or sea, lit. col is the display colour with its own relief shading,
+   n the surface normal, v the direction to the eye, water 0..1 how much of the
+   pixel is open sea. The reflection is broad because the sea is rough: a small
+   bright core inside a wide sheen, at the point where the sun's mirror image
+   would stand, so it stays put as the globe turns under it. */
+vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
+  float sd=dot(n,SUN_V), mu=clamp(dot(n,v),0.0,1.0);
+  float day=airDay(sd), t=airTerm(sd);
+  vec3 lin=airLin(col)*day*airWarm(sd);
+  lin+=airLin(col*0.09+vec3(0.014,0.021,0.042))*(1.0-t);   // night: starlight, no city lights
+  float nh=clamp(dot(n,normalize(SUN_V+v)),0.0,1.0);
+  lin+=water*uAir.z*t*(0.62*pow(nh,420.0)+0.16*pow(nh,90.0)+0.030*pow(nh,22.0))*vec3(1.0,0.90,0.72);
+  return airOut(airOver(lin,sd,mu));
+}
+
+void main(){
+  vec3 d=normalize(vVP);
+  float t=dot(vVC,d);
+  vec3 q=d*t-vVC;                          // closest approach, from the centre
+  float r=length(q);                       // the planet is the unit sphere; the shell may be lifted
+  float alt=max(r-1.0,0.0);
+  vec3 n=q/max(length(q),1e-5);
+  float sd=dot(n,SUN_V);
+  float H=0.0110*sqrt(uAir.x);
+  float dens=exp(-alt/H)*(1.0-smoothstep(0.020,0.030,alt));
+  float day=smoothstep(-0.14,0.42,sd);
+  vec3 c=mix(vec3(0.12,0.30,0.90),vec3(0.46,0.68,0.98),pow(dens,1.6));
+  c=mix(c,vec3(0.62,0.58,0.50),0.35*uAir.w*dens);
+  c*=mix(vec3(1.0),vec3(1.7,0.82,0.36),0.75*exp(-pow((sd+0.02)/0.13,2.0)));
+  float a=clamp(dens*day*1.05,0.0,1.0);
+  gl_FragColor=vec4(airOut(c*(0.35+0.65*dens)),a);
+}
+`,
+HVERT:`/* THE HALO: the air seen beyond the planet's edge. */
+varying vec3 vVP; varying vec3 vVC;
+void main(){
+  vec4 p=modelViewMatrix*vec4(position,1.0);
+  vVP=p.xyz;
+  vVC=(modelViewMatrix*vec4(0.0,0.0,0.0,1.0)).xyz;
+  gl_Position=projectionMatrix*p;
+}
 `,
 CN_NEW:`float cn(vec3 p){
       vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);

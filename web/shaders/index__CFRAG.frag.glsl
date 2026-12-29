@@ -34,7 +34,8 @@ uniform float uCloudDetailBlend;
    ?wind=), y the renewal cycle in weather seconds (?wcyc=), z orographic
    cloud (?orog=), w marine stratocumulus (?scu=). */
 uniform vec4 uWind;
-varying vec2 vUv;varying vec3 vN;
+varying vec2 vUv;varying vec3 vN;varying vec3 vVP;
+/*@air*/
 const float PI=3.14159265359;
 /*@cnoise*/
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
@@ -149,8 +150,17 @@ vec2 windAt(float lon,float lat,float t){
    mean opacity within 7% of the cross-fade's over open ocean, with the
    translucent share (alpha 0.1-0.5) down from 37% of the sky to 18%, and over
    the subtropical deserts from 34% to 7%. */
+/* EVERY AGE HAS ITS OWN SKY (3.23). The renewal clock used to know only the
+   weather's seconds, so a visitor who opened the page and walked a billion
+   years saw one real day's fronts over every world. The era winds the same
+   clock: forty million years is one renewal, so ages far apart draw on
+   unrelated stretches of the observed field, a running timeline watches its
+   weather form and dissolve, and no age ever cuts to another's. Half of the
+   deep-time stretches are read mirrored across the equator, storms and all --
+   today's stormy Southern Ocean belongs to today's continents. The present
+   keeps today's hemispheres. */
 vec2 renewalAt(float t,float ph,int i){
-  float s=t/max(uWind.y,5.0)+0.5*float(i)+ph;
+  float s=t/max(uWind.y,5.0)+0.5*float(i)+ph-uEra*0.025;
   float cyc=floor(s);
   return vec2(s-cyc,cyc*2.0+float(i));        // life fraction, cycle key
 }
@@ -170,6 +180,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float age=r.x*T;
     float sLon=lon-W.x*age/cl+oLon;
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
+    if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
     float raw=texture2D(uCloudDetail,q).r;
     float broad=texture2D(uCloudDetail,q,2.0).r;
@@ -402,7 +413,9 @@ void main(){
   float mu=uCloudMap>0.5?1.0:max(normalize(vN).z,0.0);
   float path=mix(1.0,1.35,1.0-mu);
   float alpha=1.0-exp(-cloud.x*path);
-  float lit=uCloudMap>0.5?1.0:smoothstep(-0.06,0.18,dot(normalize(vN),normalize(vec3(0.54,0.22,0.86))));
+  vec3 nn=normalize(vN);
+  float sd=dot(nn,SUN_V);
+  float lit=uCloudMap>0.5?1.0:airTerm(sd);
   float face=uCloudMap>0.5?1.0:smoothstep(-0.05,0.18,vN.z);
   if(uShadow>0.5){gl_FragColor=vec4(0.012,0.025,0.045,(1.0-exp(-cloud.x*0.30))*0.26*uCloud*face*lit);return;}
   // A smooth height proxy gives billows relief; use the geographic footprint
@@ -411,11 +424,14 @@ void main(){
   float footprint=max(length(dFdx(geo))+length(dFdy(geo)),0.0001);
   float relief=min(18.0,0.025/footprint);
   vec3 bumpN=normalize(vec3(-dFdx(cloud.y)*relief,-dFdy(cloud.y)*relief,1.0));
-  vec3 L=normalize(vec3(0.54,0.22,0.86));
-  float shade=0.70+0.30*max(dot(bumpN,L),0.0);
+  float shade=0.70+0.30*max(dot(bumpN,SUN_V),0.0);
   float rim=0.08*pow(1.0-max(bumpN.z,0.0),3.0);
   vec3 daylight=vec3(0.95,0.975,1.0)*(shade+rim);
-  vec3 linear=mix(vec3(0.002,0.004,0.009),daylight,lit);
-  vec3 color=pow(max(linear,vec3(0.0)),vec3(1.0/2.2));
+  vec3 linear=daylight;
+  if(uCloudMap<0.5){   // the same sun and the same air as the ground beneath (_air.glsl)
+    linear=daylight*airDay(sd)*airWarm(sd)+vec3(0.0010,0.0018,0.0040)*(1.0-lit);
+    linear=airOver(linear,sd,clamp(dot(nn,normalize(-vVP)),0.0,1.0));
+  }
+  vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
 }
