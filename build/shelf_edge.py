@@ -24,12 +24,24 @@ ENCODING. 1..255 over +/-RANGE_KM (0.31 km a level); 0 is reserved for "no
 field", so a lake file baked before this reads as absent, not as open ocean.
 """
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, median_filter, zoom
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label, median_filter, minimum, zoom
 
 BREAK = -180.0          # m: the isobath the shelf ends at
+BASIN = -330.0          # m: a hollow that never gets this deep is part of its shelf
 RANGE_KM = 40.0         # encoded +/- range
 KM_PER_DEG = 111.2
 WORK_W = 2048           # distance transforms at <= this width, then upsampled
+
+
+def _hollows(Zs):
+    """Deeper than BREAK but closed off on the shelf and never reaching the
+    slope (3.27). A break leads down to deep water; drawing one round every
+    225 m basin of an epicontinental sea laid hundreds of ruled pools on it."""
+    p = Zs.shape[1] // 4
+    q = np.concatenate([Zs[:, -p:], Zs, Zs[:, :p]], 1)
+    lab, n = label(q <= BREAK, np.ones((3, 3)))
+    low = np.asarray(minimum(q, lab, np.arange(n + 1)))
+    return ((low > BASIN) & (np.arange(n + 1) > 0))[lab][:, p:-p]
 
 
 def sdf_km(Z):
@@ -43,6 +55,7 @@ def sdf_km(Z):
     # (a rank filter takes one mode, so longitude is wrapped by hand)
     Zs = median_filter(np.concatenate([Zs[:, -2:], Zs, Zs[:, :2]], 1), size=3, mode="nearest")[:, 2:-2]
     Zs = gaussian_filter(Zs, 0.8, mode=("nearest", "wrap"))
+    Zs = np.where(_hollows(Zs), BREAK + 12.0, Zs)
     hh, ww = Zs.shape
     inside = Zs > BREAK
     dy = 180.0 / hh * KM_PER_DEG

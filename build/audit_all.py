@@ -84,6 +84,10 @@ CHECKS = [
           "a label whose coordinate is a PALAEO position that happens to be land "
           "today, so it is silently tracked on whichever continent now sits "
           "there. Found eleven, including all four Sloss seas"),
+    Check("placeholder ground", os.path.join(HERE, "audit_ground.py"),
+          r"(\d+) keyframes with placeholder ground", "gt", 0,
+          "a coast, shelf or plain the source left blank, back again because an "
+          "elevation was rebuilt and ground.py was not run after it"),
     Check("label home", os.path.join(HERE, "audit_label_home.py"),
           r"tracked names, (\d+) findings", "gt", 0,
           "a name standing on ground that is not its own: carried back to the "

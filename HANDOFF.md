@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -21,7 +21,17 @@ Paste this whole file as the first message of a new session.
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: Cimmeria's own ground (3.26, 2026-12-29)
+## The latest round: ground where the source has none (3.27, 2026-12-29)
+
+README §5.22, traps 7.95-7.96.
+
+- New: `build/ground.py` redraws placeholder coasts, shelves and plains at all 171 keyframes from 150 to 1000 Ma. 240, 205, 200 and 180 Ma take their margins from the keyframes either side (`BORROW`); everywhere the coast and shelf edge wander (`COAST`, `BREAK`, by age in `WARP`), and featureless ground gets low relief.
+- It runs on the shipped fields, last of all. After any rebuild of an `_e` in that range run it again; `ground.py --check` lists what is due.
+- `build/shelf_edge.py`: a hollow on the shelf that never passes -330 m no longer gets a shelf break round it. `_w` blue re-baked for 260-540 Ma only.
+- Changed at those ages: `_e _d _x _w _f` (and `_r` at the four borrowed ages), both sheet sets, the preview, labels and life cards. `_t _q _m _o _v _p` are as shipped.
+- **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: Cimmeria's own ground (3.26, 2026-12-29)
 
 README §5.21, trap 7.94.
 
@@ -30,9 +40,8 @@ README §5.21, trap 7.94.
 - `inland_seas.settle()` takes `both=True` for ground that rises as well as sinks.
 - The Kunlun Belt's anchor moved from (90, 36) to (88, 37), onto Asia's side.
 - **The checks that needed the Mac ran there on 3.25:** `audit_biomes` passes (Spearman 0.863 for the solve, 0.988 as shipped; its last step needs `build/cache/rain_anchor.npz`), `audit_perf` passes with 0 uploads at a crossing. `audit_label_plate` had 2 findings, both names on the right plate whose cards mention another continent; both are in its ACCEPTED list now. At 280 Ma `audit_biomes` samples today's coordinates, so it says nothing there.
-- **Open:** at 240 Ma the source draws the same flat lens and even shelf along northern Gondwana.
 
-## The round before: the lost inland seas (3.25, 2026-12-29)
+## Before that: the lost inland seas (3.25, 2026-12-29)
 
 README §5.20, traps 7.92-7.93.
 
