@@ -731,6 +731,22 @@ The user, asked whether to flood the six basins §5.19 had found dry: "let's mer
 
 **Two liberties.** The Bitter Springs Sea drained through the Adelaide Rift; this plate model has a continent against that side of Australia, so its mouth is on the ocean the model does have. At 540 Ma the map has mountains over southern Namibia, and the Nama is cut into them, with its mouth across the Rio de la Plata side.
 
+### 5.21 Cimmeria's own ground (3.26)
+
+The user, with a picture of 200 Ma: "Cimmeria (attached) looks artificially smooth - can we improve this while remaining accurate to our model?"
+
+**Why it was smooth.** The source has no terrain there at some keyframes. At 240 and 200 Ma it draws a flat lens with a shelf of constant width; at 225-205 Ma the west is a plain at sea level cut along a straight plate seam, beside a shelf that is dry at one keyframe and wet at the next. At 195 and 190 Ma it does draw the ribbon: highs along both margins, a shallow sea between them, islands in the west.
+
+**What replaces it** (`build/cimmeria.py`). One landscape for 245-180 Ma, fixed to the crust: seven highs and four basins as spines in the ribbon's own coordinates, and noise of the same position. The two tables HIGHS and DRY hold what changes with age: how high each belt stands, and how much of the ribbon is dry. So a bay at 215 Ma is the same bay at 200. The shelf edge, the plates and the ranges the source drew are kept; those ranges get valleys. From 185 Ma the source joins the interior to Asia as a dry plain, and it stays dry and gets low hills. At 225 and 220 Ma the plain from Sibumasu to Indochina, at exactly sea level in the source, becomes low ground.
+
+**The frame.** The plate raster gives the ribbon one slot, but the source's outline does not ride that plate exactly: it slides 5-10 degrees over the interval. `FIT` holds a small extra turn per keyframe, found by laying each shelf (and the northern arc) over 210 Ma's.
+
+**What it rests on.** Middle Triassic carbonate platforms, mostly under water. A gap in the record across Iran in the late Carnian and early Norian, put down to Cimmerian uplift: the driest interval, 60% at 220 Ma. Shemshak deltas and shallow sea after it, with the Gorgan high staying land. Southern Qiangtang shallow marine, northern and central Qiangtang land in the Early Jurassic. The papers are in the module's header. The pattern and its timing come from them and from the source's own drawn keyframes; **the exact shape of each island and bay is generated.**
+
+**Order.** `epeiric.carve()` calls it after `inland_seas`, so a rebuild from `data/` has it before `relief.py`, which smooths hills of 350-800 m a little. The shipped fields were edited after relief. `cimmeria.py`, `rederive_fields.py --ages`, `cimmeria.py --settle OLD_FIELDS`, labels, sheets.
+
+**The Kunlun.** Its anchor (90, 36) rode the Cimmerian plate, which put the name on an island across Palaeo-Tethys from Asia. At (88, 37) it rides the Tarim edge, which is what it was.
+
 ## 6. Build and deploy
 
 ```bash
@@ -802,6 +818,7 @@ python pre_boundaries.py                   # the Precambrian overlay from the cr
 python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) and web/atlas.webp
 python emulate_fold.py 0 44 58 26 36 z.png  # draw the atlas at (φ, ψ) over a window, no browser
 python inland_seas.py                      # floods the six inland seas into the shipped _e and _r, once (web/inland_seas.json remembers; 3.25), needs no data/; the full build calls it itself. Then rederive_fields.py --ages ..., inland_seas.py --settle OLD_FIELDS
+python cimmeria.py                         # Cimmeria's ground, 245-180 Ma, into the shipped _e and _r, once (web/cimmeria.json remembers; 3.26, §5.21). Then rederive_fields.py --ages ..., cimmeria.py --settle OLD_FIELDS
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
 python bake_sheets.py --width 2048         # the lean set the ambient build runs on, into web/sheets2048 (the folder follows the width since 3.20, §7.79)
 ```
@@ -1612,6 +1629,10 @@ Rodinia, Pannotia and Pangaea Proxima were named at the centroid of the largest 
 ### 7.93 Re-encoding a field changes it everywhere
 
 One edited corner of an `_e` means a new AVIF of the whole world, a code step here and there, and every field derived from it with thresholds (lakes, rivulets, coast distance) comes out different on the far side. Compare with the files from before and put back what is nowhere near the edit.
+
+### 7.94 A smooth place may be a place the source did not draw
+
+Two keyframes either side of a lens-shaped continent had highs, bays and islands. Before adding texture to something smooth, look at the same crust at every age in its own frame: the answer to what belongs there was three keyframes away, and texture alone would have decorated a placeholder.
 
 ## 8. Sources
 

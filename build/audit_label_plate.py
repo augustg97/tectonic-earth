@@ -84,6 +84,8 @@ ACCEPTED = {
     "Hun Superterrane": "a peri-Gondwanan strip that RIFTS off Africa and ends "
                         "up as southern Europe; anchored in the Massif Central, "
                         "and its description names both, at different ages",
+    "Grenville Belt": "one belt from Mexico to Scandinavia; anchored in Ontario",
+    "Permian Basin": "west Texas; its text compares the Zechstein of Europe",
     "Kuunga Orogen": "the India-Antarctica/Australia suture: it is on both",
     "Wallacea": "the boundary itself, between Sundaland and Sahul",
     "Greater Caucasus": "raised by Arabia's collision and riding its plate",

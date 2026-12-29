@@ -362,7 +362,7 @@ def _read(p):
     return np.sign(v) * v * v * 8000.0
 
 
-def _flood_one(age):
+def _flood_one(age, ground=None):
     """Flood one shipped _e, and give the land round it the rain the new water
     sends: the climate solve run on the ground before and after, and only the
     difference added, so the shipped field's anchoring and softening stand."""
@@ -374,7 +374,7 @@ def _flood_one(age):
     F = os.path.join(WEB, "fields", _stem(age))
     ep, rp = F + "_e.avif", F + "_r.webp"
     Z = _read(ep)
-    out = apply(Z, age, verbose=True)
+    out = (ground or apply)(Z, age, verbose=True)
     # build_fields._gray + _save at ELEV_Q, spelled out: importing it needs data/
     e = (np.sign(out) * np.sqrt(np.clip(np.abs(out) / 8000.0, 0, 1)) + 1) / 2
     Image.fromarray((np.clip(e, 0, 1) * 255 + 0.5).astype(np.uint8)).convert("RGB").save(
@@ -398,18 +398,22 @@ def _flood_one(age):
     return age, _digest(ep), _digest(rp), float(dr[land].min()), float(dr[land].max())
 
 
-def settle(old, only=None):
+def settle(old, only=None, both=False):
     """After rederive_fields.py: outside ~6 degrees of the new water put the
     shipped _d, _w and _f back (old: a folder with the fields from before).
     Every one of them reads the re-encoded _e, and a code step there flips a
-    pond or a rivulet on the far side of the world."""
+    pond or a rivulet on the far side of the world. both: near new land too."""
     from PIL import Image
     from scipy.ndimage import gaussian_filter
     F = os.path.join(WEB, "fields")
     for age in only or ages():
         st = _stem(age)
         was, now = _read(os.path.join(old, st + "_e.avif")), _read(os.path.join(F, st + "_e.avif"))
-        q = ((was > 8.0) & (now < -8.0))[::4, ::4].astype(np.float32)
+        q = (was > 8.0) & (now < -8.0)
+        if both:
+            q |= (was < -8.0) & (now > 8.0)
+            q |= (now > 0) & (np.abs(now - was) > np.maximum(25.0, 0.3 * was))      # new hills
+        q = q[::4, ::4].astype(np.float32)
         q = gaussian_filter(q, 1.0, mode=("nearest", "wrap")) > 0.25       # not the codec's specks
         near = np.zeros(q.shape, bool)
         lat = 90.0 - (np.arange(q.shape[0]) + 0.5) / q.shape[0] * 180.0

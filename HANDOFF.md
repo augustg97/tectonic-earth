@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,29 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.20 this round (inland seas), §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.21 this round (Cimmeria), §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.92–7.93 are this round's; 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.94 is this round's; 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: the lost inland seas (3.25, 2026-12-29)
+## The latest round: Cimmeria's own ground (3.26, 2026-12-29)
+
+README §5.21, trap 7.94.
+
+- New: `build/cimmeria.py` gives the Cimmerian ribbon one crust-fixed landscape over the 14 keyframes 245-180 Ma; the source drew a flat lens at several of them. To change a belt: `HIGHS`, `LOWS`. To change how much is dry: `DRY`.
+- Changed at those ages: `_e _r _d _x _w _f`, both sheet sets, the preview, and the names around the ribbon. `_t _q _m _o _v _p` are as shipped.
+- `inland_seas.settle()` takes `both=True` for ground that rises as well as sinks.
+- The Kunlun Belt's anchor moved from (90, 36) to (88, 37), onto Asia's side.
+- **The checks that needed the Mac ran there on 3.25:** `audit_biomes` passes (Spearman 0.863 for the solve, 0.988 as shipped; its last step needs `build/cache/rain_anchor.npz`), `audit_perf` passes with 0 uploads at a crossing. `audit_label_plate` had 2 findings, both names on the right plate whose cards mention another continent; both are in its ACCEPTED list now. At 280 Ma `audit_biomes` samples today's coordinates, so it says nothing there.
+- **Open:** at 240 Ma the source draws the same flat lens and even shelf along northern Gondwana.
+
+## The round before: the lost inland seas (3.25, 2026-12-29)
 
 README §5.20, traps 7.92-7.93.
 
@@ -31,7 +42,7 @@ README §5.20, traps 7.92-7.93.
 - **Made in a cloud session, on a branch:** flooded into the shipped fields. A rebuild from `data/` floods before the mountain relief is added, so its coasts will differ in detail. `audit_biomes`, `audit_perf` and the label plate check did not run.
 - **Open:** the older seeded seas in `epeiric.py` still have the round-falloff shores (MODEL-GAPS).
 
-## The round before: every name on its own ground (3.24, 2026-12-29)
+## Before that: every name on its own ground (3.24, 2026-12-29)
 
 README §5.19, traps 7.88-7.91.
 
