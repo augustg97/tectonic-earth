@@ -2,6 +2,31 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.24",
+   "date": "29 December 2026",
+   "title": "Every name in its place",
+   "summary": "All 338 place names have been checked against the ground beneath them at every age, from a billion years ago to the far future, and now ride their own piece of crust.",
+   "sections": [
+    {
+     "name": "Placement",
+     "items": [
+      "The Navajo and Coconino deserts, the coal forests, the Karoo ice and about twenty other names stood where they did not belong. They are now on the ground they describe, and move with it.",
+      "Rodinia, Pannotia and Pangaea Proxima no longer slide or jump as continents break up and join.",
+      "Oceans and straits are named in the water between the shores that defined them, and mid-ocean ridges on the ridge.",
+      "Names no longer shift as you move through time, apart from the drift of the continents."
+     ]
+    },
+    {
+     "name": "Facts",
+     "items": [
+      "Dates corrected for the Navajo Erg, the Karoo ice, the Mozambique, Adamastor and Rheic oceans, the Avalon sea floor and others.",
+      "Laurentia, Baltica and Siberia are named from 700 million years ago, when Rodinia had broken up.",
+      "Where this map leaves an ancient inland sea dry, its card now says so."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.23",
    "date": "28 December 2026",
    "title": "A more lifelike planet",

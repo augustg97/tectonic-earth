@@ -1,6 +1,6 @@
 """Replicate the app's label placement offline, so it can be reasoned about.
 
-snapLabel is the only thing that decides where a name is drawn, and it depends
+Until 3.24 snapLabel (app.js) decided where a name was drawn, and it depended
 on a detail that is easy to miss: frameAt() returns the FIRST keyframe interval
 containing the age, so AT an exact keyframe age X the app is reading the field
 of X-5, and one million years older it reads X. Untracked labels do a 90-degree

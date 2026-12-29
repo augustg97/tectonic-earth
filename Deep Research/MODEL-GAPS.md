@@ -8448,3 +8448,17 @@ design.
 
 **Not done.** Volcanoes along past arcs; the leftover basins at +250 Myr; the evenly spaced round islands of 600 to 500 Ma, which are the source grid's; drainage and lakes rebuilt on the softened rain.
 
+## Inland seas the elevation model leaves dry (3.24, found while placing names)
+
+Checked at the crust each sea covered, every 5 Myr. Wet where a cell stands below sea level.
+
+| sea | window | dry on this map |
+|---|---|---|
+| Eromanga | 95-125 Ma | all of it, 65 to 190 m above the sea |
+| Trans-Saharan | 50-100 Ma | outside 90-75 Ma |
+| Turgai | 29-160 Ma | after 70 Ma |
+| West Siberian | 30-100 Ma | after 45 Ma |
+| Bitter Springs | 780-812 Ma | all of it (the generated cratons stand high) |
+| Nama | 538-551 Ma | after 550 Ma |
+
+The names stay on their crust and the cards say the water is missing. The repair is in the fields (`epeiric.py`), then a bake of the sheets for those ages.

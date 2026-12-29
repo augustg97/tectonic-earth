@@ -187,7 +187,7 @@ LABELS = [
     ("orogen", "Atlas",              -4,  32,    0,  40),
     # ---------- Mesozoic ----------
     ("continent", "Laurasia",        40,  50,  150, 250),
-    ("continent", "Gondwana",        30, -40,  120, 650),
+    ("continent", "Gondwana",        27, -14,  120, 540),   # Zambia: inland in every reconstruction of it
     # SOUTH of the Cimmerian ribbon and carrying the whole Neotethys life:
     # "Tethys" and "Neotethys" name the same ocean, so only one of them labels
     # it, and the separate Neotethys entry is gone.
@@ -234,7 +234,7 @@ LABELS = [
     # supercontinent to wander across -- which is most of the jumping. The
     # northern half of Pangaea already has its own label, Laurasia, for the
     # era after the breakup, so nothing is lost by stopping here.
-    ("continent", "Laurussia (Euramerica)", -20, 10, 300, 430),
+    ("continent", "Laurussia (Euramerica)", -43, 65, 300, 430),   # Greenland, the middle of it
     # THE SILENT-TRACKING TRAP. A coordinate that is LAND today is taken as a
     # present-day position and plate-tracked; one on today's ocean is understood
     # to be authored in its own era's frame and is left where it is. So a PALAEO
@@ -243,38 +243,38 @@ LABELS = [
     # position lands in Guyana, so the label for North America's craton rode
     # SOUTH AMERICA. Anchored on the Canadian Shield. audit_label_plate.py checks
     # this whole class now; five more were found the same way.
-    ("continent", "Laurentia",      -95,  55,  430, 600),
-    ("continent", "Baltica",         10,  -35,  430, 540),
+    ("continent", "Laurentia",     -108,  60, 430, 700),
+    ("continent", "Baltica",         36,  56, 430, 700),
     # 430 was the Caledonian collision -- which is when LAURUSSIA formed, not
     # when Siberia stopped existing. Siberia stayed an independent continent
     # through the Devonian and Carboniferous, welded to Kazakhstania about
     # 324 Ma, docked with Laurussia by ~250, and is still there: the name
     # belongs on the map for the whole run, not only before the collision
     # that formed something else.
-    ("continent", "Siberia",         90,  20,    0, 600),
-    ("continent", "Avalonia",       -18,  -35,  430, 490),
+    ("continent", "Siberia",        101,  64, 0, 700),
+    ("continent", "Avalonia",       3.5,  50.7, 430, 490),   # Brabant to East Anglia: Wales was under the sea for most of it
     # 290 was too early and the label showed it: at 285 Ma it floats in open
     # ocean with no land near it. That is not a placement bug so much as a
     # dating one -- at 290 these fragments were still the northern margin OF
     # Gondwana, not a separate ribbon. Cimmeria begins when it peels away,
     # which the card says in as many words, and that is Early Permian rifting
     # around 280.
-    ("continent", "Cimmeria",        60,  25,  180, 280),
+    ("continent", "Cimmeria",        60,  25, 180, 275),
     ("ocean", "Iapetus Ocean",      -30,  20,  400, 600),
-    ("ocean", "Rheic Ocean",        -10, -20,  320, 490),
-    ("ocean", "Panthalassic Ocean", -150,  0,  330, 540),
+    ("ocean", "Rheic Ocean",        -10, -20, 345, 490),
+    ("ocean", "Panthalassic Ocean", -150,  0, 321, 540),
     ("sea", "Sauk Sea",             -90,  42,  480, 530),   # see the Sloss note below
     ("orogen", "Caledonides",      -4.5,  57,  0, 440),   # the Scottish Highlands
     ("orogen", "Acadian Belt",      -70,  44,  355, 420),   # New England and the Maritimes
-    ("orogen", "Taconic Belt",      -55,  12,  440, 470),
+    ("orogen", "Taconic Belt", -73.3, 42.8, 440, 470),   # the Taconic Mountains
     # ---------- Precambrian ----------
-    ("continent", "Gondwana (assembling)", 25, -45, 540, 600),
+    ("continent", "Gondwana (assembling)", 27, -14, 540, 650),   # takes over where the assembled continent's name stops
     ("continent", "Pannotia",        10, -40,  540, 650),
-    ("continent", "Rodinia",        -10,   0,  700, 1000),
+    ("continent", "Rodinia",        -70,  49.5, 700, 1000),   # the Grenville front in Quebec: the land centroid of the assembled continent at 1000 Ma
     ("ocean", "Mirovia",           -140,   0,  720, 1000),
     ("ocean", "Panthalassic (proto)", 150, -10, 600, 720),
-    ("orogen", "Pan-African Belt",   20, -25,  550, 650),
-    ("orogen", "Grenville Belt",    -25,  15,  900, 1000),
+    ("orogen", "Pan-African Belt", 7, 11, 550, 650),   # the Nigerian shield, between the West African and Congo cratons
+    ("orogen", "Grenville Belt", -77, 45.5, 900, 1000),   # the Grenville Province, Ontario-Quebec
     # ---------- future ----------
     ("continent", "Pangaea Proxima", 30,   5, -250, -80),
     ("ocean", "Neo-Panthalassa",  -150,    0, -250,  -60),
@@ -293,10 +293,10 @@ LABELS = [
     ("orogen", "Brazilian Volcanic Arc", -40, -12, -225, -35),
     ("orogen", "North Antarctic Range", 90, -70, -250, -150),
     # ---------- filling gaps the era audit turned up ----------
-    ("ocean", "Mozambique Ocean",    45,  -5,  550, 800),
-    ("ocean", "Adamastor Ocean",    -15, -25,  545, 780),
+    ("ocean", "Mozambique Ocean",    45,  -5, 620, 800),
+    ("ocean", "Adamastor Ocean",    -15, -25, 555, 735),
     ("sea",   "Tornquist Sea",       15,  50,  450, 600),
-    ("ocean", "Ural Ocean",          58,  50,  255, 490),
+    ("ocean", "Ural Ocean",          58,  50, 255, 490),
     ("sea",   "Sundance Sea",      -108,  44,  155, 172),
     ("sea",   "Trans-Saharan Sea",    5,  20,   50, 100),
     # Ends at 10 Ma, not 3 Ma, because that is where THIS MAP closes it. The
@@ -312,7 +312,7 @@ LABELS = [
     ("orogen", "Transantarctic Mts", 160, -80,  0, 560),
     ("orogen", "Verkhoyansk Belt",   130,  67,  0, 162),
     ("orogen", "Cadomian Belt",       -2,  48,  538, 650),
-    ("orogen", "Timanian Belt",       -8, -14,  548, 620),
+    ("orogen", "Timanian Belt", 50, 66, 548, 620),   # the Timan Ridge
     # (55, 35) sits on the PALEOMAP polygon boundary at the southern edge of the
     # Alborz and partitions to plate 505 -- a Gondwanan plate that is still at
     # 34S at 250 Ma and only reaches 12S by 190 Ma, so the belt never docked.
@@ -320,53 +320,50 @@ LABELS = [
     # the equator at 250 Ma, 19N at 230, 34N at 210, docked by 190.
     ("orogen", "Cimmerian Belt",      53,  33,  190, 250),
     ("orogen", "Innuitian Belt",     -85,  78,  340, 385),
-    ("continent", "Amazonia",        -55, -10,  545, 900),
+    ("continent", "Amazonia", -57, -4, 545, 900),
     ("continent", "Congo Craton",     20,  -3,  545, 950),
-    ("continent", "Kalahari Craton", 24, -26, 545, 700),
-    ("continent", "Kalahari Craton", 30, -50, 700, 950),
+    ("continent", "Kalahari Craton", 24, -26, 545, 950),
     # Reaches into the Early Cretaceous so the Jehol biota (~135-120 Ma) is
     # clickable where it belongs: the block is a recognisable part of Asia
     # through the Mesozoic even after it welds on.
-    ("continent", "North China", 115, 39, 120, 420),
-    ("continent", "North China", 130, 5, 420, 900),
-    ("continent", "South China", 110, 26, 200, 420),
-    ("continent", "South China", 125, -10, 420, 900),
+    ("continent", "North China", 115, 39, 120, 900),
+    ("continent", "South China", 110, 26, 200, 900),
     # ---------- imported from the paleogeographic-feature audit ----------
     # Deserts, seaways, forests, ice sheets, basins, rifts and named regions:
     # the categories the original catalogue had no entries for at all.
     # -- basin --
-    ("basin", "Amundsen Basin", -40, 18, 780, 1000),
-    ("basin", "Mackenzie Mountains Basin", -50, 10, 780, 1000),
-    ("basin", "Officer Basin", 120, -28, 700, 834),
-    ("basin", "Centralian Superbasin", 112, -18, 700, 830),
-    ("basin", "Michigan Basin", -85, 5, 350, 445),
+    ("basin", "Amundsen Basin", -114, 71, 780, 1000),   # Victoria Island
+    ("basin", "Mackenzie Mountains Basin", -128, 64, 780, 1000),
+    ("basin", "Officer Basin", 126, -29, 700, 834),
+    ("basin", "Centralian Superbasin", 133, -23, 700, 830),
+    ("basin", "Michigan Basin", -84.8, 43.8, 350, 445),
     ("basin", "Catskill Delta", -74.5, 42.2, 358, 385),   # the Catskills, New York
-    ("basin", "Permian Basin", -102, 2, 251, 305),
-    ("basin", "Karoo Basin", 22, -58, 180, 300),
+    ("basin", "Permian Basin", -103, 31.8, 251, 305),   # west Texas
+    ("basin", "Karoo Basin", 24, -31.5, 180, 300),   # the Great Karoo
     ("basin", "Songliao Basin", 124, 45, 80, 135),
     ("basin", "Green River Lakes", -109, 41, 48, 54),
     # -- continent --
-    ("continent", "West Africa Craton", -12, -5, 545, 1000),
-    ("continent", "Australia-East Antarctica", 130, -30, 700, 1000),
+    ("continent", "West Africa Craton", -8, 25, 545, 1000),   # the Reguibat shield
+    ("continent", "Australia-East Antarctica", 133, -29, 700, 1000),
     ("continent", "Sao Francisco Craton", -42, -13, 545, 950),
     # -- desert --
     ("desert", "Rotliegend Desert", 9.5, 52.8, 288, 299),   # the Lower Saxony basin
-    ("desert", "Coconino Erg", -105, 6, 272, 285),
-    ("desert", "Navajo Erg", -110, 15, 190, 200),
-    ("desert", "Botucatu Erg", -48, -27, 132, 148),
+    ("desert", "Coconino Erg", -111.8, 35.6, 272, 285),   # the Grand Canyon's south rim
+    ("desert", "Navajo Erg", -111, 37.2, 185, 201),   # Zion, the Utah-Arizona line
+    ("desert", "Botucatu Erg", -49, -22.5, 132, 148),   # Sao Paulo state, under the Parana basalts
     ("desert", "Gobi Erg", 103, 42, 70, 86),
-    ("desert", "Namib", 14, -24, 0, 30),
+    ("desert", "Namib", 15.3, -24.3, 0, 30),
     ("desert", "Sahara", 12, 22, 0, 7),
     ("desert", "Taklamakan", 83, 39, 0, 7),
     ("desert", "Proxima Interior Desert", 10, 18, -250, -130),
     # -- forest --
     ("forest", "Gilboa Forest", -74.4, 42.4, 382, 392),      # Gilboa, Schoharie County, New York
-    ("forest", "Euramerican Coal Forests", -35, 0, 299, 325),
-    ("forest", "Cathaysian Coal Forests", 110, 3, 255, 310),
+    ("forest", "Euramerican Coal Forests", -64.5, 45.7, 299, 325),   # Joggins, Nova Scotia: the middle of the belt
+    ("forest", "Cathaysian Coal Forests", 112.5, 37.9, 255, 310),   # Taiyuan, Shanxi
     ("forest", "Angaran Flora Belt", 95, 55, 250, 305),
-    ("forest", "Glossopteris Flora", 30, -58, 250, 298),
+    ("forest", "Glossopteris Flora", 86, 23.7, 250, 298),   # the Damodar coalfields, India
     ("forest", "Jehol Forests", 120, 43, 121, 135),
-    ("forest", "Antarctic Nothofagus Forest", -60, -67, 30, 58),
+    ("forest", "Antarctic Nothofagus Forest", -64, -68, 30, 58),   # the Antarctic Peninsula
     ("sea", "Arctic Azolla Bloom", 10, 84, 48, 50),      # an ocean event, not a forest: typed sea so its card is the water's
     ("forest", "Amazon Rainforest", -62, -4, 0, 10),
     # -- grassland --
@@ -388,12 +385,12 @@ LABELS = [
     ("tundra", "Beringian Steppe-Tundra", -157, 66, 0, 2.6),
     ("tundra", "Tibetan Alpine Tundra", 88, 33, 0, 15),
     ("tundra", "Antarctic Tundra", 65, -70, 16, 34),
-    ("tundra", "Gondwanan Polar Tundra", 25, -75, 285, 320),
+    ("tundra", "Gondwanan Polar Tundra", 22, -73, 285, 320),   # Dronning Maud Land
     # -- ice --
-    ("ice", "Sturtian Snowball Earth", 0, 0, 661, 717),
-    ("ice", "Marinoan Snowball Earth", 120, 0, 635, 650),
-    ("ice", "Gaskiers Glaciation", -30, -45, 579, 582),
-    ("ice", "Hirnantian Ice Sheet", 0, -80, 443, 447),
+    ("ice", "Sturtian Snowball Earth", -136, 64.5, 661, 717),   # the Ogilvie Mountains, Yukon: lava dated at the ice's onset
+    ("ice", "Marinoan Snowball Earth", 15, -19.5, 635, 650),   # the Otavi platform, Namibia
+    ("ice", "Gaskiers Glaciation", -9, 31, 579, 582),
+    ("ice", "Hirnantian Ice Sheet", 14, 22, 443, 447),   # the Djado, Niger-Libya
     # The Famennian ice on high-latitude Gondwana. Anchored on the Parana
     # Basin, whose crust sat at 73 S at 360 Ma -- the Andean deposits are
     # closer to the type sections but their crust tracks back to open ocean.
@@ -403,7 +400,7 @@ LABELS = [
     # polar region, not an ice age.
     ("ice", "Cretaceous Polar Ice (disputed)", 145, -38, 125, 152),
     ("ice", "Late Devonian Ice Sheet", -50, -25, 355, 368),
-    ("ice", "Karoo Ice Sheet", 20, -70, 258, 340),
+    ("ice", "Karoo Ice Sheet", 25, -27, 282, 340),
     ("ice", "East Antarctic Ice Sheet", 90, -78, 0, 34),
     ("ice", "Laurentide Ice Sheet", -90, 58, 0, 3),
     ("ice", "Fennoscandian Ice Sheet", 20, 63, 0, 3),
@@ -438,15 +435,15 @@ LABELS = [
     ("rift", "Okavango Rift", 23, -19, 0, 3),
     ("orogen", "Cameroon Line", 11, 6, 0, 65),
     ("region", "Yilgarn Craton", 120, -28, 0, 700),
-    ("region", "Canadian Shield", -90, 55, 0, 700),
+    ("region", "Canadian Shield", -78, 51, 0, 700),
     ("region", "Deccan Plateau (basement)", 77, 16, 0, 540),
     ("ocean", "Southwest Indian Ridge", 45, -40, 0, 90),
     ("ocean", "Pacific-Antarctic Ridge", -140, -60, 0, 90),
     ("ocean", "Carlsberg Ridge", 62, 5, 0, 60),
     ("ocean", "Ninetyeast Ridge", 88, -10, 0, 80),
     ("ocean", "Emperor Seamounts", 171, 45, 0, 80),
-    ("ocean", "Reykjanes Ridge", -30, 60, 0, 60),
-    ("ocean", "Gakkel Ridge", 60, 82, 0, 55),
+    ("ocean", "Reykjanes Ridge", -30, 60, 0, 55),
+    ("ocean", "Gakkel Ridge", 60, 85.6, 0, 55),
     ("ocean", "Nazca Ridge", -80, -18, 0, 30),
     # (72,-52) is the NORTHERN Kerguelen Plateau, close enough to the Indian
     # plate boundary to be carried by it -- so the label drifted north with
@@ -476,7 +473,7 @@ LABELS = [
     ("island", "Mauritia", 57, -25, 60, 85),
     ("island", "Jan Mayen Microcontinent", -8, 70, 25, 55),
     ("island", "Seychelles Microcontinent", 55, -6, 63, 90),
-    ("island", "Argoland", 114, -16, 120, 165),
+    ("island", "Argoland", 114, -16, 145, 165),
     ("region", "Broken Ridge", 96, -31, 0, 95),
     ("island", "East Tasman Plateau", 156, -44, 0, 80),
 
@@ -485,13 +482,13 @@ LABELS = [
     # -- ocean --
     # -- orogen --
     ("orogen", "Sveconorwegian Belt", 8, 59, 900, 1000),   # southern Norway, not Algeria
-    ("orogen", "Sunsas Belt", -60, -20, 940, 1000),
-    ("orogen", "Irumide Belt", 25, -12, 950, 1000),
-    ("orogen", "Brasiliano Belt", -45, -25, 540, 650),
-    ("orogen", "East African Orogen", 42, -10, 530, 750),   # 750-530 Ma, multiphase
+    ("orogen", "Sunsas Belt", -60, -16.5, 940, 1000),   # the Serrania de Sunsas, Bolivia
+    ("orogen", "Irumide Belt", 31, -12.5, 950, 1000),   # north-east Zambia
+    ("orogen", "Brasiliano Belt", -48.5, -16, 540, 650),
+    ("orogen", "East African Orogen", 38, -6, 530, 750),   # 750-530 Ma, multiphase
                                                         # (Wikipedia: East African Orogeny)
-    ("orogen", "Damara Belt", 16, -22, 530, 590),
-    ("orogen", "Kuunga Orogen", 80, 7, 500, 570),
+    ("orogen", "Damara Belt", 16, -21.5, 500, 545),
+    ("orogen", "Kuunga Orogen", 76, -70, 500, 570),   # Prydz Bay, East Antarctica
     ("orogen", "Central Asian Orogenic Belt", 88, 40, 250, 420),
     ("orogen", "Famatinian Belt", -66, -29, 440, 482),
     ("orogen", "Cape Fold Belt", 21, -33, 0, 290),
@@ -503,15 +500,15 @@ LABELS = [
     ("plateau", "Colorado Plateau", -111, 37, 0, 30),
     ("plateau", "Altiplano", -67, -19, 0, 25),
     # -- region --
-    ("region", "Avalon Deep-Water Realm", -30, -50, 559, 580),
-    ("region", "White Sea Realm", 40, -35, 550, 560),
+    ("region", "Avalon Deep-Water Realm", -11, 31, 560, 575),
+    ("region", "White Sea Realm", 39, 65, 550, 560),
     ("region", "Old Red Sandstone Continent", -3, 52, 360, 418),
     ("region", "Wallacea", 122, -3, 0, 15),
     ("region", "Beringia", -168, 65, 0, 3),
     ("region", "Sundaland", 108, 3, 0, 3),
     # -- rift --
-    ("rift", "Midcontinent Rift", -35, 18, 985, 1000),
-    ("rift", "Adelaide Rift Complex", 125, -30, 660, 830),
+    ("rift", "Midcontinent Rift", -90, 47, 985, 1000),   # Lake Superior
+    ("rift", "Adelaide Rift Complex", 138.5, -31.5, 660, 830),
     ("rift", "Oslo Rift", 10.7, 59.9, 288, 300),            # Oslo
     # The authored coordinate was (-68, 12) -- the Caribbean Sea off Venezuela,
     # 3,300 km from the Newark Basin and 1,064 m under water, so it failed the
@@ -520,14 +517,14 @@ LABELS = [
     # the two models put it 18 degrees of LATITUDE apart at 210 Ma on a pair of
     # models that agree about latitude. Anchored on the Newark Basin itself.
     ("rift", "Newark Rift Valleys", -74.5, 40.5, 190, 232),
-    ("rift", "Benue Trough", 9, -5, 80, 130),
+    ("rift", "Benue Trough", 9, 8, 80, 130),   # Makurdi, Nigeria
     ("rift", "Rhine Graben", 8, 49, 0, 35),
     ("rift", "East African Rift", 36, 2, 0, 30),
     ("rift", "Red Sea Rift", 38, 20, 0, 25),
     ("rift", "Baikal Rift", 108, 53, 0, 25),
     # -- sea --
-    ("sea", "Bitter Springs Sea", 118, -15, 780, 812),
-    ("sea", "Nama Sea", 16, -35, 538, 551),
+    ("sea", "Bitter Springs Sea", 134.5, -23.7, 780, 812),   # Bitter Springs, near Alice Springs
+    ("sea", "Nama Sea", 17, -26.5, 538, 551),   # the Nama Group, southern Namibia
     # THE NEWARK BUG, FOUR MORE TIMES. Sloss's four cratonic sequences are the
     # floodings of LAURENTIA, and all four were authored in the Caribbean and at
     # the mouth of the Amazon: Tippecanoe at (-62, 10), Kaskaskia at (-60, 0),
@@ -619,7 +616,7 @@ LABELS = [
     ("orogen", "Carpathians", 24, 48, 0, 34),
     ("orogen", "Apennines", 13, 43, 0, 23),
     ("orogen", "Sonoma Orogeny", -117, 41, 240, 260),
-    ("orogen", "Lachlan Orogen", 148, -35, 0, 485),
+    ("orogen", "Lachlan Orogen", 148, -35, 0, 440),
     # ---- added 2026-08-02 from the literature sweep: Australia's interior
     # orogens and New Zealand were absent entirely, and the catalogue of named
     # orogenies (Wikipedia: List of orogenies) shows how much of Gondwana's
@@ -640,7 +637,7 @@ LABELS = [
     ("sea", "Tasman Sea", 160, -38, 0, 85),
     ("sea", "South China Sea", 115, 14, 0, 33),
     # -- named mid-ocean ridges (linear features, marked at a mid-point) --
-    ("ocean", "Mid-Atlantic Ridge", -30, 0, 0, 170),
+    ("ocean", "Mid-Atlantic Ridge", -46, 24, 0, 170),
     ("ocean", "East Pacific Rise", -108, -15, 0, 30),
     # -- deserts --
     ("desert", "Atacama Desert", -69, -24, 0, 15),
@@ -667,7 +664,7 @@ LABELS = [
     # so travelling back felt like the world emptying out rather than
     # changing. These are all well-attested and mostly Eurasian, which is
     # where the gap was worst.
-    ("continent", "Kazakhstania", 68, 48, 300, 540),
+    ("continent", "Kazakhstania", 68, 48, 300, 420),
     ("ocean", "Mongol-Okhotsk Ocean", 115, 50, 130, 330),
     ("continent", "Tarim Block", 84, 40, 0, 540),
     ("continent", "Amuria", 122, 47, 0, 300),
@@ -701,7 +698,7 @@ LABELS = [
     # 1,800 m and tracks correctly.
     ("orogen", "Ellesmerian Belt", -77, 80, 0, 360),
     ("region", "Fennoscandian Shield", 25, 64, 0, 540),
-    ("continent", "Anatolide-Tauride Block", 32, 38, 0, 250),
+    ("continent", "Anatolide-Tauride Block", 32, 38, 0, 50),
     ("island", "Kolyma-Omolon Terrane", 155, 65, 0, 250),
     ("ocean", "Piedmont-Ligurian Ocean", 8, 45, 35, 170),
     ("sea", "Okhotsk Sea", 148, 55, 0, 30),
@@ -1059,21 +1056,29 @@ PRE_CRATON_LABELS = {
     "Taoudeni Basin": {"on": ["WestAfrica"]},
     "Timanian Belt": {"on": ["Baltica"], "toward": "Siberia"},
     "Baikalian Belt": {"on": ["Siberia"], "toward": "Kazakh"},
-    "Cadomian Belt": {"on": ["WestAfrica"], "toward": "Baltica"},
     "Transantarctic Mts": {"on": ["EAntarctica"]},
     "Grenville Belt": {"between": ["Laurentia", "Amazonia"]},
     "Sveconorwegian Belt": {"between": ["Baltica", "Amazonia"]},
     "Irumide Belt": {"between": ["Congo", "Kalahari"]},
     "Damara Belt": {"between": ["Congo", "Kalahari"]},
     "East African Orogen": {"between": ["Congo", "India"]},
-    "Kuunga Orogen": {"between": ["Australia", "India"]},
+    "Kuunga Orogen": {"between": ["EAntarctica", "Australia"]},
     "Brasiliano Belt": {"between": ["Amazonia", "Congo"]},
     "Pan-African Belt": {"between": ["WestAfrica", "Congo"]},
-    "Rodinia": {"landmass": True},
-    "Pannotia": {"landmass": True},
+    "Rodinia": {"on": ["Laurentia"]},
+    "Amundsen Basin": {"on": ["Laurentia"]},
+    "Mackenzie Mountains Basin": {"on": ["Laurentia"]},
+    "Midcontinent Rift": {"on": ["Laurentia"]},
+    "Sunsas Belt": {"on": ["Amazonia"]},
+    "Sturtian Snowball Earth": {"on": ["Laurentia"]},
+    "Marinoan Snowball Earth": {"on": ["Congo"]},
+    "Gaskiers Glaciation": {"on": ["WestAfrica"]},
+    "Avalon Deep-Water Realm": {"on": ["WestAfrica"]},
+    "Bitter Springs Sea": {"on": ["Australia"]},
+    "Nama Sea": {"on": ["Kalahari"]},
+    "Pannotia": {"on": ["Amazonia"]},
     "Gondwana": {"on": ["Amazonia", "WestAfrica", "Congo", "Kalahari", "Arabia", "India",
                         "Australia", "EAntarctica"]},
-    "Carolina Terrane": {"on": ["Amazonia"], "toward": "WestAfrica"},
     "Hoggar Massif": {"on": ["WestAfrica"], "toward": "Congo"},
 }
 
@@ -1160,12 +1165,12 @@ COMPOSITE_LABELS = {
 
 DESCRIPTIONS = {
 
- "Mozambique Ocean": "The ocean between eastern and western Gondwana, closing in stages between about 600 and 550 Ma. Its closure welded the two halves together along the East African Orogeny, one of the great mountain-building events of the Precambrian.",
+ "Mozambique Ocean": "The ocean between eastern and western Gondwana, closing in stages: the Congo side had gone by about 630 Ma and the last strands beside India by about 550. Its closure welded the two halves together along the East African Orogeny, one of the great mountain-building events of the Precambrian.",
  "Adamastor Ocean": "The water that separated the Congo and Rio de la Plata cratons before Gondwana assembled \u2014 how much of it was true oceanic crust rather than a wide continental rift is still argued. It closed along what is now the Brazil-Namibia suture \u2014 and hundreds of millions of years later the South Atlantic reopened along almost the same line.",
  "Tornquist Sea": "The narrow sea between Baltica and Avalonia. Its closure was the first stage of the Caledonian collision, before Iapetus itself shut.",
  "Ural Ocean": "The ocean between Siberia and the western continents, and it closed in two stages rather than one. For its first half it separated Siberia from Baltica; after about 423 Ma Baltica was itself part of Laurussia, so the same ocean then lay between Siberia and Laurussia. The Urals rose in the second stage \u2014 Siberia had already welded to Kazakhstania by around 324 Ma, and that combined mass then collided with Laurussia through the Permian, raising the range and closing the last major ocean inside Pangaea by about 250 Ma.",
  "Sundance Sea": "A Jurassic arm of the Arctic reaching south into western North America, leaving the marine shales that underlie the Rocky Mountain foreland.",
- "Trans-Saharan Sea": "A shallow seaway flooding across West Africa during the Cretaceous high-stand, briefly separating the Sahara into islands.",
+ "Trans-Saharan Sea": "A shallow seaway flooding across West Africa during the Cretaceous high-stand, briefly separating the Sahara into islands. This map's elevation model floods it only between about 90 and 75 Ma; outside that the name marks where the water was.",
  "Central American Sea": "The open gap between North and South America, and the "
    "last place the Atlantic and Pacific were one ocean at the equator. The volcanic "
    "arc rising through it shoaled the seaway from the Miocene onward, which is where "
@@ -1195,7 +1200,7 @@ DESCRIPTIONS = {
  "Southern Ocean": "Opened when South America and Australia finally cleared Antarctica, letting a current circle the pole unobstructed — the event that refrigerated the continent.",
  "Arctic Ocean": "A small, nearly enclosed basin ringed by continents, capped by sea ice through the present icehouse.",
  "Panthalassa": "The world-ocean wrapped around Pangaea, covering more of the planet than every modern ocean combined. The Pacific is what is left of it.",
- "Panthalassic Ocean": "The vast single ocean facing Pangaea's outer shore, floored by crust that has since been almost entirely subducted.",
+ "Panthalassic Ocean": "The ocean that filled most of the northern hemisphere while the continents gathered in the south, and grew into Panthalassa once Pangaea had formed. The crust that floored it has since been almost entirely subducted.",
  "Panthalassic (proto)": "The early world-ocean surrounding the assembling southern continents, ancestor of Panthalassa.",
  "Tethys Ocean": "A warm tropical gulf biting into the eastern flank of Pangaea. Its shallow shelves built the limestone that became the Alps and the Middle East's oil.",
  "Palaeo-Tethys": "The older Tethyan ocean, closing as the Cimmerian terranes rifted off Gondwana and drifted north to collide with Asia.",
@@ -1210,8 +1215,8 @@ DESCRIPTIONS = {
  "Mediterranean (closing)": "Africa's northward push is shutting this basin. In the projection it becomes a suture with mountains, not a sea.",
  "Paratethys": "A brackish inland sea cut off from Tethys as the Alpide mountains rose \u2014 descended from the Peri-Tethys, and at its greatest reaching from the Molasse basin north of the Alps through Vienna, the Carpathians and the Pannonian Basin to the Black, Caspian and Aral seas, its last remnants. Its connections to the ocean were narrow and shallow, so it fell repeatedly into long spells without oxygen; during the Middle Miocene warm peak it grew coral reefs and a fauna found nowhere else, a hotspot that lasted barely three million years before cooling and anoxia ended it.",
  "Western Interior Seaway": "A shallow sea that split North America in two from the Arctic to the Gulf, drowning the continental interior at the Cretaceous sea-level peak.",
- "Turgai Strait": "A north-south seaway flooding western Siberia, separating Europe from Asia for much of the Mesozoic and early Cenozoic.",
- "Eromanga Sea": "An epeiric sea flooding central Australia during the Cretaceous highstand.",
+ "Turgai Strait": "A north-south seaway flooding western Siberia, separating Europe from Asia for much of the Mesozoic and early Cenozoic. This map's elevation model leaves the strait dry after about 70 Ma, so from then on the name marks where the water was.",
+ "Eromanga Sea": "An epeiric sea flooding central Australia during the Cretaceous highstand. This map's elevation model does not flood the basin, so the name stands on dry ground here: it marks where the water was.",
  "Sauk Sea": "The great early-Palaeozoic flooding of Laurentia, laying down sheets of clean quartz sand across a drowned, lifeless continent.",
  "Zechstein Sea": "A hypersaline sea in Pangaea's arid interior that repeatedly evaporated, leaving thick salt beds beneath the North Sea.",
  # continents / terranes
@@ -1238,7 +1243,7 @@ DESCRIPTIONS = {
  "Laurasia": "Pangaea's northern half after Tethys opened: North America and Eurasia still joined, drifting north into temperate and polar latitudes.",
  "Laurussia (Euramerica)": "The 'Old Red Sandstone continent', formed when Laurentia and Baltica collided and raised the Caledonides. Its vast red floodplains hosted the first forests.",
  "Laurentia": "The ancient core of North America, sitting astride the equator for much of the early Palaeozoic and repeatedly drowned by shallow seas.",
- "Baltica": "The Precambrian core of northern Europe, converging on Laurentia across the closing Iapetus.",
+ "Baltica": "The Precambrian core of northern Europe. It broke away from Laurentia as the Iapetus Ocean opened around 600 Ma, stood alone through the Cambrian and Ordovician, and closed that same ocean again to rejoin Laurentia in the Caledonian collision.",
  "Siberia": "An independent continent for most of the Palaeozoic, drifting in northern latitudes before docking with Laurussia to complete Pangaea.",
  "Avalonia": "A slender terrane that rifted off Gondwana and rafted north across the Rheic Ocean; fragments now form eastern New England, Nova Scotia and southern Britain.",
  "Cimmeria": "A ribbon of continental fragments that peeled off Gondwana and drifted north, closing Palaeo-Tethys ahead and opening Tethys behind.",
@@ -1347,7 +1352,7 @@ DESCRIPTIONS = {
   "water to drop sea level. Mammoths, horses, bison and people all crossed it.",
  "Bitter Springs Sea": "The shallow epeiric sea across central Australia where the Bitter Springs cherts "
   "formed, preserving microbial cells in three dimensions. Its carbon isotopes swing so "
-  "far between 810 and 780 Ma that the anomaly is used as a global time marker.",
+  "far between 810 and 780 Ma that the anomaly is used as a global time marker. This map's elevation model does not flood the basin, so the name stands on dry ground here: it marks where the water was.",
  "Boreal Sea": "The cool northern ocean of the Mesozoic, ringed by Siberia, Greenland and Scandinavia. "
   "Its distinctive cold-water faunas are how stratigraphers tell northern rocks from "
   "Tethyan ones.",
@@ -1476,7 +1481,8 @@ DESCRIPTIONS = {
  "Cretaceous Polar Ice (disputed)": "The most contested ice on this map. Glendonites \u2014 a mineral that only forms near freezing \u2014 and scattered dropstones in what is now southeastern Australia and the Arctic point to ice at high latitudes during the Early Cretaceous cool intervals. No continental ice sheet is accepted for the Cretaceous, and the world either side of this was among the hottest of the last 200 million years. Shown as small polar ice because the field evidence is real even where its interpretation is not agreed.",
  "Late Devonian Ice Sheet": "Ice on high-latitude Gondwana at the end of the Devonian, recorded by diamictites and striated pavements now exposed across Bolivia, Peru and Brazil. Shorter and smaller than the ice ages either side of it, and probably a consequence of the forests: deep-rooted trees weather rock far faster than anything before them, and burying their carbon pulled CO2 down hard. The greening that made the land habitable also made the world cold.",
  "Karoo Ice Sheet": "The ice of the Late Palaeozoic Ice Age, spread across southern Gondwana for some "
-  "eighty million years. Its striated pavements and tillites turn up in South Africa, "
+  "eighty million years. The Karoo itself was clear of it by about 282 Ma, and the last ice "
+  "held on in eastern Australia until around 260. Its striated pavements and tillites turn up in South Africa, "
   "Brazil, India, Australia and Antarctica \u2014 once continuous, now scattered across five "
   "continents.",
  "Kaskaskia Sea": "The Devonian-Mississippian flooding of North America, laying down black shale and then "
@@ -1571,7 +1577,7 @@ DESCRIPTIONS = {
   "Tethys. Its limestones and salt beds record repeated cycles of connection and "
   "evaporation.",
  "Nama Sea": "A shallow shelf sea in southern Gondwana holding the last Ediacaran communities \u2014 and "
-  "the first animals to build mineralised skeletons, just before the Cambrian began.",
+  "the first animals to build mineralised skeletons, just before the Cambrian began. The shelf is drawn dry on this map after 550 Ma, so the name marks where the water was.",
  "Namib": "Arid since the Eocene and hyperarid for much of the Neogene, kept dry by the cold "
   "Benguela current offshore. Its dunes are among the tallest in the world.",
  "Navajo Erg": "A sand sea covering 400,000 square kilometres of western North America in the Early "
@@ -1845,7 +1851,7 @@ DESCRIPTIONS = {
  "Gulf of California": "A young oblique rift where Baja California has been torn from mainland Mexico over the last dozen million years, the spreading having jumped inland from the dying offshore ridge to open a narrow new sea.",
  "West Antarctic Rift": "One of the largest rift systems on Earth, splitting West from East Antarctica and almost wholly buried under ice. Active since the Cretaceous, its stretched crust holds much of West Antarctica below sea level.",
  "Gulf of Mexico": "A marginal ocean basin opened in the Jurassic as North America pulled away from Gondwana. It began as a restricted basin that dried to leave the thick Louann salt, later buried under kilometres of river sediment.",
- "West Siberian Sea": "A vast, shallow sea that flooded the West Siberian lowland through the Late Cretaceous and Palaeogene, linking the Arctic to the Tethys by way of the narrow Turgai Strait.",
+ "West Siberian Sea": "A vast, shallow sea that flooded the West Siberian lowland through the Late Cretaceous and Palaeogene, linking the Arctic to the Tethys by way of the narrow Turgai Strait. This map draws the lowland dry after about 45 Ma, a little early, so the name then marks where the water was.",
  "Tasman Sea": "The basin that opened in the Late Cretaceous as the drowned continent of Zealandia rifted away from Australia, spreading new ocean floor for some thirty million years before it stalled.",
  "South China Sea": "The largest marginal sea of the western Pacific, opened by back-arc spreading from the Oligocene into the Miocene as the South China margin stretched and continental blocks slid southward.",
  "Mid-Atlantic Ridge": "The slow-spreading ridge along which the Atlantic has been widening since the Jurassic, adding sea floor to either side a few centimetres a year and tracing the line the continents rifted apart along.",
@@ -1881,7 +1887,7 @@ DESCRIPTIONS = {
  "Rhodope Massif": "A stack of metamorphic sheets in the southern Balkans, exhumed from deep in the Alpine collision as the Aegean pulled apart above it; erosion has since left a rounded massif reaching 2,191 m rather than an alpine crest.",
  "Ellesmerian Belt": "A Devonian collision along the northern edge of Laurentia, now in the Canadian Arctic islands \u2014 the same event that raised the Old Red Sandstone mountains.",
  "Fennoscandian Shield": "Baltica's ancient core: two billion years of crust planed flat by repeated glaciation, and still rising a centimetre a year now the ice has gone.",
- "Anatolide-Tauride Block": "A Gondwanan fragment that crossed Tethys and now forms most of Turkey, caught between the Pontides to the north and the Arabian collision to the south.",
+ "Anatolide-Tauride Block": "A Gondwanan fragment that crossed Tethys, mostly as a drowned limestone platform, and now forms most of Turkey, caught between the Pontides to the north and the Arabian collision to the south.",
  "Kolyma-Omolon Terrane": "A composite terrane that closed the Anyui Ocean against Siberia in the Cretaceous, welding on what is now far northeastern Russia.",
  "Piedmont-Ligurian Ocean": "The narrow Alpine branch of Tethys, opened as Africa and Europe drifted apart in the Jurassic and consumed again as they closed \u2014 its sea floor is now in the Alps as ophiolite.",
  "Okhotsk Sea": "A back-arc basin behind the Kuril arc, opened as the Pacific plate rolled back beneath Asia.",

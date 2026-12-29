@@ -84,6 +84,12 @@ CHECKS = [
           "a label whose coordinate is a PALAEO position that happens to be land "
           "today, so it is silently tracked on whichever continent now sits "
           "there. Found eleven, including all four Sloss seas"),
+    Check("label home", os.path.join(HERE, "audit_label_home.py"),
+          r"tracked names, (\d+) findings", "gt", 0,
+          "a name standing on ground that is not its own: carried back to the "
+          "present on the plate under it, the drawn position is not where the "
+          "feature is. The Navajo Erg stood in the Pacific at 199 Ma and every "
+          "other label audit passed it"),
     Check("province markers describable", os.path.join(HERE, "provinces.py"),
           r"province markers undescribable: (\d+)", "gt", 0,
           "every taxon the province model can name must have an icon, a rank and "

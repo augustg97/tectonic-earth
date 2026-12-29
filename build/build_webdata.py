@@ -17,6 +17,8 @@ import features
 import eras
 import life
 import paleo_tracks
+import crust_frame
+import label_place
 
 DATA = "../data"
 WEB = "../web"
@@ -910,7 +912,7 @@ PLATEAU_LABEL = {
     "Jan Mayen Microcontinent": ("JanMayen", 55, 0),
     "Seychelles Microcontinent": ("Seychelles", 90, 0),
     "Zealandia": ("Zealandia", 85, 0),
-    "Argoland": ("Argoland", 165, 0),
+    "Argoland": ("Argoland", 165, 145),   # then it left: the bank keeps riding Australia
     "Broken Ridge": ("BrokenRidge", 100, 0),
     "East Tasman Plateau": ("EastTasman", 80, 0),
     "Ontong Java Plateau": ("OntongJava", 126, 0),
@@ -953,6 +955,35 @@ def _plateau_track(key, a_old, rec, step=5):
 FUTURE_STEP = 5          # matches the keyframe spacing the app interpolates over
 
 
+def _future_kinematics():
+    """Can this machine run the future plate motion (data/nnr_morvel56.json)?"""
+    return os.path.exists(f"{DATA}/nnr_morvel56.json")
+
+
+def keep_shipped_future(out, shipped):
+    """The future half of the catalogue, from the labels already shipped: their
+    names, windows and tracks past the present. Only for a machine without the
+    plate-motion file; the past half is rebuilt as usual."""
+    was = {(l["n"], l["t"]): l for l in shipped if min(l["a0"], l["a1"]) < 0}
+    n = 0
+    for l in out:
+        if min(l["a0"], l["a1"]) >= 0:
+            continue
+        w = was.get((l["n"], l["t"]))
+        if w is None:
+            print(f"  WARNING {l['n']}: reaches the future and has no shipped track")
+            l["_drop"] = True
+            continue
+        l["a0"], l["a1"] = w["a0"], w["a1"]
+        past = [t for t in (l.get("tr") or []) if t[0] >= 0]
+        ahead = [t for t in w["tr"] if t[0] < 0] or [t for t in l.get("tr") or [] if t[0] < 0]
+        l["tr"] = ahead + (past if w["a1"] >= 0 else
+                           [t for t in w["tr"] if t[0] >= 0])
+        n += 1
+    out[:] = [l for l in out if not l.pop("_drop", False)]
+    return n
+
+
 def _future_water_anchor(lon, lat, myr):
     """Crust anchor for a sea or ocean name, carried `myr` Myr forward.
 
@@ -960,10 +991,9 @@ def _future_water_anchor(lon, lat, myr):
     present-day anchor, which is what shipped before and is merely frozen rather
     than wrong.
     """
-    try:
-        import future_motion as FM
-    except ImportError:
+    if not _future_kinematics():
         return None
+    import future_motion as FM
     return FM.advance(lon, lat, myr)
 
 
@@ -1393,7 +1423,9 @@ def precambrian_label_pass(out):
     n = 0
     for l in out:
         spec = specs.get(l["n"])
-        if not spec:
+        # only a name that is the mean of several cratons is placed here since
+        # 3.24; the rest ride one craton (label_place.place)
+        if not spec or l["n"] not in label_place.MEANS:
             continue
         a0, a1 = min(l["a0"], l["a1"]), max(l["a0"], l["a1"])
         if a1 <= 540:
@@ -1545,12 +1577,16 @@ def build_labels():
     # Carry each label along its plate's REAL rotation (Scotese PALEOMAP), the
     # same track craters and LIPs use, so a name follows its feature across the
     # whole timeline instead of being yanked to the nearest matching terrain by
-    # snapLabel -- which put the Western Interior Seaway and Gulf of Mexico out
+    # the app's old terrain search -- which put the Western Interior Seaway and Gulf of Mexico out
     # in the Pacific at 98 Ma. Cap at 540 Ma: the deep-Precambrian frame is the
     # authored composite (precambrian.py), not a reconstructed DEM, so there is
     # no terrain for a rotation to agree with. Labels authored in that era-frame
-    # (>=540 Ma, e.g. Timanian Belt) are left to snapLabel with their paleo coord.
-    rec = paleo_tracks.Reconstructor() if paleo_tracks.available() else None
+    # (>=540 Ma, e.g. Timanian Belt) are left to the app's old terrain search with their paleo coord.
+    # Without data/ the shipped plate fields answer the same question
+    # (crust_frame), so names can be corrected on a machine that has only git.
+    rec = (paleo_tracks.Reconstructor() if paleo_tracks.available()
+           else crust_frame.Reconstructor())
+    shipped = json.load(open(f"{WEB}/labels.json")) if not _future_kinematics() else None
     tracked = 0
     untracked_bad_coord = []
     # A track back-advects a PRESENT-DAY coordinate. Many labels here are not
@@ -1561,7 +1597,7 @@ def build_labels():
     # sits on the wrong side of TODAY's coastline for the kind of feature it is:
     # the Appalachians are a real mountain range, so their coordinate had better
     # be on land today, and (-75, 30) is 4400 m of open Atlantic.
-    # Those labels are left untracked and keep snapLabel's wide terrain search,
+    # Those labels are left untracked and kept the app's old wide terrain search,
     # which is how they were placed before tracking existed.
     present_dem = _present_elevation()
 
@@ -1575,7 +1611,7 @@ def build_labels():
         abyssal plain is either authored in its own era's reconstruction frame
         (Gondwana at 30E 40S, Avalonia in the South Atlantic) or sits on ocean
         floor that has since been subducted. Neither can be back-advected, so
-        both keep snapLabel's terrain search instead.
+        both kept the app's old terrain search instead.
         """
         if present_dem is None:
             return True
@@ -1650,13 +1686,20 @@ def build_labels():
         # Not oceans: an ocean basin is a body of water, not a patch of crust, so
         # carrying a present-day ocean point back on its plate follows the wrong
         # thing (Tethys would ride the Indian plate south, away from the Tethyan
-        # seaway). Broad ocean names keep snapLabel. Seas (epicontinental, ON
+        # seaway). Broad ocean names keep the app's old terrain search. Seas (epicontinental, ON
         # continental crust) DO ride the plate correctly and are the ones that
         # were mislaid — that is the fix.
         plspec = PLATEAU_LABEL.get(l["n"])
+        if plspec is not None:
+            l["a1"], l["a0"] = plspec[1], plspec[2]
+        # without data/, a feature carried as a whole keeps the track pyGPlates made
+        kept = rec.named(l["n"], l["lon"], l["lat"]) if hasattr(rec, "named") else None
+        if kept:
+            l["tr"] = kept
+            tracked += 1
+            continue
         if rec is not None and plspec is not None:
             key, a1w, a0w = plspec
-            l["a1"], l["a0"] = a1w, a0w
             tr = _plateau_track(key, max(a1w, a0w), rec)
             if len(tr) > 1:
                 l["tr"] = tr
@@ -1703,7 +1746,7 @@ def build_labels():
         #
         # COMPOSITE_WATER hand-defines the 16 basins whose position genuinely
         # needs two margins to pin down. The rest were left to the app's
-        # snapLabel, and an audit against the shipped terrain found eleven of
+        # the app's old terrain search, and an audit against the shipped terrain found eleven of
         # them standing on dry land for a third or more of their window --
         # Mid-Atlantic Ridge on Africa at 100 Ma, the Boreal Sea 692 m up. Same
         # cause as the sixteen, so the same cure: sample the label's own
@@ -1816,12 +1859,23 @@ def build_labels():
     n_pre = precambrian_label_pass(out)
     if n_pre:
         print(f"  {n_pre} Precambrian names placed on the cratons the terrain draws")
-    n_fut = extend_tracks_into_future(out)
-    if n_fut:
-        print(f"  {n_fut} labels now ride the synthesised future plate motion")
-    n_fp, dropped_fp = future_label_pass(out)
-    print(f"  future pass: {n_fp} names placed and checked against the future terrain"
-          + (f"; dropped (nothing carries them): {', '.join(dropped_fp)}" if dropped_fp else ""))
+    # The last word on where a name stands (3.24): on its own crust, in its own
+    # sea, checked against the terrain. The app draws it and does not move it.
+    pre = getattr(features, "PRE_CRATON_LABELS", {})
+    n_set = label_place.place(out, rec, plateaus=PLATEAU_LABEL, cratons={
+        n: (s_.get("on") or s_["between"])[0] for n, s_ in pre.items() if "on" in s_ or "between" in s_})
+    print(f"  {n_set} names settled on their own crust")
+    if shipped is not None:
+        n_fut = keep_shipped_future(out, shipped)
+        print(f"  {n_fut} names keep their shipped future (no plate-motion file here)")
+    else:
+        n_fut = extend_tracks_into_future(out)
+        if n_fut:
+            print(f"  {n_fut} labels now ride the synthesised future plate motion")
+        n_fp, dropped_fp = future_label_pass(out)
+        print(f"  future pass: {n_fp} names placed and checked against the future terrain"
+              + (f"; dropped (nothing carries them): {', '.join(dropped_fp)}" if dropped_fp else ""))
+    label_place.steady_future(out)
     if untracked_bad_coord:
         print(f"  {len(untracked_bad_coord)} labels left untracked — their coord is "
               f"not a present-day position: "

@@ -32,7 +32,10 @@ def load_present():
     return z, lat, lon
 
 
-Z0, LAT0, LON0 = load_present()
+try:
+    Z0, LAT0, LON0 = load_present()
+except IndexError:          # no data/: the poses and craton shapes below still work
+    Z0 = LAT0 = LON0 = None
 
 # Craton source boxes on the present map (lon0, lon1, lat0, lat1).
 CRATONS = {
