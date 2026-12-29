@@ -213,7 +213,8 @@ def bake_file(wpath, write=True):
     if not os.path.exists(epath):
         return os.path.basename(wpath), None
     Z = read_Z(epath)
-    a = np.asarray(Image.open(wpath).convert("RGB")).copy()
+    im = Image.open(wpath)
+    a = np.asarray(im.convert("RGBA" if im.mode == "RGBA" else "RGB")).copy()   # A: drown_guide.py, kept
     dry = dry_mask(wpath, a.shape[:2])
     s, wp = sdf_km(Z)
     g = channel(Z, dry, a.shape[:2])
@@ -223,7 +224,7 @@ def bake_file(wpath, write=True):
               land=float(land.mean() * 100.0), land_s=float(sm.mean() * 100.0), dry=int(dry.sum()))
     if write:
         a[..., 1] = g
-        Image.fromarray(a, "RGB").save(wpath, "WEBP", lossless=True, method=6)
+        Image.fromarray(a).save(wpath, "WEBP", lossless=True, exact=True, method=6)
     return os.path.basename(wpath), st
 
 

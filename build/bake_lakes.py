@@ -396,6 +396,9 @@ def bake_one(epath, stats=False):
     import shelf_edge as _SE
     rgb = np.dstack([enc, gch, _SE.channel(Z)])
     Image.fromarray(rgb, "RGB").save(wpath, "WEBP", lossless=True, method=6)
+    # A is the drowned valleys' guide (drown_guide.py, 3.22), from the same _e
+    import drown_guide as _DG
+    _DG.bake_file(wpath)
     if stats:
         lake = depth > 0
         h, w = Z.shape

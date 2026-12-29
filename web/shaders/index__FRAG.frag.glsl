@@ -178,6 +178,7 @@ float trBow(float sr){ return gTrMe*smoothstep(-110.0,-20.0,sr); }
 vec2 gTrG=vec2(0.0), gTrUv=vec2(0.0);
 uniform vec2 uCoast;    // natural waterline: x strength (?coast=, 0 off), y lateral scale in km (?coastkm=)
 uniform vec4 uShore;    // the shore (3.20): x nearshore water (?shore=), y beach and coastal fringe (?beach=), z lakes (?lake=), w the waterline's antialiasing (?shaa=); 0 = the 3.19 drawing
+uniform vec4 uDrown;    // drowned valleys (3.22): x fjords (?fjord=), y rias (?ria=), z how glacial the age is (app.js, from the ice line); w draws the working as colour (?drdbg=1 distance/reach/axis, 2 the gates, 3 the water); 0 = the 3.21 drawing
 uniform vec4 uShoreB;   // x the waterline from the baked coast distance (?wline=, 0 = 3.17's first-order warp); z draws the decision as colour (?shdbg=1: R the distance, G the trust, B land)
 /* What the nearshore water and the strand need to know about where they are,
    set once in main() before either is drawn: the sea-level temperature, how
@@ -1397,6 +1398,107 @@ vec4 eroRelief(vec3 msd, vec3 Gw, vec3 Aw, float aC, float aF, float pxKm){
     if(k>=3) ampF*=uEroK2.y;
   }
   return vec4(h, matDirInv(gr));
+}
+/* ============== DROWNED VALLEYS: FJORDS AND RIAS (3.22) ==============
+
+   WHAT WAS MISSING. A rugged coast was the smoothed coast bent by a few km:
+   Norway, Patagonia and British Columbia drew as clean curves at every zoom,
+   because a fjord is 2-6 km wide on a ~10 km grid and the relief grown per
+   pixel is barred from going below sea level (eroRelief, elevDetail). That bar
+   stays -- lakes, marsh and the biomes lean on it, and it is what keeps noise
+   from opening pools. This is not noise crossing zero: it is a valley NETWORK
+   with a sea level in it, so its water always reaches the sea.
+
+   THE FORM. Trunk valleys run down the coast's own regional slope, one stripe
+   octave of the erosion filter (eroOct: spacing, course and depth vary from
+   valley to valley, welded to the crust). Each is water from the coast inland
+   to its own REACH, tapering to a head. Arms leave a trunk at an acute angle,
+   on both sides, and die within a few km of it. On a glaciated coast a second
+   family runs ALONG the shore behind the outermost land -- the sounds that
+   make an inside passage and cut the headlands into islands. Every arm and
+   every sound crosses a trunk, and every trunk crosses the coast.
+
+   WHERE. Where the baked guide says relief stands behind the shore. Fjords: in
+   an age with ice sheets, where the
+   sea-level climate is cold enough for its glaciers to have reached the sea
+   at the last maximum (today: Norway, Greenland, Labrador, British Columbia,
+   Patagonia, Fiordland -- and nowhere in the Cretaceous). Rias: a river
+   valley on a hilly coast flooded by the rise that follows a glacial, so
+   strongest in the same ages and faint in a greenhouse; wide at the mouth,
+   short, winding.
+
+   WHAT IT DOES NOT TOUCH. Drawn as water over finished ground, like a lake:
+   the elevation, the coast distance, the climate and the biomes are as they
+   were. It fades out before a pixel reaches ~7 km, so the baked world sheets
+   (9.8 km a texel) do not carry it and do not need a re-bake. */
+/* The guide (build/drown_guide.py, the alpha of the lake field): F = G(1-d/90km),
+   d the km to the sea and G how much relief stands behind this coast. How much
+   further a drowned valley may run here; 0 where the last of them ends, and
+   everywhere in a file without the channel (which decodes as alpha 1). */
+const float DROWN_KM=90.0, DROWN_MAX=1.27778;   // drown_guide.REACH_KM, F_MAX
+float drownF(vec3 p){
+  vec2 q=uvFromDir(p);
+  return (1.0-mix(texture2D(waterA,wA(q)).a, texture2D(waterB,wB(q)).a, mixf))*(255.0/195.0)*DROWN_MAX;
+}
+/* Km from a stripe octave's nearest valley axis, for stripes L km apart. */
+float axisKm(vec3 e, float L){ return (3.14159265-acos(clamp(e.x,-1.0,1.0)))*0.15915494*L/max(e.z,0.06); }
+/* Km INSIDE the water (negative: km to it). fj is how glacial this coast is, 0
+   a coast of rias to 1 a coast of fjords. side: the world direction in which
+   the ground rises away from the nearest water, for the walls. */
+vec3 gDrDbg=vec3(0.0);
+float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
+  side=vec3(0.0);
+  /* Up-valley is down the guide's gradient: square to the smoothed coast. */
+  vec3 e0=normalize(cross(vec3(0.0,1.0,0.0),sd3)+vec3(1e-6,0.0,0.0)), n0=cross(sd3,e0);
+  float h=17.0/6371.0;
+  vec3 up=e0*(drownF(normalize(sd3-e0*h))-drownF(normalize(sd3+e0*h)))
+         +n0*(drownF(normalize(sd3-n0*h))-drownF(normalize(sd3+n0*h)));
+  float ul=length(up);
+  if(ul<1e-4) return -99.0;
+  up/=ul;
+  vec3 m=matDir(sd3), G=matRot(up);
+  /* The course bends: fjords along old faults (long, few bends), rias as
+     rivers do. */
+  vec3 qa=m*170.0, qb=m*430.0+vec3(7.1,3.3,9.7);
+  vec3 wv=(vec3(vnoise3(qa),vnoise3(qa+vec3(17.7,3.1,8.3)),vnoise3(qa+vec3(5.9,29.1,13.3)))-0.5)*mix(17.0,12.0,fj)
+         +(vec3(vnoise3(qb),vnoise3(qb+vec3(11.7,23.1,2.3)),vnoise3(qb+vec3(25.9,9.1,14.3)))-0.5)*mix(9.0,5.0,fj);
+  vec3 mw=normalize(m+wv*(1.0/6371.0));
+  vec3 aw=pow(abs(mw),vec3(12.0)); aw/=(aw.x+aw.y+aw.z);
+  vec3 t=normalize(G-mw*dot(G,mw)), n=cross(mw,t);
+  const float L1=44.0;
+  vec3 e1=eroOct(mw*(6371.0/L1)+vec3(2.7,9.1,4.4), n, aw, 0.8, 1.0);
+  float a1=axisKm(e1,L1), s1=e1.y>=0.0 ? 1.0 : -1.0;
+  /* Each stretch of coast has its own reach: some valleys are flooded to
+     their heads, some hardly at all. hd is the km left to this one's head. */
+  float rv=smoothstep(0.20,0.78,vnoise3(mw*105.0+vec3(8.8,1.1,6.6)));
+  float hd=(F-mix(mix(0.86,0.86-0.66*ria,rv), mix(0.70,-0.05,rv), fj))*DROWN_KM;
+  float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
+  /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
+     by ice); a ria narrows all the way (a valley cut by a river). */
+  float w1=mix(3.2*ria*open1, (1.9+1.4*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
+  float s=hd>0.0 ? w1-a1 : -99.0;
+  vec3 sN=s1*n;
+  /* Arms: up-valley and away from the trunk, both sides. */
+  float armR=mix(10.0,17.0,fj)*smoothstep(3.0,26.0,hd);
+  if(armR>1.0 && a1<armR+2.0){
+    const float L2=21.0;
+    vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
+    vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
+    float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
+    float w2=mix(1.3*ria,1.7,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    if(w2>0.05 && w2-a2>s){ s=w2-a2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
+  }
+  /* Sounds along a glaciated shore, where F is near its value at the coast. */
+  if(fj>0.02 && F>0.62){
+    const float L3=17.0;
+    vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
+    float a3=axisKm(e3,L3);
+    float w3=1.9*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    if(w3>0.05 && w3-a3>s){ s=w3-a3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
+  }
+  gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
+  side=matDirInv(-sN);
+  return s;
 }
 /* The moisture solve advects along rows of constant latitude, which leaves
    faint row-to-row streaks in the rainfall field — and those streaks were
@@ -5649,6 +5751,49 @@ void main(){
       vec3 rimc=mix(vec3(0.150,0.200,0.105), vec3(0.700,0.680,0.630), saltL);
       col=mix(col, rimc, rimW*mix(0.38,0.62,saltL)*uShore.z);
     }
+    }
+  }
+
+  /* DROWNED VALLEYS (3.22): see drownedKm. After the lakes, before the night. */
+  if(z>=wl && wl>-1.0 && uSchem<0.5 && uDrown.x+uDrown.y>0.0 && gPxKm<7.0 && landIce<0.85){
+    float FD=drownF(sdir);
+    if(FD>0.02){
+      /* The kind of coast comes from the climate: cold enough for glaciers at
+         the shore, in an age that has them. Uncut by the height of this one
+         pixel -- the guide already knows the coast -- except where the ground
+         is far too high for a valley floor under the sea. */
+      float zbD=baseElev(uv);
+      float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(7.0,12.5,T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
+      float riD=uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.45,1.0,smoothstep(0.06,0.28,Rf));
+      vec3 sideD;
+      float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
+      float inD=(1.0-FD)*DROWN_KM;
+      float pxD=max(gPxKm,0.02);
+      float farD=(1.0-smoothstep(4.0,7.0,gPxKm))*(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
+      float covD=clamp(sD/pxD+0.5,0.0,1.0)*farD;
+      float fjS=smoothstep(0.10,0.45,fjD);
+      /* THE WALLS. A fjord's sides stand a kilometre over two: the one facing
+         the sun is lit and the other is in shade, over the first few km. */
+      float wall=exp(-max(-sD,0.0)/2.2)*step(-9.0,sD)*farD*mix(0.25,1.0,fjS);
+      float ls=dot(vec2(-dot(sideD,Eax),dot(sideD,Nax)),Lh)*1.28;   // Lh is ~0.78 long
+      col*=1.0+wall*(ls>0.0 ? 0.22 : 0.42)*ls;
+      if(covD>0.002){
+        /* The sea's own hue for the age, as the lakes take it: a fjord is
+           hundreds of metres deep to its walls, so it is the deep tone with a
+           thin margin; a ria is a shallow estuary, greener, with a wide one. */
+        vec3 hueD=mix(vec3(0.128,0.300,0.300), vec3(0.130,0.163,0.350), uSeaTint);
+        vec3 shD=mix(vec3(0.300,0.612,0.545), vec3(0.260,0.400,0.600), uSeaTint);
+        vec3 deepD=mix(mix(hueD*1.15,shD,0.42), hueD*1.18, fjS);
+        deepD=mix(deepD, mix(shD,vec3(0.300,0.440,0.660),0.5*uSeaTint), 0.85*(1.0-smoothstep(2.0,22.0,inD)));
+        vec3 edgD=mix(vec3(0.240,0.370,0.350), vec3(0.200,0.330,0.420), fjS);
+        vec3 wD=mix(edgD, deepD, smoothstep(0.0,mix(1.6,0.7,fjS),sD));
+        vec3 rdD=sdir*540.0+vec3(uTime*0.045);
+        wD*=0.95+0.10*fbm3(rdD);
+        float frD=(1.0-smoothstep(-16.0,-9.0,T0sl))*(0.55+0.45*smoothstep(0.35,0.65,fbm3(matDir(sdir)*260.0)));
+        wD=mix(wD, vec3(0.700,0.760,0.800), clamp(frD,0.0,0.85));
+        col=mix(col, wD, covD);
+      }
+      if(uDrown.w>0.5) col=uDrown.w<1.5 ? gDrDbg : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
     }
   }
 
