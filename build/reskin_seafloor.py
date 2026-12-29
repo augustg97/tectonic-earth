@@ -105,7 +105,7 @@ for age in range(540 + STEP, 1001, STEP):
     hi = bf.PRE.precambrian_grid(age, tw=ELEV_W, th=ELEV_H, flood=140.0)
     wq = float(np.clip((age - 540.0) / 20.0, 0, 1))
     wl = float(np.clip((age - 540.0) / 110.0, 0, 1))
-    hi = bf.handoff_blend(A_hi, hi, wq, wl)
+    hi = bf.IS.apply(bf.handoff_blend(A_hi, hi, wq, wl), age)
     save_eo(age, "pre", hi)
     npre += 1
 print(f"precambrian: {npre} keyframes reskinned")

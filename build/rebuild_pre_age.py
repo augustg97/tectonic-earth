@@ -27,6 +27,7 @@ def main(argv):
     wl = float(np.clip((age - 540.0) / 110.0, 0, 1))
     hi = BF.handoff_blend(A_hi, hi, wq, wl)
     lo = BF.handoff_blend(A_lo, lo, wq)
+    hi, lo = BF.IS.apply(hi, age), BF.IS.apply(lo, age)
     BF.export(age, hi, lo[::-1], "pre")
     print(f"pre {age} Ma rebuilt: land {(hi>0).mean()*100:.3f}%  [{time.time()-t0:.0f}s]")
     return 0

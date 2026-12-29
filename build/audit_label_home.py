@@ -28,7 +28,8 @@ import label_place as LP
 MARGIN = 3.0
 SLIDE = 10.0       # degrees in 5 Myr: 220 mm a year, faster than India went
 # Water this map's elevation model leaves dry; each card says so.
-DRY = {"Eromanga Sea", "Trans-Saharan Sea", "Turgai Strait", "Bitter Springs Sea", "Nama Sea"}
+# None since 3.25: inland_seas.py floods the six there were.
+DRY = set()
 # Ground that was under water, or is drawn so: shelves, platforms, drowned blocks.
 WET = {"Michigan Basin": "a marine basin for all of its life", "Oaxaquia": "a flooded shelf",
        "Antler Belt": "a submarine wedge", "Greater Adria": "a drowned carbonate platform",

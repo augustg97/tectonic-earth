@@ -335,7 +335,12 @@ def bake(age, quiet=False):
     # it; the Precambrian has none (alpha 1, "no trench"). exact=True: the
     # lossless encoder may not touch the RGB under any alpha.
     import trench_field as TF
-    a = TF.alpha(age) if age < TF.PRE_FROM else np.ones(arr.shape[:2], np.uint8)
+    try:
+        a = TF.alpha(age) if age < TF.PRE_FROM else np.ones(arr.shape[:2], np.uint8)
+    except ImportError:
+        # no pyGPlates: trenches come from the plate model, not from the ground
+        # this rebake is for, so the shipped channel still holds
+        a = np.asarray(Image.open(os.path.join(FIELDS, _stem(age) + "_f.webp")))[..., 3]
     if a.shape != arr.shape[:2]:
         a = np.asarray(Image.fromarray(a).resize((arr.shape[1], arr.shape[0]), Image.NEAREST))
     arr = np.dstack([arr, a])

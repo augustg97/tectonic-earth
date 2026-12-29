@@ -32,6 +32,7 @@ from build_frames import period_for, sealevel_for, index_dems, read_dem
 import build_synthetic as BS
 import precambrian as PRE
 import epeiric as EP
+import inland_seas as IS
 import seafloor as SF
 import motion as MO
 import paleo_tracks
@@ -683,6 +684,7 @@ def main():
         wl = float(np.clip((age - 540.0) / 110.0, 0, 1))   # land fraction: long
         hi = handoff_blend(A_hi, hi, wq, wl)
         lo = handoff_blend(A_lo, lo, wq)
+        hi, lo = IS.apply(hi, age), IS.apply(lo, age)      # Bitter Springs, Nama
         coarse[age] = MO.coarsen(hi)
         m, n = export(age, hi, lo[::-1], "pre")
         manifest.append(m); total += n; npre += 1
