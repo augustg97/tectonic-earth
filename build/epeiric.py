@@ -433,7 +433,8 @@ def carve(z, age, reconstructor=None, verbose=False):
     z is (H, W), row 0 = north, spanning the globe. Returns a new grid.
     """
     import inland_seas as IS
-    z = IS.apply(z, age)
+    import cimmeria
+    z = cimmeria.apply(IS.apply(z, age), age)
     total = sum(_curve(age, s["depth"]) for s in SEAS.values())
     shelfw = _curve(age, SHELF_WINDOW)
     if total <= 0 and shelfw <= 0:

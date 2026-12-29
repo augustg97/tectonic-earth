@@ -676,7 +676,7 @@ LABELS = [
     ("basin", "West Siberian Basin", 73, 60, 0, 250),
     ("orogen", "Tien Shan", 80, 42, 0, 320),
     ("orogen", "Altai Belt", 89, 49, 0, 400),
-    ("orogen", "Kunlun Belt", 90, 36, 0, 250),
+    ("orogen", "Kunlun Belt", 88, 37, 0, 250),   # on Tarim's edge: at 90, 36 it rode the Cimmerian ribbon, across Palaeo-Tethys from Asia
     ("orogen", "Qilian Belt", 99, 38, 0, 420),
     ("orogen", "Alborz Belt", 52, 36, 0, 40),
     ("orogen", "Pontide Arc", 35, 41, 0, 90),
@@ -1246,7 +1246,7 @@ DESCRIPTIONS = {
  "Baltica": "The Precambrian core of northern Europe. It broke away from Laurentia as the Iapetus Ocean opened around 600 Ma, stood alone through the Cambrian and Ordovician, and closed that same ocean again to rejoin Laurentia in the Caledonian collision.",
  "Siberia": "An independent continent for most of the Palaeozoic, drifting in northern latitudes before docking with Laurussia to complete Pangaea.",
  "Avalonia": "A slender terrane that rifted off Gondwana and rafted north across the Rheic Ocean; fragments now form eastern New England, Nova Scotia and southern Britain.",
- "Cimmeria": "A ribbon of continental fragments that peeled off Gondwana and drifted north, closing Palaeo-Tethys ahead and opening Tethys behind.",
+ "Cimmeria": "A ribbon of continental fragments, today's Iran, Afghanistan and Tibet, that peeled off Gondwana and drifted north, closing Palaeo-Tethys ahead and opening Tethys behind. It crossed as ranges and islands among shallow carbonate seas, and stood highest and driest about 220 Ma, when its leading edge began to meet Asia.",
  "North America": "Drifting west, overriding Pacific crust along its leading edge while the Atlantic widens behind it.",
  "South America": "Carried west by Atlantic spreading, its Pacific margin overriding the Nazca plate to raise the Andes.",
  "Africa": "Nearly ringed by spreading ridges, so it moves slowly. It is splitting along the East African Rift and pushing north into Europe.",

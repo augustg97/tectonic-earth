@@ -8464,3 +8464,9 @@ Checked at the crust each sea covered, every 5 Myr. Wet where a cell stands belo
 **Closed in 3.25** by `build/inland_seas.py` (README §5.20), sheets re-baked at the 30 ages. The Turgai window is now 97-33 Ma.
 
 **Left.** The older seeded seas (Muschelkalk, Zechstein, Sundance and the rest) still go through `epeiric.carve()`, which floods only the middles of its circles where the ground is high; moving them to outlines would give them their real shores.
+
+## Placeholder ground in the source elevations (3.26, found on Cimmeria)
+
+At some keyframes the source fills a shelf-and-land outline with a flat lens inside a shelf of constant width, where the keyframes either side are drawn. **Closed in 3.26 for Cimmeria**, 245-180 Ma, by `build/cimmeria.py` (README §5.21).
+
+**Left.** Northern Gondwana's margin at 240 Ma, Indochina to Sibumasu at 240 Ma, and the shelf plains of Arabia near 200-180 Ma. The islands and bays of Cimmeria are generated; a published facies map per stage would replace them.
