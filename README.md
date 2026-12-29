@@ -747,6 +747,31 @@ The user, with a picture of 200 Ma: "Cimmeria (attached) looks artificially smoo
 
 **The Kunlun.** Its anchor (90, 36) rode the Cimmerian plate, which put the name on an island across Palaeo-Tethys from Asia. At (88, 37) it rides the Tarim edge, which is what it was.
 
+### 5.22 Ground where the source has none (3.27)
+
+The user: "let's fix the northern Gondwanan coast - let's also review and address any other similar issues across all lands and across the timeline."
+
+**The review.** Every keyframe was scanned for ground with no detail finer than about 150 km (`ground.fine`), and every keyframe was compared with its two neighbours carried on the model's plates, to find coasts that only one keyframe has. Four kinds turned up:
+
+| ages | what the source drew |
+|---|---|
+| 240 Ma | one shelf of constant width round all of Pangaea, and a plain at +10 to +60 m where 245 and 235 Ma have shallow sea: northern Gondwana, Arctic Siberia, western and northern Laurentia, Indochina, eastern Australia. 205 and 200 Ma have a piece of it round the Arctic, 180 Ma along Arabia and India |
+| 540-285 Ma | coasts and shelf edges as smooth curves, shelves a table at exactly -200 m, lowlands a table at one height: up to 12% of the land and 40% of the shelf at 440 Ma |
+| 1000-545 Ma | cratons with rounded outlines and an even shelf |
+| 280-150 Ma | flat patches on maps that are otherwise drawn |
+
+Younger than 150 Ma nothing needed it. The coasts one keyframe has alone there (75, 70, 40 Ma) are real seaways opening and closing, and what is flat (Tibet's plateau, the West Siberian sea) is flat in the world.
+
+**The fix** (`build/ground.py`), in three steps. *Borrow*: at the four placeholder keyframes the margin's ground is the neighbours', carried on the plates; the keyframe's own ranges stay. At 240 Ma, whose whole margin is borrowed, the waterline is then moved a cell or two either way, because two carried coasts averaged are smoother than either. *Warp*: elevations are read through a displacement of some tens of km, so coast, shelf edge and foothill wander and no land or sea is added; the shelf edge has a second displacement of its own, so its width varies. *Relief*: swells of tens of metres on featureless land; banks, basins and some low islands on featureless shelves.
+
+All of the noise is a function of the crust's present-day position, so a bay at 480 Ma is the same bay at 475. **The large shapes are the source's. The bays, banks and islets are generated**: no published map resolves a Cambrian coast to 50 km.
+
+**A shelf basin is not a shelf break.** The new basins sit at 190-235 m on shelves that lie at 170, and `shelf_edge.py` drew the continent's edge round each one: hundreds of ruled pools on the epeiric seas up close. It now takes a hollow that never passes -330 m as part of its shelf. Shipped for 260-540 Ma, where it matters; a rebuild applies it everywhere.
+
+**Not touched.** Cimmeria's window while `cimmeria.py` has it; ranges above about 900 m, whose fold and thrust fields are laid on them; the open ocean.
+
+**Order.** It edits the shipped fields and runs LAST, after relief: its test for "no detail" would take ground that is waiting for its relief for a placeholder. `epeiric.carve()` does not call it. `ground.py`, `rederive_fields.py --ages`, labels, life cards, sheets, preview. `web/ground.json` remembers what is done; `ground.py --check` says what a rebuild has undone. The marks `inland_seas.py` and `cimmeria.py` keep of the files they wrote move along with it, so neither runs a second time on top.
+
 ## 6. Build and deploy
 
 ```bash
@@ -771,6 +796,7 @@ python audit_all.py --quick   # skip the pyGPlates ones (~2 min)
 |---|---|---|
 | `audit_cards` HIGH / MED | 0 / 0 | factual errors, unhedged contested claims, date drift, coverage gaps, anachronistic vocabulary |
 | `audit_label_home` | 0 | a name standing on crust that is not its own, a sea on land or a land name in water without a stated reason, a name sliding against its plate, or an app that moves names again (3.24) |
+| `audit_ground` | 0 | a keyframe of 150-1000 Ma with featureless shelf or plain over 0.4% of the globe: an elevation rebuilt without `ground.py` after it (3.27) |
 | `audit_label_windows` | 2 | a label drawn when the entity it names did not exist |
 | `audit_curated_biota` | 11 exceptions, 0 conflicts | a curated locality the province model would overwrite, or one whose flag disagrees with what it is |
 | `audit_biota` — 14 hard checks | 0 each | per card-age: an organism outside its lifetime, off its crust, outside its own range within a region, under a drawing its classification contradicts, unregistered, or undrawn; a land card with fauna and no flora or the reverse; fewer than four organisms without a stated reason; a label with no home crust; a card missing; land life on ground the DEM draws as deep sea |
@@ -819,6 +845,7 @@ python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) an
 python emulate_fold.py 0 44 58 26 36 z.png  # draw the atlas at (φ, ψ) over a window, no browser
 python inland_seas.py                      # floods the six inland seas into the shipped _e and _r, once (web/inland_seas.json remembers; 3.25), needs no data/; the full build calls it itself. Then rederive_fields.py --ages ..., inland_seas.py --settle OLD_FIELDS
 python cimmeria.py                         # Cimmeria's ground, 245-180 Ma, into the shipped _e and _r, once (web/cimmeria.json remembers; 3.26, §5.21). Then rederive_fields.py --ages ..., cimmeria.py --settle OLD_FIELDS
+python ground.py                           # coasts, shelves and plains the source left blank, 150-1000 Ma, into the shipped _e, once and last (web/ground.json remembers; 3.27, §5.22). Then rederive_fields.py --ages ...
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
 python bake_sheets.py --width 2048         # the lean set the ambient build runs on, into web/sheets2048 (the folder follows the width since 3.20, §7.79)
 ```
@@ -1633,6 +1660,14 @@ One edited corner of an `_e` means a new AVIF of the whole world, a code step he
 ### 7.94 A smooth place may be a place the source did not draw
 
 Two keyframes either side of a lens-shaped continent had highs, bays and islands. Before adding texture to something smooth, look at the same crust at every age in its own frame: the answer to what belongs there was three keyframes away, and texture alone would have decorated a placeholder.
+
+### 7.95 Averaging two maps doubles whatever moved between them
+
+The first borrowed 200 Ma had two Mongol-Okhotsk trenches: 210 and 195 Ma each have one, and the crust between had moved off the plate it is carried on. Borrow only where the keyframe itself is a placeholder, lean on one neighbour, and treat the two cells either side of a plate seam as unknown: they hold half of the next plate and carry it off as a thin line across the sea.
+
+### 7.96 Relief that straddles a threshold draws the threshold
+
+The shader and the derived fields cut the sea at fixed depths: -180 m is the shelf break, 0 the coast. Gentle relief on a floor that lies near one of them turns into a hard outline round every hollow, and it only shows close up, where the sheet hands over to the live globe. After changing any floor, look at one age at zoom 1.5 as well as at the sheets (3.27: 40 closed outlines at 340 Ma had become 268).
 
 ## 8. Sources
 

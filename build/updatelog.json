@@ -2,6 +2,32 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.27",
+   "date": "29 December 2026",
+   "title": "Coasts with a character",
+   "summary": "Many ancient coasts were smooth curves inside a shelf of even width, and many old lowlands and shallow seas were perfectly flat. Every map from 150 million to a billion years ago now has irregular shores, shelves that widen and narrow, and gentle ground.",
+   "sections": [
+    {
+     "name": "Coasts and shelves",
+     "items": [
+      "240 million years ago, northern Gondwana, Arctic Siberia, western North America and Indochina had one even ring of shallow water. They now have the broad shelf seas of the ages just before and after.",
+      "The same ring is gone from the Arctic at 205 and 200 million years ago, and from Arabia and India at 180.",
+      "From the Cambrian to the Permian, shores have bays and headlands, and shelves vary in width.",
+      "Precambrian continents have less rounded outlines."
+     ]
+    },
+    {
+     "name": "Ground",
+     "items": [
+      "Shallow seas that were one flat depth now have banks, basins and some low islands.",
+      "A basin inside a shallow sea is no longer outlined as if it were the edge of the continent.",
+      "Flat lowlands have swells and hollows.",
+      "Each bay and bank rides with its continent from one age to the next. The large shapes come from the source maps; the small ones are generated, because no map of these ages shows them."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.26",
    "date": "29 December 2026",
    "title": "Cimmeria takes shape",

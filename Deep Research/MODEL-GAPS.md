@@ -8469,4 +8469,6 @@ Checked at the crust each sea covered, every 5 Myr. Wet where a cell stands belo
 
 At some keyframes the source fills a shelf-and-land outline with a flat lens inside a shelf of constant width, where the keyframes either side are drawn. **Closed in 3.26 for Cimmeria**, 245-180 Ma, by `build/cimmeria.py` (README §5.21).
 
-**Left.** Northern Gondwana's margin at 240 Ma, Indochina to Sibumasu at 240 Ma, and the shelf plains of Arabia near 200-180 Ma. The islands and bays of Cimmeria are generated; a published facies map per stage would replace them.
+**Closed in 3.27 for the rest of the timeline**, 150-1000 Ma, by `build/ground.py` (README §5.22): 240, 205, 200 and 180 Ma from their neighbours, the Paleozoic and Precambrian by crust-fixed noise.
+
+**Left.** The bays, banks and islands of both are generated; a published facies map per stage would replace them, the Ordovician and Devonian epeiric seas of Laurentia first. The Precambrian cratons still meet along the arcs of their outlines. At 255-245 Ma the shelf off Arctic Siberia ends in a fairly straight line, with a plain slab at mid depth beside it, and at 235-230 Ma a round rise lies off the same coast: the source's plate polygons, milder than what was closed.
