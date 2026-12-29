@@ -193,7 +193,7 @@ def material(age, H, W):
     rot = _PLATEROT["rot"].get(str(int(age)))
     if not os.path.exists(p) or rot is None:
         return v
-    slot = np.asarray(Image.open(p).convert("L"))
+    slot = np.asarray(Image.open(p).convert("RGB"))[..., 0]   # G and B carry the seam (build_seams.py)
     sh, sw = slot.shape
     ry = np.clip(((np.arange(H) + 0.5) / H * sh).astype(int), 0, sh - 1)
     rx = np.clip(((np.arange(W) + 0.5) / W * sw).astype(int), 0, sw - 1)

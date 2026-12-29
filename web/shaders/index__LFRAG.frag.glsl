@@ -2,7 +2,8 @@ precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
-varying vec2 vUv; varying vec3 vVN;
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
+/*@air*/
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -89,14 +90,10 @@ void main(){
     col=mix(col,sc,uSchem);
   }
   if(uSchem<0.5 && uMapProj<0.5){
-    float sd=dot(normalize(vVN), normalize(vec3(0.54,0.22,0.86)));
-    float lit=smoothstep(-0.15,0.20,sd);
-    vec3 nightCol=col*0.10+vec3(0.020,0.030,0.060);
-    float dusk=exp(-pow(sd/0.12,2.0))*lit;
-    col=mix(nightCol, col, lit);
-    col=mix(col, col*vec3(1.20,0.86,0.62), dusk*0.35);
-    float limb=pow(1.0-clamp(vVN.z,0.0,1.0),3.0);
-    col=mix(col, vec3(0.60,0.71,0.86), limb*0.55*(0.30+0.70*lit));
+    // the sheet's own alpha says water; a frozen sea is water that shows white
+    float sea=(1.0-smoothstep(0.55,0.90,ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf)))
+             *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
+    col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   }
   gl_FragColor=vec4(col,1.0);
 }

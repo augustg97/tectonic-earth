@@ -284,6 +284,9 @@ def export(age, Z_hi, z_for_climate, tag):
     # model's own within 35 Myr of the present, riding the crust; a no-op past it.
     _land_hi = _RA.land_mask(Z_hi, RAIN_H, RAIN_W)
     rain = _RA.apply(rain, age, _land_hi, RF_MAX)
+    # no ruled shadows (rain_soften.py), then the sea filled from that land
+    import rain_soften as _RS
+    rain = _RS.apply(rain, _land_hi, Z_hi, age)
     rain = _RFILL.apply(rain, _land_hi)
 
     # Evolving sea-floor structure and the oceanic plateaus: age-graded abyss

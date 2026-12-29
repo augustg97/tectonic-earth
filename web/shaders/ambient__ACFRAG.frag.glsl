@@ -13,7 +13,8 @@ precision highp float;
    enables them. uNz is the noise lattice, spliced at the marker below. */
 uniform sampler2D sheetA,sheetB,uNz,uCloudDetail;
 uniform float mixf,uWeatherTime,uCloud,uEra,uSnowball;
-varying vec2 vUv;varying vec3 vN;
+varying vec2 vUv;varying vec3 vN;varying vec3 vVP;
+/*@air*/
 const float PI=3.14159265359;
 /*@cnoise*/
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
@@ -30,7 +31,7 @@ vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
   float t=uWeatherTime;
-  float sourceLon=lon-mod(t*0.0040,2.0*PI)+sin(uEra*0.003)*0.9;
+  float sourceLon=lon-mod(t*0.0040,2.0*PI)+uEra*0.0060;   // the era turns the field once per billion years, so no two ages share a sky
   vec3 p=sphere(sourceLon,lat);
   vec3 seed=vec3(7.0,19.0,11.0)+uEra*0.001;
   float n0=cn(p*2.0+seed)-0.5;
@@ -66,17 +67,20 @@ void main(){
   float mu=max(normalize(vN).z,0.0);
   float path=mix(1.0,1.35,1.0-mu);
   float alpha=1.0-exp(-cloud.x*path);
-  float lit=smoothstep(-0.06,0.18,dot(normalize(vN),normalize(vec3(0.54,0.22,0.86))));
+  vec3 nn=normalize(vN);
+  float sd=dot(nn,SUN_V);
+  float lit=airTerm(sd);
   float face=smoothstep(-0.05,0.18,vN.z);
   vec3 geo=sphere(lon,lat);
   float footprint=max(length(dFdx(geo))+length(dFdy(geo)),0.0001);
   float relief=min(18.0,0.025/footprint);
   vec3 bumpN=normalize(vec3(-dFdx(cloud.y)*relief,-dFdy(cloud.y)*relief,1.0));
-  vec3 L=normalize(vec3(0.54,0.22,0.86));
-  float shade=0.70+0.30*max(dot(bumpN,L),0.0);
+  float shade=0.70+0.30*max(dot(bumpN,SUN_V),0.0);
   float rim=0.08*pow(1.0-max(bumpN.z,0.0),3.0);
   vec3 daylight=vec3(0.95,0.975,1.0)*(shade+rim);
-  vec3 linear=mix(vec3(0.002,0.004,0.009),daylight,lit);
-  vec3 color=pow(max(linear,vec3(0.0)),vec3(1.0/2.2));
+  // the same sun and the same air as the ground beneath (_air.glsl)
+  vec3 linear=daylight*airDay(sd)*airWarm(sd)+vec3(0.0010,0.0018,0.0040)*(1.0-lit);
+  linear=airOver(linear,sd,clamp(dot(nn,normalize(-vVP)),0.0,1.0));
+  vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
 }

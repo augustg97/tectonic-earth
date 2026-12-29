@@ -357,13 +357,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261228-2314';
-const FIELD_V='20261228-322';   // bumped: the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261229-0401';
+const FIELD_V='20261228-323';   // bumped: rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261110a';
+const IMAGERY_V='20261228-323';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -1012,6 +1012,8 @@ function initGL(){
     uSeaT:{value:-14},uSchem:{value:0},uDetail:{value:1},
     uMapProj:{value:0},uBounds:{value:0},uMapLon:{value:0},uDisp:{value:0},uDry:{value:0},uSeaTint:{value:1},uTime:{value:0},
     uSnowball:{value:0},
+    uEpoch:{value:new THREE.Vector4(0,0,0,0)},   // age, carbonate banks, reefs, how reconstructed the surface is (3.23, epochOf)
+    uAir:{value:new THREE.Vector4(1,1,1,0)},   // the sun and the air (3.23, _air.glsl): haze, day falloff, sea glint, haze tint; set in airFor()
     uDbg:{value:new THREE.Vector4(1,1,1,1)},
     uAtlas:{value:null},uAtlasOn:{value:0},
     uAtlasK:{value:new THREE.Vector4(+(_sq.get('atlasN')||1),+(_sq.get('atlasT')||1),+(_sq.get('atlasH')||1),+(_sq.get('plainsK')||1))},
@@ -1057,12 +1059,12 @@ function initGL(){
   liteMat=new THREE.ShaderMaterial({uniforms:{
     sheetA:{value:null},sheetB:{value:null},
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
-    uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,
+    uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)}},
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
     uPreview:{value:null},uFrames:{value:new THREE.Vector2(0,0)},mixf:{value:0},
-    uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,
+    uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uAir:U.uAir,
     uPreviewTexel:{value:new THREE.Vector2(1/4096,1/2048)}},
     vertexShader:SHADERS.PVERT,fragmentShader:SHADERS.PFRAG});
   // the flat map is the same shader on a plane, so both views agree exactly
@@ -1089,27 +1091,8 @@ function initGL(){
   mat.uniforms.oceanA.value=_oceanGray; mat.uniforms.oceanB.value=_oceanGray;
   // atmosphere
   const ageo=new THREE.SphereGeometry(1.03,64,32);
-  /* uAtm and uRim exist because this shell was written for ONE viewing
-     situation -- the whole globe, centred, seen from far away -- where the
-     opaque Earth covers the middle and only a rim of shell is left showing.
-     Tilt breaks that assumption completely: the camera drops to just above the
-     shell and looks along it, so the line of sight runs a long tangential path
-     through the atmosphere and the edge-on term (0.72-dot -> 0.43 alpha) paints
-     the entire screen pale blue. uAtm dims the whole shell as the camera closes
-     in and uRim sharpens it onto the limb, which is exactly what a real horizon
-     looks like from low orbit -- a thin bright band, not a fog. */
-  const amat=new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,
-    uniforms:{uAtm:{value:1},uRim:{value:2.2}},
-    vertexShader:`varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-    fragmentShader:`uniform float uAtm,uRim;varying vec3 vN;void main(){
-      /* CLAMP THE BASE TO 0..1 BEFORE THE POWER. On the back faces this
-         shell is drawn with, dot() goes negative, so 0.72-dot reaches 1.72 --
-         and raising a number GREATER THAN ONE to a higher power amplifies it
-         instead of attenuating it. Tightening the rim by lifting uRim to 6.5
-         therefore produced 1.72^6.5 = 35, a fully saturated white disc over
-         the entire planet. It read as a terrain bug and was this one line. */
-      float i=pow(clamp(0.72-dot(vN,vec3(0,0,1.0)),0.0,1.0),uRim);
-      gl_FragColor=vec4(0.36,0.62,0.86,1.0)*i*0.9*uAtm;}`});
+  const amat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.BackSide,
+    uniforms:{uAir:mat.uniforms.uAir},vertexShader:SHADERS.HVERT,fragmentShader:SHADERS.HFRAG});
   atmo=new THREE.Mesh(ageo,amat); scene.add(atmo);
 
   /* Cloud layer -- the single biggest "seen from space" cue. Since the Atlas
@@ -1140,6 +1123,7 @@ function initGL(){
       uSnowball:mat.uniforms.uSnowball,   // the era's ice line, shared: a snowball world loses most of its deck
       uNz:mat.uniforms.uNz,   // the baked noise lattice, shared with the terrain
       uWeatherTime:{value:0}, uEra:{value:state.age}, uRainReady:{value:0},
+      uAir:mat.uniforms.uAir,   // one light for ground and cloud
       uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0},
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
       // the weather (3.17): wind speed (0 = the 3.16 rigid drift), renewal cycle s, orographic cloud, stratocumulus
@@ -1451,11 +1435,34 @@ function riverPaths(i){
     lake=new Uint8Array(N);
     for(let k=0;k<N;k++)lake[k]=wp[k*4]>=14?1:0;
   } else ensureBitmap('w',i);
-  for(const q of live){
-    const b=best[q];
-    if(!on[q]||b<0||!on[b])continue;
-    if(lake&&lake[q]&&lake[b])continue;
-    segs.push([lonf(q%RW),latf((q/RW)|0),lonf(b%RW),latf((b/RW)|0)]);
+  /* THREADS, NOT STEPS (3.23). One straight segment a cell kinked at 45 and 90
+     degrees every 20 km, and the network's crumbs -- three or four cells that
+     join nothing -- lay about the interiors as short black dashes, plainest on
+     bare and frozen ground. Each river is now followed from its head to the
+     water it joins as one line, rounded by the same corner-cutting the plate
+     boundaries take; a line shorter than ~200 km that joins no other is left
+     out. */
+  const seen=new Uint8Array(N), deg=new Uint16Array(N), lines=[];
+  for(const q of live){const b=best[q]; if(on[q]&&b>=0&&on[b])deg[b]++;}
+  for(const h of live){
+    if(!on[h]||deg[h]||seen[h])continue;
+    const cells=[h]; seen[h]=1; let q=h, joins=false;
+    while(best[q]>=0&&on[best[q]]){q=best[q];cells.push(q);if(seen[q]){joins=true;break;}seen[q]=1;}
+    lines.push({cells,joins});
+  }
+  for(const {cells,joins} of lines){
+    if(cells.length<(joins?5:11))continue;
+    let run=[];
+    const flush=()=>{
+      if(run.length>1){const p=chaikin(run,2);
+        for(let k=1;k<p.length;k++)if(Math.abs(p[k][0]-p[k-1][0])<180)segs.push([p[k-1][0],p[k-1][1],p[k][0],p[k][1]]);}
+      run=[];};
+    for(let k=0;k<cells.length;k++){
+      const q=cells[k];
+      run.push([lonf(q%RW),latf((q/RW)|0)]);
+      if(lake&&k+1<cells.length&&lake[q]&&lake[cells[k+1]])flush();
+    }
+    flush();
   }
   segs.noLake=!lake;
   RIVDATA.set(i,segs);
@@ -1470,7 +1477,17 @@ function buildRivers(){
   _rivWant=-1;
   if(!segs.length)return;
   const ln=lineSeg(segs,0x27556b,1,1.0035);
-  ln.material.opacity=0.55;
+  /* A thread is water on the ground, so it takes the ground's light: drawn flat
+     it glowed blue across the night side (3.23). And an ice sheet hides its
+     rivers, so a snowball world draws none. */
+  const sn=DATA.timeline[fi].snowball||0;
+  ln.material.opacity=0.55*Math.max(0,1-2*sn);
+  ln.material.onBeforeCompile=sh=>{
+    sh.vertexShader=sh.vertexShader.replace('void main() {','varying float vSd; void main() { vSd=dot(normalize(normalMatrix*normalize(position)),vec3(0.5197,0.21173,0.82767));');
+    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying float vSd; void main() {')
+      .replace('#include <premultiplied_alpha_fragment>','#include <premultiplied_alpha_fragment>\n gl_FragColor.rgb*=0.10+0.90*smoothstep(-0.12,0.45,vSd);');
+  };
+  if(ln.material.opacity<0.01){ln.geometry.dispose();ln.material.dispose();return;}
   overlay.rivers.add(ln);
 }
 function buildBoundaries(){
@@ -3576,10 +3593,57 @@ function bindClimate(f,ageOv,dryOv){
      and recent ages are the modern blue. */
   const ag=age;
   mat.uniforms.uSeaTint.value = ag<=150 ? 1.0 : ag>=680 ? 0.12
-     : 1.0 - 0.88*(ag-150.0)/530.0;
+     : 1.0 - 0.88*Math.pow((ag-150.0)/530.0,1.5);   // the turn comes late: Palaeozoic seas are blue with a green cast, Tonian ones green (3.23)
+  mat.uniforms.uEpoch.value.set(age,...epochOf(age));
+  /* THE RELIEF THAT WAS MODELLED IS SHADED MORE GENTLY (3.23). Before about
+     70 Ma and past +70 Myr the ranges come from relief.py's erosion model on a
+     10 km grid, whose finest band is rows of short parallel gullies one texel
+     apart; shaded as hard as the surveyed present, they read as a maze. So the
+     finest band is mostly handed over to the shader's own erosion relief, the
+     big slopes are compressed harder and the shadows lifted, easing in between
+     60 and 160 Myr from today. A ?hsC= ?hsF= ?shF= ?ero= in the address wins. */
+  {const k=Math.min(1,Math.max(0,(Math.abs(age)-60)/100)),t=k*k*(3-2*k),U=mat.uniforms,
+     L2=(n,a,b)=>+(_sq.get(n)??(a+(b-a)*t));
+   U.uHsK.value.x=L2('hsC',220,150); U.uHsK.value.y=L2('hsF',0.8,0.25);
+   U.uShadeK.value.x=L2('shF',0.3,0.42); U.uEroK.value.x=L2('ero',1,1.7);}
   const mtex=bindTex('m',f.i); if(mtex)mat.uniforms.motA.value=mtex;
   mat.uniforms.uBounds.value=0;   // boundaries are drawn as lines, not shaded
   mat.uniforms.uMapProj.value=state.view==='map'?1:0;
+}
+/* WHAT AN AGE GREW IN ITS SHALLOW SEAS (3.23), as [age, strength] knots read
+   linearly. Banks: none near the surveyed present, whose real depths already
+   draw them, rising into the ages whose shelves are modelled. Reefs: the broad
+   history of reef building -- microbial mounds in the Precambrian, the great
+   Silurian and Devonian reefs, the gaps after the extinctions at 372, 252, 201
+   and 66 Ma, the Triassic, Jurassic and mid-Cretaceous returns. Relative and
+   illustrative, not a reef-volume curve. */
+const EPOCH_BANK=[[-250,0.5],[-30,0.5],[0,0],[15,0],[60,0.75],[100,1],[250,0.9],[540,1],[650,0.8],[1000,0.75]];
+const EPOCH_REEF=[[-250,0.4],[-10,0.5],[0,0.6],[30,0.6],[55,0.25],[66,0.15],[70,0.6],[100,0.85],[145,0.7],[160,0.9],[190,0.35],[200,0.1],[205,0.85],[235,0.5],[245,0],[252,0.1],[258,0.9],[300,0.55],[350,0.2],[368,0.1],[376,1],[420,1],[440,0.45],[470,0.6],[505,0.1],[520,0.4],[545,0.1],[600,0.35],[1000,0.45]];
+function knots(t,a){
+  if(a<=t[0][0])return t[0][1];
+  for(let k=1;k<t.length;k++)if(a<=t[k][0]){const [x0,y0]=t[k-1],[x1,y1]=t[k];return y0+(y1-y0)*(a-x0)/(x1-x0);}
+  return t[t.length-1][1];
+}
+const epochOf=age=>[knots(EPOCH_BANK,age),knots(EPOCH_REEF,age),Math.min(1,Math.max(0,(Math.abs(age)-5)/45))];
+/* THE ERA'S AIR (3.23), read by every lit surface through uAir (_air.glsl).
+   A warmer world holds more water vapour and sea spray, so its air is a little
+   thicker; a snowball's is dry and frozen out, the clearest of the record. The
+   Mesoproterozoic and Tonian air is drawn hazier and faintly dun, standing for
+   dust off continents with no plants to hold it and for the thin organic haze
+   some models allow. That last is illustrative, not a retrieved optical depth
+   (MODEL-GAPS). The day side's falloff eases as a close view leans over, where
+   a sun fixed to the screen would put the ground ahead in evening, and the
+   sea's reflection weakens close in so the sea floor stays readable. */
+function airFor(near,lean){
+  const f=curFrame(), A=DATA.timeline&&DATA.timeline[f.i], B=DATA.timeline&&DATA.timeline[f.j];
+  const a=mat.uniforms.uAir.value;
+  if(A&&B){
+    const g=A.gmst+(B.gmst-A.gmst)*f.t, sn=mat.uniforms.uSnowball.value;
+    const o=Math.min(1,Math.max(0,(state.age-650)/250)), old=o*o*(3-2*o);
+    a.x=Math.max(0.45,(1+0.012*(g-14.4)+0.35*old)*(1-0.30*sn));
+    a.w=0.6*old*(1-sn);
+  }
+  a.y=1-0.60*near*lean; a.z=1-0.55*near;
 }
 /* ===================== WORLD SHEETS (WP-10, plan A) =====================
    A sheet is one keyframe's whole shaded world, rendered once by the terrain
@@ -3609,7 +3673,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20261110a';
+const SHEET_V='20261228-323';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 function _shippedSheet(i){
@@ -3904,6 +3968,25 @@ function useLite(f){
 const CLOUD_LAYER=1;
 const GROUND_ON=_sq.get('groundcache')!=='0';
 const GROUND_STRIPS=16, GROUND_MAX_BYTES=96*1048576;
+/* SHARPEN AT REST (3.23). A wide view is drawn from the pair's sheets, whose
+   texel is 9.8 km, and on a dense screen a pixel is 3 to 8: the middle zooms
+   were a picture magnified, soft beside the close ones. The live shader has the
+   detail and costs too much to run while anything moves. So once the view has
+   been still for REFINE_MS the cached ground is redrawn by the live shader, one
+   strip of thirty-two a frame, over the sheet picture it was baked from; the
+   colours are the same, so all that shows is the detail arriving. When the last
+   strip is in the ground costs nothing until something moves. It applies while a
+   pixel covers less than REFINE_TEXELS of a sheet texel (wider than that the
+   sheet already holds all a pixel can show). ?refine=0 turns it off. */
+const REFINE_ON=_sq.get('refine')!=='0', REFINE_MS=450, REFINE_STRIPS=32, REFINE_TEXELS=1.25;
+let _refineBusy=false;
+function refineWanted(){
+  if(!REFINE_ON||!GROUND_ON||globe.material!==liteMat||_surface.mode!=='full')return false;
+  if(state.playing||dragging||_scrubbing||_bakeJob!==null||liteMode==='on')return false;
+  if(performance.now()-(loop._sigAt||0)<REFINE_MS)return false;
+  const f=curFrame(), a=SHEETS.get(f.i), b=SHEETS.get(f.j);
+  return !!a&&!!b&&footprintKm()*Math.min(a.w,b.w)/40030<REFINE_TEXELS;
+}
 let _ground=null;   // {rt,w,h,samples,sig,row,full,strips,at}
 const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
@@ -3916,9 +3999,9 @@ function groundSig(){
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
-          u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,
+          u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x,
           lastOverlayFrame,state.layers.boundaries,state.layers.vectors,state.layers.hotspots,state.selPlate,
-          atmo.material.uniforms.uAtm.value,atmo.material.uniforms.uRim.value].join('|');
+          u.uAir.value.x,u.uAir.value.y,u.uAir.value.z,u.uAir.value.w].join('|');
 }
 function _groundTarget(W,H){
   if(_ground&&_ground.w===W&&_ground.h===H)return _ground;
@@ -3935,13 +4018,14 @@ function _groundTarget(W,H){
       fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'}));
     _groundQuad.frustumCulled=false;
   }
-  _ground={rt,w:W,h:H,samples,sig:'',row:0,full:0,strips:0,at:0};
+  _ground={rt,w:W,h:H,samples,sig:'',row:0,fine:0,full:0,strips:0,at:0};
   return _ground;
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
 function drawScene(camera,weather){
-  const cacheable=GROUND_ON&&weather&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
+  const fine=refineWanted(); _refineBusy=false;
+  const cacheable=GROUND_ON&&(weather||fine)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
                   !(state.layers.rotate&&state.spin>0)&&globe.material!==previewMat;
   const W=renderer.domElement.width,H=renderer.domElement.height;
   const g=cacheable?_groundTarget(W,H):null;
@@ -3956,7 +4040,16 @@ function drawScene(camera,weather){
   if(sig!==g.sig){
     rt.scissorTest=false;
     renderer.setRenderTarget(rt); renderer.render(scene,camera);
-    g.sig=sig; g.row=0; g.full++; g.at=performance.now();
+    g.sig=sig; g.row=0; g.fine=0; g.full++; g.at=performance.now(); _refineBusy=fine;
+  }else if(g.fine>=REFINE_STRIPS){
+    // sharpened, and nothing in it moves
+  }else if(fine){
+    const y0=Math.floor(g.fine*H/REFINE_STRIPS), y1=Math.floor((g.fine+1)*H/REFINE_STRIPS), y=H-y1;   // from the top down
+    globe.material=mat; mapMesh.material=mat;
+    rt.scissorTest=true; rt.scissor.set(0,y,W,y1-y0); rt.viewport.set(0,0,W,H);
+    renderer.setRenderTarget(rt); renderer.render(scene,camera);
+    rt.scissorTest=false; globe.material=liteMat; mapMesh.material=liteMat;
+    g.fine++; g.strips++; _refineBusy=g.fine<REFINE_STRIPS;
   }else{
     // one strip of sixteen a frame: the sheen keeps moving, no frame pays for the planet
     const y0=Math.floor(g.row*H/GROUND_STRIPS), y1=Math.floor((g.row+1)*H/GROUND_STRIPS);
@@ -4104,8 +4197,8 @@ function loop(now,force){
      -- so the quality governor is fed by interaction and playback only,
      never by a weather frame (the brief, section 5). */
   const weatherCadence=((state.quality==='auto'?_autoScale:state.quality)==='perf')?1000/15:1000/24;
-  if(idle&&(now-(loop._drawn||0))<(weatherMoving?weatherCadence:200)){requestAnimationFrame(loop);return;}
-  if(!(idle&&weatherMoving))qualityGovernor(rawMs);
+  if(idle&&(now-(loop._drawn||0))<(_refineBusy?33:weatherMoving?weatherCadence:200)){requestAnimationFrame(loop);return;}
+  if(!(idle&&(weatherMoving||_refineBusy)))qualityGovernor(rawMs);
   loop._drawn=now;
   // A scrub moves more than a keyframe per frame; the speculative queue is
   // then aimed at ages already behind the slider. Drop it, it re-fills.
@@ -4246,8 +4339,13 @@ function loop(now,force){
   const cloudsWanted=TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&_bound.eA>=0;
   if(cloudsWanted)loadCloudImage();
   const cu=clouds.material.uniforms;
-  if(_cloudTex)cu.uCloudDetailBlend.value=Math.min(1,cu.uCloudDetailBlend.value+Math.min(rawMs,100)/1400);
-  loop._cloudFade=cloudsWanted?Math.min(1,(loop._cloudFade||0)+Math.min(rawMs,100)/1400)
+  /* THE DECK WAITS FOR ITS PICTURE (3.23). Until the image lands the shader has
+     only its broad bodies, which drew the opening view under smooth white slabs.
+     So the first fade starts when the image is here, already blended in, or
+     when it is known not to be coming (a failed fetch, no bitmap support). */
+  const cloudHold=!_cloudTex&&_cloudPending&&!_cloudRetryAt&&!(loop._cloudFade>0);
+  if(_cloudTex)cu.uCloudDetailBlend.value=!(loop._cloudFade>0)?1:Math.min(1,cu.uCloudDetailBlend.value+Math.min(rawMs,100)/1400);
+  loop._cloudFade=cloudHold?0:cloudsWanted?Math.min(1,(loop._cloudFade||0)+Math.min(rawMs,100)/1400)
                               :Math.max(0,(loop._cloudFade||0)-Math.min(rawMs,100)/900);
   cu.uEra.value=state.age;
   cu.uRainReady.value=(_bound.eA>=0&&_bound.rA===_bound.eA&&_bound.rB===_bound.eB)?1:0;
@@ -4312,11 +4410,7 @@ function loop(now,force){
        current exaggeration actually needs. */
     const lift=1.0+8000.0*exag/6371000.0;
     clouds.scale.setScalar(lift); atmo.scale.setScalar(lift);
-    // Dim and tighten the halo as the camera drops toward the surface, or the
-    // tangential path through it washes the whole frame out. See the note on
-    // the material itself.
-    atmo.material.uniforms.uAtm.value=1.0-0.80*near;
-    atmo.material.uniforms.uRim.value=2.2+5.0*near;
+    airFor(near,lean);
     /* Clouds THIN as the camera drops rather than retiring (the Atlas port).
        The old procedural shell was taken away by 60% of the way in because,
        looked along from low orbit, it became one white wall across the

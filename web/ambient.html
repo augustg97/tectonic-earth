@@ -78,8 +78,8 @@ const SPEED=+(q.get('speed')||2), SPIN=q.has('spin')?+q.get('spin'):(REDUCED?0:0
 const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
-const SHEET_V='20261110a', FIELD_V='20261228-322', IMAGERY_V='20261110a';
-const DATA_V='20261228-2314';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const SHEET_V='20261228-323', FIELD_V='20261228-323', IMAGERY_V='20261228-323';
+const DATA_V='20261229-0401';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 let SHEET_DIR='sheets2048/';   // the lean set this page runs on; sheets/ (4096, the app's) if it is all the site ships
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
@@ -87,7 +87,7 @@ const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','
 const KEEP=6;            // sheets held: the pair, the two ahead, spares
 const $=s=>document.querySelector(s);
 if(q.get('ui')==='0'){$('#hud').hidden=true;$('#chrome').hidden=true;}
-if(!(window.SHADERS&&SHADERS.AFRAG&&SHADERS.AVERT)){
+if(!(window.SHADERS&&SHADERS.AFRAG&&SHADERS.AVERT&&SHADERS.HFRAG)){
   const m=document.getElementById('msg'); m.hidden=false;
   m.innerHTML='This page needs <code>shaders.js</code>: run <code>build/check_shader.py</code> and deploy.';
   throw new Error('shaders.js missing');
@@ -231,7 +231,7 @@ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreferenc
 renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(38,1,.01,100);
 const AFRAG=SHADERS.AFRAG, AVERT=SHADERS.AVERT;
-const mat=new THREE.ShaderMaterial({uniforms:{sheetA:{value:null},sheetB:{value:null},dispA:{value:null},mixf:{value:0},uWarp:{value:0}},vertexShader:AVERT,fragmentShader:AFRAG});
+const mat=new THREE.ShaderMaterial({uniforms:{sheetA:{value:null},sheetB:{value:null},dispA:{value:null},mixf:{value:0},uWarp:{value:0},uAir:{value:new THREE.Vector4(1,1,1,0)}},vertexShader:AVERT,fragmentShader:AFRAG});
 const globe=new THREE.Mesh(new THREE.SphereGeometry(1,192,96),mat); scene.add(globe);
 /* THE CLOUDS (2026-09-08): the app's cloud shell (ambient__ACFRAG) over the
    sheets, a child of the globe so it turns with it, with its own weather
@@ -241,13 +241,13 @@ if(CLOUDS){
   const ACFRAG=SHADERS.ACFRAG.replace('/*@cnoise*/',SHADERS.CN_NEW), ACVERT=SHADERS.ACVERT;
   cmat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,extensions:{derivatives:true},
     uniforms:{sheetA:mat.uniforms.sheetA,sheetB:mat.uniforms.sheetB,mixf:mat.uniforms.mixf,
-              uNz:{value:bakeNoiseLUT()},uCloudDetail:{value:null},uWeatherTime:{value:0},uCloud:{value:0},uEra:{value:1000},uSnowball:{value:0}},
+              uNz:{value:bakeNoiseLUT()},uCloudDetail:{value:null},uWeatherTime:{value:0},uCloud:{value:0},uEra:{value:1000},uSnowball:{value:0},uAir:mat.uniforms.uAir},
     vertexShader:ACVERT,fragmentShader:ACFRAG});
   clouds=new THREE.Mesh(new THREE.SphereGeometry(1.014,96,48),cmat); clouds.visible=false; globe.add(clouds);
 }
 const atmo=new THREE.Mesh(new THREE.SphereGeometry(1.03,64,32),new THREE.ShaderMaterial({transparent:true,side:THREE.BackSide,
-  vertexShader:`varying vec3 vN;void main(){vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
-  fragmentShader:`varying vec3 vN;void main(){float i=pow(clamp(0.72-dot(vN,vec3(0,0,1.0)),0.0,1.0),2.2);gl_FragColor=vec4(0.36,0.62,0.86,1.0)*i*0.9;}`}));
+depthWrite:false,
+  uniforms:{uAir:mat.uniforms.uAir},vertexShader:SHADERS.HVERT,fragmentShader:SHADERS.HFRAG}));
 scene.add(atmo);
 {const g=new THREE.BufferGeometry(),N=1400,p=new Float32Array(N*3);let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647;};
  for(let i=0;i<N;i++){const r=40+rnd()*30,th=rnd()*6.283,ph=Math.acos(2*rnd()-1);p[i*3]=r*Math.sin(ph)*Math.cos(th);p[i*3+1]=r*Math.cos(ph);p[i*3+2]=r*Math.sin(ph)*Math.sin(th);}
@@ -343,6 +343,9 @@ function loop(now){
     mat.uniforms.sheetA.value=sa; mat.uniforms.sheetB.value=sb; mat.uniforms.mixf.value=f.t;
     const v=(f.i!==f.j)?tex('v'+f.i):null;
     mat.uniforms.dispA.value=v; mat.uniforms.uWarp.value=v?1:0;
+    // the era's air, as the app's airFor()
+    {const A=TL[f.i],B=TL[f.j],L=k=>(A[k]||0)+((B[k]||0)-(A[k]||0))*f.t,sn=L('snowball'),o=Math.min(1,Math.max(0,(state.age-650)/250)),old=o*o*(3-2*o),a=mat.uniforms.uAir.value;
+     a.x=Math.max(0.45,(1+0.012*(L('gmst')-14.4)+0.35*old)*(1-0.30*sn)); a.w=0.6*old*(1-sn);}
     if(CLOUDS){
       // the image is asked for once the globe shows, so it never delays the first picture
       if(!cloudAsked){cloudAsked=true;want('c','imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V,true,true);}

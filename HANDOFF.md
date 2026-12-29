@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,29 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.17 this round (fjords and rias), §5.16 the round before (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.18 this round (light, ground, sea, ice, rest), §5.17 the round before (fjords and rias), §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.73–7.80 are this round's; 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.83–7.87 are this round's; 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: fjords and drowned river valleys (3.22, 2026-12-28)
+## The latest round: the photoreal round (3.23, 2026-12-28)
+
+All eight suggestions of the planet review plus its accuracy list. README §5.18, traps 7.83-7.87.
+
+- New: `web/shaders/_air.glsl` (`/*@air*/`), `HVERT/HFRAG`, `uAir`, `uEpoch`, `coverAt()`, the `bareG` block, `seamFbm/seamNoise`, `refineWanted()`.
+- New build steps, already run on the shipped fields: `build_seams.py` (G and B of `_p`, after any `_p` rebuild) and `rain_soften.py` (called by `bake_rain.py` and `build_fields.export()`; by hand it softens each shipped file once, `web/rain_soft.json` remembers). Drainage and lakes were NOT rebuilt on the softened rain (that needs the Mac); they still follow the old boxes where those showed.
+- Built with `DATA_V` 20261229-0357 or later (see docs/index.html). `FIELD_V`, `SHEET_V` and `IMAGERY_V` bumped; both sheet sets and the preview re-baked. The 2048 set is the 4096 render averaged down, not a second render.
+- **Made in a cloud session, on a branch.** Same limits as 3.22: no `data/`, no real GPU, no Google Chrome, so `audit_biomes`, `audit_perf`, the label plate check and the shot-reading audits did not run, and no frame was timed on a real GPU. In software the live shader costs 2% more than 3.22 at the present, 7% at 100 Ma and 11% at 850 Ma (same view, both pages side by side). On the Mac: `python audit_all.py`, `audit_perf`, and look at sharpen-at-rest on the 5K display.
+- **Open:** the ranges' own relief is unchanged (a rebuild of `relief.py`'s finest band would beat softening its shading); sources for bank and reef strength by age are a table by hand (MODEL-GAPS).
+- **Seen once, older than this round:** after `CORE_PATIENCE` (6 s) a pair binds with whatever has arrived, and a `_w` still missing leaves the previous world's `_w` bound. Since 3.20 that field holds the coast, so for a moment on a very slow machine another age's shore and lakes are painted over the new one. Binding a neutral `_w` there would end it.
+
+## The round before: fjords and drowned river valleys (3.22, 2026-12-28)
 
 The user: "let's do the fjords and drowned river valleys", with a general review of the planet across
 its timeline (a separate document, not in the repo). README §5.17, traps 7.81-7.82.
@@ -35,7 +46,7 @@ its timeline (a separate document, not in the repo). README §5.17, traps 7.81-7
   `SKIP_AUDIT=1` (which crashed on an undefined `_here`; fixed). Run `python audit_all.py` and look at Norway on the Mac before or after the merge.
 - **Open:** the inlets are generated, not surveyed; no bathymetry behind a click.
 
-## The round before: the shore (3.20, 2026-11-09)
+## Two rounds before: the shore (3.20, 2026-11-09)
 
 The user, on the live 3.19: "I really like how much we've improved our mountains, deserts, etc., but
 can we improve our coastlines to make them look less flat and a bit more realistic? There is some good

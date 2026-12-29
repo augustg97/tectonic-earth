@@ -1,4 +1,4 @@
-varying vec2 vUv; varying vec3 vVN;
+varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 uniform sampler2D elevA, elevB, dispA;
 uniform float mixf, uDisp, uMapProj, uWarp;
 float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
@@ -16,5 +16,5 @@ void main(){
                 vDec(texture2D(elevB,uv+(1.0-mixf)*w).r), mixf);
     p+=normal*z*uDisp;
   }
-  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.0);
+  vec4 vp=modelViewMatrix*vec4(p,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;
 } 

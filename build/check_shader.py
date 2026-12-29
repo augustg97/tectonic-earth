@@ -25,6 +25,8 @@ which index.html loads and build_site.py inlines (WP-10, D5).
 The two noise variants (VN_OLD/VN_NEW for the terrain, CN_OLD/CN_NEW for the
 clouds) live in app.js and are spliced in at run time where the sources
 carry the markers /*@vnoise*/ and /*@cnoise*/; the checks see the NEW ones.
+The light and the air (_air.glsl) are spliced HERE at /*@air*/, one source for
+every surface that is lit.
 """
 import os
 import re
@@ -39,7 +41,11 @@ SOURCES = {"FRAG": "index__FRAG.frag.glsl", "LFRAG": "index__LFRAG.frag.glsl", "
            "PFRAG": "index__PFRAG.frag.glsl", "PVERT": "index__PVERT.vert.glsl",
            # the ambient page (2026-09-08): its globe and its cloud shell, cross-checked against ambient.html
            "AFRAG": "ambient__AFRAG.frag.glsl", "AVERT": "ambient__AVERT.vert.glsl",
-           "ACFRAG": "ambient__ACFRAG.frag.glsl", "ACVERT": "ambient__ACVERT.vert.glsl"}
+           "ACFRAG": "ambient__ACFRAG.frag.glsl", "ACVERT": "ambient__ACVERT.vert.glsl",
+           # the halo (3.23): the air beyond the planet's edge, on both pages
+           "HFRAG": "index__HFRAG.frag.glsl", "HVERT": "index__HVERT.vert.glsl"}
+# light shared by every lit surface, spliced here so shaders.js carries it whole
+INCLUDES = {"/*@air*/": "_air.glsl"}
 # the JS source that carries each shader's material (app.js unless named here)
 JS_FOR = {"AFRAG": "ambient.html", "ACFRAG": "ambient.html"}
 MARKERS = {"/*@vnoise*/": "VN_NEW", "/*@cnoise*/": "CN_NEW"}
@@ -83,6 +89,9 @@ def shader_blocks(raw=False):
         if not os.path.exists(p):
             continue
         body = open(p).read()
+        for mark, inc in INCLUDES.items():
+            if mark in body:
+                body = body.replace(mark, open(os.path.join(WEB, "shaders", inc)).read())
         if not raw:
             for mark, var in MARKERS.items():
                 body = body.replace(mark, _js_literal(app, var))
