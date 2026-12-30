@@ -371,13 +371,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-2030';
+const DATA_V='20261230-2108';
 const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261230-330';
+const IMAGERY_V='20261230-332';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -3744,8 +3744,7 @@ function useLite(f){
   /* Close in, moving or still: the sheets with the ground pyramid over them
      (3.32). Coming from playback the live shader holds the picture until the
      pyramid covers the view, so a pause never goes soft first. */
-  if(pyr&&(globe.material===liteMat||dragging||_glide.on||_glide.zoom!==null||_pyr.rough===0&&_pyr.fresh===_pyr.key||footprintKm()>5))return true;
-  if(pyr)return false;
+  if(pyr){ if(_pyr.hold&&(dragging||_glide.on||_glide.zoom!==null||_pyr.rough===0&&_pyr.fresh===_pyr.key||footprintKm()>5))_pyr.hold=false; return !_pyr.hold; }
   if(liteMode==='on')return true;
   const texel=40030/Math.min(SHEETS.get(f.i).w,SHEETS.get(f.j).w);
   const r=footprintKm()/texel;
@@ -4459,6 +4458,7 @@ function loop(now,force){
      colour is the requested keyframes; the stale height can at worst turn a
      coastline pixel into a plain blend), and the preview atlas elsewhere. */
   const lite=useLite(f);
+  if((state.playing||_scrubbing)&&!lite&&footprintKm()<5)_pyr.hold=true;
   const wantMat=(f.preview&&!lite)?previewMat:(lite?liteMat:mat);
   if(globe.material!==wantMat){globe.material=wantMat;mapMesh.material=wantMat;}
   if(f.preview){

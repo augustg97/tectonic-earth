@@ -8490,3 +8490,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Claimed:** the shape of the land down to about 10 km, the course of today's great rivers, the kind of ground running water makes of a given height, rock and rainfall.
 - **Drawn in the style of the real thing:** every valley, spur and side stream finer than 10 km, at every age, today's included. They follow from the maps by physics, and they are not the real ones by name or place.
 - **Left.** Glaciers do not carve (no broad troughs or cirques), wind does not either, and rock is one hardness value with no layers, so tablelands have no stepped cliffs. The real ground of 3.32 is meant to bring some of that.
+
+## Real ground (3.32): what is claimed and what is drawn
+
+- **Claimed:** that ground of a given climate, rock and plant cover looked much as such ground does today, in tone and grain.
+- **Drawn in the style of the real thing:** the pieces themselves. They are thirty-six places of today laid down by kind, and none marks a real place of its age. Before land plants the bare rows are used, which is the best stand-in there is; no satellite has seen land without soil life.
+- **Left.** Six kinds of ground are few: no lava plains, no peatland, no karst. Ages with plants unlike today's (Carboniferous lycopod forests, Triassic fern prairies) use modern cover.

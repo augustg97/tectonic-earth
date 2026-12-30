@@ -2,6 +2,31 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.32",
+   "date": "30 December 2026",
+   "title": "Move freely up close",
+   "summary": "Close views now stay sharp while you drag and zoom, load far faster, and wear the colours and textures of real ground seen from space.",
+   "sections": [
+    {
+     "name": "Moving around",
+     "items": [
+      "Ground you have looked at stays on screen while you scroll and zoom. Before, every zoom step threw it away and started again.",
+      "New ground is drawn while the globe is moving, from the middle of the view outward, and fades in.",
+      "The picture no longer changes when you stop. What you see in motion is what you see at rest.",
+      "Zooming is smooth, and the globe runs on gently when you let go."
+     ]
+    },
+    {
+     "name": "Land",
+     "items": [
+      "The land takes its texture from satellite pictures of deserts, rocky country, cold steppe, red plains and forest, matched to each age's own climate and plants.",
+      "Colours are closer to what a satellite sees.",
+      "Mountains cast shadows, and a thin haze lies over low ground."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.31",
    "date": "30 December 2026",
    "title": "Land carved by water",
