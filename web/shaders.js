@@ -6648,7 +6648,9 @@ LFRAG:`precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
-uniform sampler2D tile; uniform vec4 uTile; uniform float uTileOn;   // the close tile (3.29): the ground in view at the screen's resolution; its window u, v, du, dv
+/* The ground pyramid's window (3.32): the ground in view, seen from straight above uWinC, with uWinE and uWinN across
+   it; uWin is its corner and size in radii of the Earth. uWinDraw 1: this pass lays the sheets into it. */
+uniform sampler2D tile; uniform float uTileOn, uWinDraw; uniform vec4 uWin; uniform vec3 uWinC, uWinE, uWinN;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
    terrain shader, the sheet material, the time preview, both cloud shells, the
@@ -6789,7 +6791,12 @@ vec4 sheetTap(sampler2D t, vec2 uv, float mag){
 }
 void main(){
   vec2 uv=vUv;
-  if(uMapProj>0.5){
+  if(uWinDraw>0.5){
+    vec2 q=uWin.xy+vUv*uWin.zw; float r2=min(dot(q,q),0.9999);
+    vec3 p=uWinC*sqrt(1.0-r2)+uWinE*q.x+uWinN*q.y;
+    float l0=length(uWinC.xz)<1e-4?0.0:atan(uWinC.z,-uWinC.x), c0=cos(l0), s0=sin(l0);     // turned from the middle's own meridian, so the date line is never crossed
+    uv=vec2((l0+atan(p.z*c0+p.x*s0,-p.x*c0+p.z*s0))/(2.0*PI),asin(clamp(p.y,-1.0,1.0))/PI+0.5);
+  } else if(uMapProj>0.5){
     vec2 ll;
     if(!mollweideInv(vUv, ll)){ discard; }
     float mlon=mod(ll.x+uMapLon+PI, 2.0*PI)-PI;
@@ -6813,8 +6820,9 @@ void main(){
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
   if(uTileOn>0.5){
-    vec2 tq=vec2(uv.x-uTile.x,(uv.y-uTile.y)/uTile.w); tq.x=(tq.x-floor(tq.x))/uTile.z;
-    float in_=smoothstep(0.0,0.04,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)));
+    float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
+    vec2 tq=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;
+    float in_=smoothstep(0.0,0.03,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)))*smoothstep(0.02,0.08,dot(p,uWinC));
     if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
   }
   if(uSchem>0.001){
@@ -6823,6 +6831,7 @@ void main(){
     sc*=(0.82+0.36*lum);
     col=mix(col,sc,uSchem);
   }
+  if(uWinDraw>0.5){ gl_FragColor=vec4(col,alp); return; }
   if(uSchem<0.5 && uMapProj<0.5){
     // the sheet's own alpha says water; a frozen sea is water that shows white
     float sea=(1.0-smoothstep(0.55,0.90,alp))
