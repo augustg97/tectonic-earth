@@ -27,6 +27,8 @@ README §5.26, traps 7.102-7.103. Items 1-2 of the third review, the road to Goo
 
 - New: `web/carve.js` (the carving, in workers), `build/carve_test.js` (its checks), `pumpCarve` and friends in `app.js`, `carveAt()` and the `uCarveIn` pass in `FRAG`. `APP.carve()`, `?carve=0`.
 - Bump `CARVE_V` in `app.js` with every change to `carve.js`: the workers fetch it by that stamp.
+- Timed on August's Mac (Apple M5 Ultra, 2048x1536): valleys show about 1.3 s after the view rests, a close view is sharp in 6 to 9 s, and one of nine places had a step over 80 ms. Looked at there: 1000, 900, 640, 500, 300, 240, 185, 90, 35 and 0 Ma, 150 and 250 million years ahead.
+- Seen and left for 3.33: ruled dark lines and a stepped dark edge at 500 Ma (150 E, 58 S), and the bare ground of the 640 Ma Snowball broken into worm-shaped spots (80 W, 17 N). Both are older than this round.
 - No field or sheet changed. The far view is as it was, so the drawn gullies of §5.10 are still in the sheets.
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 

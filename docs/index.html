@@ -1460,6 +1460,18 @@ uniform float uFoldK;
    dissection gate, 6 rug, 7 shortening, 10 the relief deficit, 11 the erosion
    relief's gate. Sea keeps its colour for the coast. */
 uniform float uShow;
+/* CARVED GROUND (3.31). uCarveIn 1 or 2: this pass writes the INPUTS of the
+   carving (carve.js) instead of a picture, read from the very functions that
+   draw the ground, so the valleys are cut into the surface that is on screen.
+   uCarveKm is the cell size, which sets the finest noise the cells can hold. */
+uniform float uCarveIn, uCarveKm;
+/* The carved ground over the view, in place of the orogen atlas on the same
+   texture unit (there are sixteen): three planes stacked, plane 0 lowest.
+   uCarveWin is its window in sheet coordinates. gCv is how far it covers this pixel. */
+uniform float uCarveOn;
+uniform vec4 uCarveWin;
+uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
+float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0);
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
    enters the shading normal at (?eroN=), z the share of the sub-grid octaves
@@ -1997,6 +2009,22 @@ bool mollweideInv(vec2 p, out vec2 lonlat){
   return true;
 }
 
+void carveAt(vec2 uv){
+  gCv=0.0; if(uCarveOn<0.5) return;
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
+  if(t.x<0.0||t.x>1.0||t.y<0.0||t.y>1.0) return;
+  vec2 rim=min(t,1.0-t);
+  t.y=clamp(t.y,0.002,0.998)/3.0;
+  vec4 a=texture2D(uAtlas,t);
+  gCv=a.a*smoothstep(0.0,0.03,min(rim.x,rim.y)); if(gCv<0.004) return;
+  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/3.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/3.0)).rgb;
+}
+/* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
+vec2 carveRiv(vec2 uv){
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/3.0;
+  vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
+}
+float cvS(float c, float m){ float q=(c*255.0-127.5)/127.5; q=abs(q)<0.006?0.0:q; return sign(q)*q*q*m; }
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 
 vec3 dirFromUv(vec2 uv){
@@ -4456,7 +4484,16 @@ void main(){
      sheet decided further down has to be able to take it back off. */
   float gEroE=0.0, gEroN=0.0;
   gEroOwn=0.0; gEroD=0.0;
-  if(z>=wl && uEroK.x>0.0){
+  carveAt(uv);
+  if(gCv>0.0 && z>=wl){
+    /* CARVED GROUND (3.31) stands where the drawn-in gullies stood. */
+    float hc=cvS(gCv0.b,1500.0)*gCv*uCarveK.y;
+    hc=max(hc,-(z-wl)*0.85); z+=hc; gEroH=hc; gEroA=600.0;
+    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*14.0*uCarveK.x;
+    gc/=sqrt(1.0+0.35*dot(gc,gc));
+    gEroE=gc.x*300.0; gEroN=gc.y*300.0; gEroOwn=gCv;
+  }
+  if(z>=wl && uEroK.x>0.0 && gCv<0.98){
     float zb=baseElev(uv);
     /* How much relief there is to cut the valleys from: the envelope's slope
        over a drainage length (a flank), or the height above the regional mean
@@ -4479,7 +4516,7 @@ void main(){
          2 km belt, which is the Alps' own spread (passes near 2 km, peaks near
          4). Capped where a plateau rim would ask for more. The deficit (in
          eroRelief's coarse octaves) still decides WHETHER. */
-      float a0=min(0.80*lr, 1400.0)*uEroK.x*eG;
+      float a0=min(0.80*lr, 1400.0)*uEroK.x*eG*(1.0-gCv);
       /* ...and not uniformly along the belt. A range the same ruggedness end to
          end is a tell; real belts run through rugged sections and smoother
          saddles and gaps, a few hundred kilometres each. A ~450 km noise welded
@@ -4511,15 +4548,15 @@ void main(){
          new water, so no coastline moves because of it and no valley floor in
          a coastal range fills with sea. */
       er.x=max(er.x, -(z-wl)*0.85);
-      z+=er.x; gEroH=er.x; gEroA=a0;
+      z+=er.x; gEroH+=er.x; gEroA=max(a0,gEroA);
       /* Into the normal at 300 per unit slope times the gain: the base normal
          is (-gE, gN, 300) with gE a difference over 46.9 km, so a slope s here
          tilts it by atan(s * gain). The base lights a flank at ~156x; the
          valleys are cut at the gain, which keeps a gully wall from saturating
          to black while still out-voting the flank it is cut into. */
-      gEroE=dot(er.yzw,Eax)*300.0*uEroK.y;
-      gEroN=dot(er.yzw,Nax)*300.0*uEroK.y;
-      gEroOwn=eG;
+      gEroE+=dot(er.yzw,Eax)*300.0*uEroK.y;
+      gEroN+=dot(er.yzw,Nax)*300.0*uEroK.y;
+      gEroOwn=max(eG,gCv);
       /* THE ENVELOPE'S FACE IS HANDED TO THE FACETS. Found with ?show=15 (the
          lighting alone): the prism's dark face is not a colour, it is shade
          clamped at zero. The base lights its 47 km stencil at ~156x, so any
@@ -4673,6 +4710,26 @@ void main(){
     gSeaRiv=max(clamp((Rf-0.16)/0.55,0.0,1.0), z<wl ? 0.85*smoothstep(0.62,0.90,landRing) : 0.0);
     gSeaRing=landRing;
   }
+  if(uCarveIn>0.5){
+    /* Read a few km to one side, by a noise fixed to the crust: the maps' own
+       grid runs north and east, and valleys cut into it as it stands follow it. */
+    vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
+      +vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5;
+    float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
+    if(uCarveIn<1.5){
+      float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
+      float hz=zc-wl;                                          // sea where the picture has sea
+      if(wl<-100.0) hz=max(zc,0.0)+clamp((zc-wl)/-wl,0.0,1.0);     // a dry basin below the sea's level: heights stay the map's own, and its floor drains to its deepest place
+      hz=z<wl?min(hz,-1.0):max(hz,0.5);
+      gl_FragColor=vec4(hz, gHard, Rf, wc*wc*LAKE_DMAX); return;
+    }
+    vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
+    float lrC=max(length(gEnv3)*60000.0, zc-gMac);
+    vec3 mc=matDir(sdir)*6371.0/uCarveKm;
+    float n=0.0, a=1.0, f=1.0/48.0;
+    for(int k=0;k<5;k++){ n+=(vnoise3(mc*f+float(k)*vec3(7.3,3.1,5.5))-0.5)*a; f*=2.0; a*=0.56; }
+    gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
+  }
   vec3 col;
   if(z<wl){
     /* COLOUR FOLLOWS THE REGIONAL DEPTH, not the texel's own. Bottom return is
@@ -4823,7 +4880,7 @@ void main(){
     float recyc=smoothstep(0.10,0.24,Rf);
     ari*=mix(mix(1.10,0.88,contl), 1.06, recyc);
     ari+=clamp((420.0-zp)/900.0,0.0,1.0)*0.06
-        +smoothstep(0.25,0.62,drain)*0.20+clamp(trunk,0.0,0.5)*0.34;
+        +(smoothstep(0.25,0.62,drain)*0.20+clamp(trunk,0.0,0.5)*0.34)*(1.0-gCv);   // carved ground greens its own rivers
     /* THE ECOTONE JITTER IS GATED ON A STALE PROXY, AND FIXING THAT COSTS MORE
        THAN IT BUYS. The jitter above is weighted by edge, a parabola computed
        from h0 -- the humidity BEFORE the relief, continentality, drainage and
@@ -4989,9 +5046,9 @@ void main(){
        you zoom in. drain is normalised per age so the network is a fixed thin
        fraction of land at any time, which keeps this from swamping a wet age. */
     float rvalley=smoothstep(0.36,0.60,drain);
-    col=mix(col, mix(vec3(0.298,0.420,0.259), vec3(0.220,0.392,0.224), h), rvalley*0.12);
+    col=mix(col, mix(vec3(0.298,0.420,0.259), vec3(0.220,0.392,0.224), h), rvalley*0.12*(1.0-gCv));
     float ripcore=smoothstep(0.56,0.74,drain);
-    col=mix(col, mix(vec3(0.231,0.388,0.263), vec3(0.157,0.337,0.212), h), ripcore*0.12);
+    col=mix(col, mix(vec3(0.231,0.388,0.263), vec3(0.157,0.337,0.212), h), ripcore*0.12*(1.0-gCv));
     /* A THIN meandering thread, not a solid slab. The flow-accumulation field is
        valley-scale (~20 km), so thresholding it into solid blue fills a wide,
        low-relief basin (the Amazon, the Pangaean interiors) as rectangular
@@ -6018,6 +6075,8 @@ void main(){
     float qBl=1.25*0.0156863*sqrt(Z_RANGE*max(zc,1.0));
     float below=clamp((ring-zc-qBl)/85.0,0.0,1.0);   // how far into a local low
     float supply=clamp((Rf-0.10)/0.60,0.0,1.0);      // rainfall available to run off
+    // Where the ground is carved, wet ground lies beside its rivers; the 10 km field's lows are broad straight troughs.
+    supply*=mix(1.0, smoothstep(9.0,2.5,gCv1.r*16.0)*smoothstep(22.0,4.0,gCv1.b*gCv1.b*600.0), gCv);
     float warm=clamp((T+2.0)/6.0,0.0,1.0);           // liquid water, not frozen
     float flatf=1.0-smoothstep(0.05,0.24,slope);     // valley floors and plains
     float hn=fbm3(sdir*118.0+3.0);
@@ -6256,7 +6315,7 @@ void main(){
     float plateauw=1.0-smoothstep(0.12,0.32,rug);
     float carve=smoothstep(mix(0.18,0.10,aridg),mix(0.62,0.46,aridg),drain)
                *(1.0-smoothstep(2400.0,3400.0,zp)*plateauw);
-    nx+=dE*(carve*2.6+trunk*1.4); ny+=dN*(carve*2.6+trunk*1.4);
+    nx+=dE*(carve*2.6+trunk*1.4)*(1.0-gCv); ny+=dN*(carve*2.6+trunk*1.4)*(1.0-gCv);
     /* THE RIVERS CUT THE RANGES THEY CROSS (3.29). The gullies the erosion
        relief grows know the slope and nothing of the drainage, so on a high
        plateau, whose slope is slight and wanders, they drew as short parallel
@@ -6266,7 +6325,7 @@ void main(){
        own light gives way to it there. */
     {
       vec2 rv=mixf<0.5 ? rivAt(surfA,wA(uv+rwarp*0.35)) : rivAt(surfB,wB(uv+rwarp*0.35));
-      if(rv.x<22.0 && gPxKm<9.0){
+      if(rv.x<22.0 && gPxKm<9.0 && gCv<0.5){
         float hill=smoothstep(0.08,0.34,rug), wv=5.5+2.2*rv.y, x=max(rv.x-0.5-0.5*rv.y,0.0)/wv;
         float wall=x*exp(0.5-0.5*x*x)*hill*(1.0-smoothstep(5.0,9.0,gPxKm));
         nx=nx*(1.0-0.45*wall)-gRivG.x*0.85*wall; ny=ny*(1.0-0.45*wall)+gRivG.y*0.85*wall;
@@ -7439,6 +7498,23 @@ void main(){
     }
   }
 
+  /* THE GROUND BETWEEN THE RIVERS (3.31), from the carving. Valley floors hold
+     the water and the soil, so they are darker and greener where it rains and
+     run as pale sandy washes where it does not; crests are thin-soiled and
+     lighter; steep faces show their rock. */
+  if(gCv>0.004 && z>=wl && uSchem<0.5 && uCarveK.w>0.0){
+    float qa=gCv2.r*6.5, tp=cvS(gCv2.g,500.0), sl=gCv2.b*gCv2.b, k=gCv*uCarveK.w*(1.0-landIce);
+    float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+    float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
+    float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
+    float lum=dot(col,vec3(0.30,0.59,0.11));
+    col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
+    col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
+    col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
+    float rock=smoothstep(0.10,0.42,sl)*smoothstep(-20.0,90.0,tp);
+    col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.15), k*rock*mix(0.38,0.22,bare)*(1.0-0.5*step(0.0,-T)));
+  }
+
   /* RIVERS WITH A WIDTH (3.29). Three things, from the outside in.
      THE VALLEY FLOOR: a belt a few km to 15 km either side, by the river's size.
      In a dry land it is the only green there is (the Nile); in a wet one it is
@@ -7457,6 +7533,23 @@ void main(){
               +vec2(vnoise3(rm*2600.0+5.0)-0.5, vnoise3(rm*2600.0+31.0)-0.5)*1.3)
               *(1.0-0.75*smoothstep(0.08,0.30,rugC))/vec2(40030.0*clK,20015.0);
     vec2 ra=mixf<0.995 ? rivAt(surfA,wA(uv+bend)) : vec2(99.0,0.0), rb=mixf>0.005 ? rivAt(surfB,wB(uv+bend)) : vec2(99.0,0.0);
+    float plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+    if(gCv>0.5){
+      /* The river of the carved ground: where the water really runs, its size
+         by how much it carries, its plain by how low the ground lies beside it. */
+      float mp=smoothstep(27.0,15.0,min(ra.x,rb.x)), mz=max(ra.y,rb.y);
+      vec2 cr=carveRiv(uv+bend*0.55);
+      float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
+      float mq=mp*smoothstep(3.30,3.48,qC);
+      szC=mix(szC, max(szC,mz), mp*smoothstep(3.15,3.40,qC-0.845*mz));   // only the thread that carries it, not the brook beside it     // the mapped river keeps its mapped size
+      /* Under a dry sky only a river that comes from somewhere wetter runs all
+         year. The rest are dry beds, drawn with the washes. */
+      live=mix(1.0, mq, dryR);
+      ra=rb=vec2(dC>15.6?99.0:dC, szC*mix(0.6,1.0,live));
+      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg); rise=max(rise,0.80*mq);          // it comes out of the side valleys, it does not start
+      float hC=gCv1.b*gCv1.b*600.0;
+      plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
+    }
     if(min(ra.x,rb.x)<28.0){
       vec2 hw=0.28*exp2(1.12*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
       float px=max(gPxKm,0.02), thin=1.0-landIce;
@@ -7465,17 +7558,22 @@ void main(){
       float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
       float frag=vnoise3(rm*420.0+9.0);
       float plain=smoothstep(45.0,6.0,z-wl)*(1.0-smoothstep(0.06,0.20,rugC));                     // the delta plain: the river's own ground, watered from side to side
-      vec2 fw=(2.8+4.2*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)));
-      float belt=dot((1.0-smoothstep(hw+0.45*fw,hw+fw+0.8*px,dd))*min(vec2(1.0),(hw+fw)/px*1.15), kf)*thin;   // from far off, the share of the pixel it fills
-      float dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+      vec2 fw=(2.8+4.2*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)))*plainC*mix(0.55,1.0,uVeg);
+      float belt=dot((1.0-smoothstep(hw+0.45*fw,hw+fw+0.8*px,dd))*min(vec2(1.0),(hw+fw)/px*1.15), kf)*thin*rise;   // from far off, the share of the pixel it fills
       float lit=clamp(shade,0.70,1.20);
       vec3 gal=mix(vec3(0.255,0.350,0.135), vec3(0.175,0.275,0.100), frag);            // the oasis and the gallery forest
       vec3 mead=mix(vec3(0.255,0.330,0.150), vec3(0.330,0.345,0.215), smoothstep(12.0,0.0,T));
+      /* The green of a desert river is patchy: fields and groves near the water,
+         thinning to salt grass and bare silt at the plain's edge. */
+      float near1=exp(-min(dd.x,dd.y)/max(0.45*max(fw.x,fw.y),0.4));
+      gal=mix(vec3(0.440,0.400,0.250), gal, clamp(near1*1.25+(vnoise3(rm*1250.0+15.0)-0.5)*0.9,0.0,1.0));
       vec3 vf=mix(mead, gal, dryR);
       vec3 sandb=vec3(0.560,0.480,0.375);
-      col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,0.86,dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
+      vf=mix(mix(vec3(0.640,0.560,0.430),vec3(0.470,0.440,0.300),0.55*smoothstep(0.45,0.70,frag)), vf, live);   // a dry bed: pale sand, a little scrub
+      sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
+      col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
       float bankK=dot(clamp((hw+0.55-dd)/max(0.3,px)+0.5,vec2(0.0),vec2(1.0)),kf)*(1.0-smoothstep(0.8,2.4,px));
-      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
          river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
@@ -7486,7 +7584,7 @@ void main(){
       float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
       float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
-      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd);
+      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
     }
   }
 
@@ -9182,6 +9280,258 @@ CN_NEW:`float cn(vec3 p){
       return mix(a,b,f.z);}`};
 </script>
 <script>
+/* CARVED GROUND (3.31): valleys cut by running water, worked out where you look.
+
+   The maps hold height every 10 km. This cuts the ground between those points
+   the way rain does. Each cell passes its water to the lowest neighbour, the
+   water adds up downstream, and a cell is lowered by how much runs over it and
+   how steeply: the stream-power law, with slopes creeping downhill and the
+   land pushed back up toward the height the map gives. Ridges, side valleys,
+   dry washes and flat valley floors come out of that by themselves.
+
+   It runs on a fixed lattice of tiles in three sizes, each starting from the
+   ground its parent has already carved, so a valley seen from far is the same
+   valley from near, and moving the view never changes it. A tile is 256 cells
+   with 32 more on every side, which it shares with its neighbours and is faded
+   across. Plain arithmetic, no randomness beyond the noise in its inputs.
+
+   The same file is the worker, the page's lattice arithmetic, and a module for
+   node (build/carve_test.js). README 5.26. */
+(function(root){
+'use strict';
+const CORE=256, PAD=32, N=CORE+2*PAD, ROWS=16, LEVELS=3;
+const D2R=Math.PI/180, KMV=20015.09, KMU=40030.17;      // half and whole way round
+/* Level 1 has 16 rows of tiles pole to pole (a cell is 4.9 km), each level
+   after it twice as many. A band's tiles are as wide as they are tall at the
+   latitude of its middle, and a child nests exactly in its parent. */
+function cols(level,row){
+  const r1=row>>(level-1), lat=(r1+0.5)/ROWS*180-90;
+  return Math.max(4,Math.round(2*ROWS*Math.cos(lat*D2R)))<<(level-1);
+}
+function rows(level){return ROWS<<(level-1);}
+function cellKm(level){return KMV/(rows(level)*CORE);}
+/* The window a tile's N x N cells cover, in sheet coordinates (u east from the date line, v north from the south pole). */
+function tileWin(level,row,col){
+  const du=1/cols(level,row), dv=1/rows(level), p=PAD/CORE;
+  return {u:(col-p)*du,v:(row-p)*dv,du:du*(1+2*p),dv:dv*(1+2*p)};
+}
+const parentOf=(level,row,col)=>level>1?[level-1,row>>1,col>>1]:null;
+
+/* ---------- the carving ---------- */
+const NN=N*N;
+const _heapK=new Float64Array(NN+4), _heapI=new Int32Array(NN+4); let _hn=0;
+function hpush(k,i){ let c=_hn++; while(c>0){const p=(c-1)>>1; if(_heapK[p]<=k)break; _heapK[c]=_heapK[p];_heapI[c]=_heapI[p];c=p;} _heapK[c]=k;_heapI[c]=i; }
+function hpop(){ const r=_heapI[0], k=_heapK[--_hn], i=_heapI[_hn]; let p=0;
+  for(;;){ let c=2*p+1; if(c>=_hn)break; if(c+1<_hn&&_heapK[c+1]<_heapK[c])c++; if(_heapK[c]>=k)break; _heapK[p]=_heapK[c];_heapI[p]=_heapI[c];p=c; }
+  _heapK[p]=k;_heapI[p]=i; return r; }
+/* A fixed scatter in 0..1 by cell, to break the ties on flat ground: a flat
+   crossed by even steps drains in ruler-straight lines. */
+const _tie=new Float32Array(NN);
+{ let s=1234567; for(let i=0;i<NN;i++){ s=(Math.imul(s,1103515245)+12345)&0x7fffffff; const r=s/0x7fffffff; _tie[i]=2e-4+0.05*r*r*r; } }
+const OFF=[-N-1,-N,-N+1,-1,1,N-1,N,N+1];
+
+/* Where every cell sends its water: from the outlets inward (a priority
+   flood, so a hollow fills to its lip and spills), then to the steepest
+   neighbour of the filled surface. order runs from the outlets up. */
+function route(z,fix,wx,S,corr){
+  const {fz,rec,order,done,dst}=S; done.fill(0); _hn=0; let k=0;
+  for(let i=0;i<NN;i++) if(fix[i]===3){ fz[i]=1e6; rec[i]=i; done[i]=1; } else if(fix[i]){ fz[i]=z[i]-(corr&&corr[i]?400:0); rec[i]=i; done[i]=1; hpush(fz[i],i); }
+  while(_hn>0){
+    const i=hpop(), zi=fz[i], x=i%N; order[k++]=i;
+    for(let q=0;q<8;q++){
+      const j=i+OFF[q]; if(j<0||j>=NN||done[j])continue; const jx=j%N; if(jx-x>1||x-jx>1)continue;
+      const lip=zi+_tie[j]; const zj=corr&&corr[j]?z[j]-400:z[j]; fz[j]=zj>lip?zj:lip; rec[j]=i; done[j]=1; hpush(fz[j],j);
+    }
+  }
+  for(let i=0;i<NN;i++){
+    if(rec[i]===i)continue;
+    const w=wx[(i/N)|0], dg=1/Math.sqrt(1+w*w), iw=1/w, zi=fz[i]; let b=0,bj=rec[i];
+    /* The steepest neighbour, each judged with a fixed scatter of a third
+       either way (Fairfield and Leymarie's rho8): eight compass directions
+       comb every even slope into parallel gullies north, east and between. */
+    let h=Math.imul(i+1,2654435761)>>>0;
+    for(let q=0;q<8;q++){
+      const j=i+OFF[q]; let s=zi-fz[j]; h=(Math.imul(h^(h>>>13),1597334677)+q)>>>0;
+      if(s<=0)continue;
+      s*=(q===3||q===4?iw:q===1||q===6?1:dg)*(0.66+0.68*((h>>>8)&1023)/1023);
+      if(s>b){b=s;bj=j;}
+    }
+    rec[i]=bj; const d=Math.abs(bj-i); dst[i]=d===1?w:d===N?1:Math.sqrt(1+w*w);
+  }
+  return k;
+}
+function area(rec,order,n,run,A){ A.set(run); for(let q=n-1;q>=0;q--){const i=order[q], r=rec[i]; if(r!==i)A[r]+=A[i];} }
+/* Two passes of a running mean, r cells each way: near enough a bell. */
+function blur(a,r,t,o){
+  const w=2*r+1;
+  for(let p=0;p<2;p++){
+    const src=p?o:a;
+    for(let y=0;y<N;y++){ const b=y*N; let s=0; for(let x=-r;x<=r;x++)s+=src[b+(x<0?0:x)];
+      for(let x=0;x<N;x++){ t[b+x]=s/w; const a1=x+r+1, a0=x-r; s+=src[b+(a1>N-1?N-1:a1)]-src[b+(a0<0?0:a0)]; } }
+    for(let x=0;x<N;x++){ let s=0; for(let y=-r;y<=r;y++)s+=t[(y<0?0:y)*N+x];
+      for(let y=0;y<N;y++){ o[y*N+x]=s/w; const a1=y+r+1, a0=y-r; s+=t[(a1>N-1?N-1:a1)*N+x]-t[(a0<0?0:a0)*N+x]; } }
+  }
+  return o;
+}
+const RIV=1500;                       // water that makes a river, in km2 of well-watered ground
+/* The least a mapped river of size 0 to 3 carries. Kept above 2 RIV, so every
+   mapped river is handed down to the finer tiles: the Rio Grande is a small
+   river through dry country and was lost when only the great ones were. */
+const carries=s=>3200*Math.pow(7,Math.max(s,0));
+const P={K:[0.030,0.030,0.030], m:0.5, it:[24,9,7], noise:[1.2,1.5,1.7], lift:0.10, up:0.05, creep:0.16};
+/* inp: 8 floats a cell in two planes, from carveInputs(): height over the
+   water, hardness, rain, lake depth | km to a mapped river, its size, the
+   relief there is to cut, noise. par: {out of the parent, level, row, col}.
+   Returns {z, A} as well as the picture channels, for the children. */
+function carve(level,row,col,inp,par,opt){
+  const o=Object.assign({},P,opt||{}), L=level-1, km=cellKm(level), half=NN*4;
+  const F=()=>new Float32Array(NN);
+  const zt=F(), z=F(), run=F(), A=F(), lr=F(), K=F(), wx=new Float64Array(N), t1=F(), lo=F(), ltz=F();
+  const fix=new Uint8Array(NN), hold=new Uint8Array(NN);
+  const S={fz:F(),rec:new Int32Array(NN),order:new Int32Array(NN),done:new Uint8Array(NN),dst:F()};
+  const nc=cols(level,row), W=tileWin(level,row,col);
+  for(let y=0;y<N;y++){ const lat=(W.v+(y+0.5)/N*W.dv-0.5)*Math.PI; wx[y]=Math.max(0.2,KMU*Math.cos(lat)/(nc*CORE)/km); }
+  const cellA=km*km;
+  for(let i=0;i<NN;i++){
+    const zi=inp[i*4], rain=inp[i*4+2], lake=inp[i*4+3], rel=Math.min(inp[half+i*4+2],2200);
+    zt[i]=zi; lr[i]=Math.max(rel,0);
+    if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;       // a lake keeps its level and passes its water on
+    run[i]=cellA*wx[(i/N)|0]*(0.05+1.6*Math.max(rain,0));
+    /* Dry mountains are as cut up as wet ones: the rain is rare, but nothing
+       holds the slope when it comes. So the cutting falls off with the rain
+       much more slowly than the water does. */
+    const rw=0.05+1.6*Math.max(rain,0);
+    K[i]=o.K[L]*(1.35-0.7*inp[i*4+1])*Math.sqrt(Math.max(rw,0.34+0.75*rw)/rw);
+  }
+  // the starting surface: the parent's ground, or the map's own, roughened
+  let pz=null;
+  if(par){
+    pz=F(); const o0=par.col===undefined?0:0, px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2;
+    for(let y=0;y<N;y++){ const gy=py+(y+0.5)*0.5-0.5, y0=Math.floor(gy), fy=gy-y0;
+      for(let x=0;x<N;x++){ const gx=px+(x+0.5)*0.5-0.5, x0=Math.floor(gx), fx=gx-x0, b=y0*N+x0;
+        pz[y*N+x]=(par.d[b]*(1-fx)+par.d[b+1]*fx)*(1-fy)+(par.d[b+N]*(1-fx)+par.d[b+N+1]*fx)*fy; } }
+  }
+  for(let i=0;i<NN;i++){
+    const ns=inp[half+i*4+3], amp=(6+0.16*lr[i])*o.noise[L]*(km/4.886);
+    if(fix[i]||hold[i]){z[i]=zt[i]; continue;}
+    z[i]=Math.max(zt[i]+(pz?pz[i]:0)+ns*amp*2.2, Math.min(zt[i],0.5));
+    // the mapped rivers have already cut their beds
+    const rd=inp[half+i*4], rs=inp[half+i*4+1];
+    if(!pz&&rd<26){ const g=1-rd/26, h=Math.max(0,1-rd/8); z[i]-=Math.min((14+16*rs)*g*g+(16+18*rs)*h,0.7*zt[i]); }
+  }
+  let corr=null, known=null; const fed=new Uint8Array(NN);
+  // the rim drains out, and what the parent sends in across it comes in
+  for(let x=0;x<N;x++){ for(const i of [x,(N-1)*N+x,x*N,x*N+N-1])fix[i]=fix[i]||2; }
+  if(par){ const px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2, M=N/2;
+    /* The rivers the parent found are the same rivers here: their cells are a
+       trough in this tile's routing too, so no river changes its mind between
+       two sizes of tile, or between two tiles side by side. */
+    corr=new Uint8Array(NN); known=F();
+    for(let y=Math.max(0,py-1);y<py+M+1&&y<N;y++)for(let x=Math.max(0,px-1);x<px+M+1&&x<N;x++){ const i=y*N+x, r=par.rec[i]; if(par.A[i]<2*RIV||r===i)continue;
+      const ax=(x-px)*2+0.5, ay=(y-py)*2+0.5, bx=((r%N)-px)*2+0.5, by=(((r/N)|0)-py)*2+0.5;
+      for(let k=0;k<=4;k++){ const X=Math.round(ax+(bx-ax)*k/4), Y=Math.round(ay+(by-ay)*k/4); if(X>=0&&Y>=0&&X<N&&Y<N){corr[Y*N+X]=1;if(par.A[i]>known[Y*N+X])known[Y*N+X]=par.A[i];} } }
+    const inside=(x,y)=>x>=px&&x<px+M&&y>=py&&y<py+M;
+    for(let k=0;k<M;k++)for(const [x,y] of [[px+k,py-1],[px+k,py+M],[px-1,py+k],[px+M,py+k]]){
+      if(x<0||y<0||x>=N||y>=N)continue; const i=y*N+x, r=par.rec[i], rx=r%N, ry=(r/N)|0;
+      if(r===i||!inside(rx,ry)||par.A[i]<4*cellA)continue;
+      let b=-1,bz=1e9; const cx=(rx-px)*2, cy=(ry-py)*2;
+      for(let dy=0;dy<2;dy++)for(let dx=0;dx<2;dx++){ const j=Math.min(N-2,Math.max(1,cy+dy))*N+Math.min(N-2,Math.max(1,cx+dx)); if(z[j]<bz){bz=z[j];b=j;} }
+      run[b]+=par.A[i];
+      if(par.A[i]>=2*RIV)for(let q=0;q<4*N;q++){ const e=q<N?q:q<2*N?(N-1)*N+q-N:q<3*N?(q-2*N)*N:(q-3*N)*N+N-1; if(Math.hypot(e%N-cx,((e/N)|0)-cy)<4.5)fix[e]=fix[e]===1?1:3; }   // it comes in here, so it cannot leave here
+    }
+  }else{   // the coarsest tiles have no parent: a mapped river brings its own water
+    /* The mapped rivers are known, the ground under them only every 10 km, with
+       humps no river would climb. So a river's cells are a trough in the
+       routing, each connected river leaves by the sea or by its lowest end at
+       the rim, and its other ends bring water in instead of letting it out. */
+    const lab=new Int32Array(NN), st=new Int32Array(NN), rd=i=>inp[half+i*4]; let nl=0;
+    corr=new Uint8Array(NN); known=F(); for(let i=0;i<NN;i++) if(rd(i)<0.75*km&&fix[i]!==1){corr[i]=1; known[i]=carries(inp[half+i*4+1]);}
+    for(let i0=0;i0<NN;i0++){ if(!corr[i0]||lab[i0])continue; let h=0,sea=false; lab[i0]=++nl; st[h++]=i0; const ends=[];
+      for(let q=0;q<h;q++){ const i=st[q], x=i%N; if(fix[i]===2)ends.push(i);
+        for(let k=0;k<8;k++){ const j=i+OFF[k]; if(j<0||j>=NN)continue; const jx=j%N; if(jx-x>1||x-jx>1)continue; if(fix[j]===1)sea=true; if(corr[j]&&!lab[j]){lab[j]=nl;st[h++]=j;} } }
+      ends.sort((a,b)=>zt[a]-zt[b]); let keep=sea?-1:ends[0], last=-1e9;
+      for(const e of ends){ const x=e%N,y=(e/N)|0; if(keep>=0&&Math.hypot(x-keep%N,y-((keep/N)|0))<4)continue;
+        const inn=Math.min(N-2,Math.max(1,y))*N+Math.min(N-2,Math.max(1,x)); fix[e]=3; if(!ends.some(f=>f!==e&&fed[f]&&Math.hypot(x-f%N,y-((f/N)|0))<5)){fed[e]=1;run[inn]+=carries(inp[half+inn*4+1]);} }
+    }
+  }
+  // the long shape the uplift holds the land to
+  // a known river carries at least what it is known to carry, also where it leaves this tile for a while and comes back
+  const spine=known?F():null;
+  const gather=()=>{ area(S.rec,S.order,n,run,A); if(!known)return;
+    /* only on the thread of it: of a river's cells side by side, the one that already carries the most */
+    spine.fill(0); for(let i=N;i<NN-N;i++){ if(!(known[i]>A[i]))continue; const r=S.rec[i], x=i%N; if(x<1||x>N-2||r===i)continue; let top=true;
+      for(let k=0;k<8;k++){ const j=i+OFF[k]; if(j===r||j===S.rec[r]||!known[j])continue; if(A[j]>A[i]&&S.rec[j]!==i){top=false;break;} }
+      if(top)spine[i]=known[i]; }
+    for(let i=0;i<NN;i++)if(spine[i]>A[i])A[i]=spine[i]; };
+  const R=par?6:9, base=F(); for(let i=0;i<NN;i++)base[i]=z[i]; blur(base,R,t1,ltz);
+  const its=o.it[L]; let n=0;
+  for(let it=0;it<its;it++){
+    n=route(z,fix,wx,S,corr); gather();
+    const last=it===its-1;
+    blur(z,R,t1,lo);
+    for(let i=0;i<NN;i++){ if(fix[i]||hold[i])continue;
+      const u=o.lift*(ltz[i]-lo[i])+o.up*lr[i]*(km/4.886); z[i]+=u>-20?u:-20;
+      // silt: a hollow the water has to fill is filled most of the way
+      const f=S.fz[i]; if(f>z[i]&&!(corr&&corr[i]))z[i]+=0.6*(f-z[i]);
+    }
+    const {rec,order,dst}=S;
+    if(corr)for(let q=n-1;q>=0;q--){ const i=order[q], r=rec[i]; if(r!==i&&corr[i]&&corr[r]&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }   // the river has sawn through its humps
+    for(let q=0;q<n;q++){ const i=order[q], r=rec[i]; if(r===i||hold[i])continue;
+      const f=K[i]*Math.sqrt(A[i])*4.886/(dst[i]*km), zn=(z[i]+f*z[r])/(1+f); if(zn<z[i])z[i]=zn; }
+    const c=o.creep; t1.set(z);
+    for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){ const i=y*N+x; if(fix[i]||hold[i])continue; z[i]=t1[i]+c*(0.25*(t1[i-1]+t1[i+1]+t1[i-N]+t1[i+N])-t1[i]); }
+  }
+  n=route(z,fix,wx,S,corr); gather();
+  const d=F(); for(let i=0;i<NN;i++)d[i]=fix[i]===1?0:z[i]-zt[i];
+  return {level,row,col,z,zt,d,A,rec:S.rec,order:S.order,n,fix,hold,fz:S.fz,wx,km,inp};
+}
+/* THE PICTURE CHANNELS: three RGBA planes of N x N, alpha full.
+   0  slope of the cut ground less the map's own, east and north, and its
+      height less the map's: signed square roots over 1 m/m and 1500 m
+   1  the nearest river that carries RIV or more: km to it (over 16), its
+      water (log10 over 6.5), and how far this ground stands above it (root over 600 m)
+   2  the water of this cell's own channel (as above), how far it stands
+      above or below its surroundings (root over 500 m), and the full slope */
+const sg=(v,m)=>{ const q=Math.sqrt(Math.min(Math.abs(v)/m,1)); return Math.round(127.5+127.5*(v<0?-q:q)); };
+function pack(o){
+  const {z,zt,A,rec,order,n,fix,wx,km}=o, out=new Uint8Array(NN*12).fill(255), m=1000*km;
+  // nearest river, carried cell to cell in two sweeps
+  const src=new Int32Array(NN).fill(-1), dd=new Float32Array(NN).fill(1e9);
+  for(let i=0;i<NN;i++) if(A[i]>=RIV&&fix[i]!==1){src[i]=i;dd[i]=0;}
+  const seg=(i,c)=>{ // squared cells from cell i to the reach that leaves c
+    const w=wx[(i/N)|0], r=rec[c], cx=(c%N)*w, cy=(c/N)|0, ex=((r%N)*w-cx), ey=((r/N)|0)-cy, px=(i%N)*w-cx, py=((i/N)|0)-cy, l=ex*ex+ey*ey;
+    let t=l>0?(px*ex+py*ey)/l:0; t=t<0?0:t>1?1:t; const ax=px-t*ex, ay=py-t*ey; return ax*ax+ay*ay; };
+  const look=(i,j)=>{ const c=src[j]; if(c<0)return; const q=seg(i,c); if(q<dd[i]){dd[i]=q;src[i]=c;} };
+  for(let p=0;p<2;p++){
+    for(let y=1;y<N;y++){ for(let x=1;x<N-1;x++){const i=y*N+x; look(i,i-1);look(i,i-N-1);look(i,i-N);look(i,i-N+1);} for(let x=N-2;x>0;x--){const i=y*N+x; look(i,i+1);} }
+    for(let y=N-2;y>=0;y--){ for(let x=N-2;x>0;x--){const i=y*N+x; look(i,i+1);look(i,i+N-1);look(i,i+N);look(i,i+N+1);} for(let x=1;x<N-1;x++){const i=y*N+x; look(i,i-1);} }
+  }
+  const t=new Float32Array(NN), lo=new Float32Array(NN), wt=new Float32Array(NN); blur(z,5,t,lo);
+  for(let i=0;i<NN;i++)wt[i]=fix[i]===1?0:Math.log10(1+A[i])/6.5;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    const i=y*N+x, xl=x>0?i-1:i, xr=x<N-1?i+1:i, yl=y>0?i-N:i, yr=y<N-1?i+N:i, ie=1/((xr-xl)*wx[y]*m), iN=1/(((yr-yl)/N)*m);
+    const e=(z[xr]-z[xl])*ie, nn=(z[yr]-z[yl])*iN, e0=(zt[xr]-zt[xl])*ie, n0=(zt[yr]-zt[yl])*iN;
+    const wet=fix[i]===1||o.hold[i]===1, a=i*4, b=a+NN*4, c=b+NN*4;
+    out[a]=wet?128:sg(e-e0,1); out[a+1]=wet?128:sg(nn-n0,1); out[a+2]=wet?128:sg(z[i]-zt[i],1500);
+    const s=src[i], dk=s<0?16:Math.sqrt(dd[i])*km;
+    out[b]=Math.min(255,Math.round(dk/16*255)); out[b+1]=s<0?0:Math.min(255,Math.round(Math.log10(1+A[s])/6.5*255));
+    out[b+2]=s<0?255:Math.round(255*Math.sqrt(Math.min(Math.max(z[i]-z[s],0)/600,1)));
+    out[c]=Math.min(255,Math.round(255*Math.max(wt[i],0.5*(wt[xl]+wt[xr])*0.9,0.5*(wt[yl]+wt[yr])*0.9))); out[c+1]=wet?128:sg(z[i]-lo[i],500);
+    out[c+2]=Math.round(255*Math.sqrt(Math.min(Math.hypot(e,nn),1)));
+  }
+  return out;
+}
+/* The worker: one tile a message, its parent's ground with it. */
+if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
+  root.onmessage=e=>{ const q=e.data, o=carve(q.level,q.row,q.col,q.inp,q.par,q.opt), px=pack(o);
+    root.postMessage({id:q.id,px,d:o.d,A:o.A,rec:o.rec},[px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
+}
+const api={pack,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+root.TectonicCarve=api;
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+})(typeof self!=='undefined'?self:globalThis);
+</script>
+<script>
 /* Tectonic Earth -- the application. index.html loads this after three.min.js
    and shaders.js (generated from web/shaders/*.glsl by build/check_shader.py);
    build_site.py inlines all three into the single deployed docs/index.html.
@@ -9542,7 +9892,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-0916';
+const DATA_V='20261230-2030';
 const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -10230,6 +10580,8 @@ function initGL(){
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
+    uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
+    uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
     uShore:{value:new THREE.Vector4(+(_sq.get('shore')??1),+(_sq.get('beach')??1),+(_sq.get('lake')??1),+(_sq.get('shaa')??1))},   // the shore (3.20): nearshore water, beach and fringe, lakes, the waterline's antialiasing; 0 = the 3.19 drawing
     uDrown:{value:new THREE.Vector4(+(_sq.get('fjord')??1),+(_sq.get('ria')??1),0,+(_sq.get('drdbg')??0))},   // drowned valleys (3.22): fjords, rias (0 off); z how glacial the age is, set with the climate
@@ -10354,6 +10706,7 @@ function initGL(){
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
   cv.addEventListener('webglcontextlost',()=>{if(_tile){_tile.rt.dispose();_tile=null;} if(_ground){_ground.rt.dispose();_ground=null;}
+    if(_carve.cur&&_carve.cur.rt)_carve.cur.rt.dispose(); _carve.cur=null;
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -12982,14 +13335,15 @@ const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
 /* What the ground IS, whatever the camera does: the tile below lives as long
    as this does, the ground cache as long as this and the camera hold still. */
-function contentSig(){
+function contentSig(){return groundKey()+'|cv'+(CARVE_ON&&_carve?_carve.ver:0);}
+function groundKey(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
-             u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
+             u.dispA,u.plateA,u.stkA,u.stkB,_carveKept?{value:_carveKept[0]}:u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
-          u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
+          u.mixf.value,u.uDisp.value,_carveKept?_carveKept[1]:u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
 function groundSig(){
@@ -13063,14 +13417,14 @@ function tileServes(){
   if(!TILE_ON||!tileLive()||footprintKm()*2.5<_tile.km)return false;
   const w=viewWindow(); return !!w&&tileCovers(w,_tile)>0.86;
 }
-function tileTarget(w){
+function tileTarget(w,win){
   const px=footprintKm(), cl=Math.cos((w.cv-0.5)*Math.PI);
   if(w.v<0.035||w.v+w.dv>0.965||cl<0.12)return null;
-  const du=Math.min(1,w.du*TILE_MARGIN), v0=Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
+  const du=win?win.du:Math.min(1,w.du*TILE_MARGIN), v0=win?win.v:Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=win?win.v+win.dv:Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
   const W=du*40030*cl, H=(v1-v0)*20015, cap=Math.min(4096,renderer.capabilities.maxTextureSize);
   const km=Math.max(px*0.95,W/cap,H/cap,Math.sqrt(W*H/TILE_MAX_PX));
   if(km>0.62*SHEET_TEXEL_KM)return null;      // the sheets are nearly as good
-  return {u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
+  return {u:win?win.u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
 }
 /* A strip of the tile, if this view wants one. Runs after the frame is drawn. */
 function pumpTile(){
@@ -13080,11 +13434,12 @@ function pumpTile(){
      performance.now()-(loop._sigAt||0)<TILE_REST_MS)return;
   if(refineWanted()&&!(_ground&&_ground.active&&_ground.fine>=REFINE_STRIPS))return;   // the picture on screen first
   const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return;
+  if(carvePending()){_tileBusy=_refineBusy=true;return;}     // the ground is still being cut: draw it once
   const sig=contentSig(), w=viewWindow(); if(!w)return;
   let t=_tile;
   if(t&&t.sig===sig&&t.ready&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5)return;
   if(!(t&&!t.ready&&t.sig===sig&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5&&t.km>footprintKm()*0.5)){
-    const g=tileTarget(w); if(!g)return;
+    const g=tileTarget(w,carveWindow(w)); if(!g)return;
     if(!t||t.w!==g.W||t.h!==g.H){
       if(t)t.rt.dispose();
       const rt=new THREE.WebGLRenderTarget(g.W,g.H,{depthBuffer:false,stencilBuffer:false}), x=rt.texture;
@@ -13097,27 +13452,176 @@ function pumpTile(){
   }
   _tileStrip(t); _tileBusy=!t.ready; if(_tileBusy)_refineBusy=true;
 }
-function _tileStrip(t){
-  const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value], rt=t.rt, W=t.win;
+/* Draw the ground of an equirect window through the terrain material, flat and
+   unlit by the globe, into `rt`: the close tile's strips and the carving's
+   inputs both come from here. `scissor` is [y0,rows] or null for all of it. */
+function drawWindow(rt,W,scissor,last){
+  const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
   const kids=[globe,atmo,starfield,clouds,mapClouds,mapMesh], vis=kids.map(o=>o.visible);
   for(const o of kids)o.visible=false; mapMesh.visible=true;
   const pm=mapMesh.material, ps=mapMesh.scale.clone(), pp=mapMesh.position.clone(); mapMesh.material=mat; mapMesh.scale.set(1,1,1);
   orthoCam.left=W.u-0.5;orthoCam.right=W.u+W.du-0.5;orthoCam.bottom=W.v-0.5;orthoCam.top=W.v+W.dv-0.5;orthoCam.updateProjectionMatrix();
   orthoCam.layers.enableAll();
-  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips), prev=renderer.getRenderTarget(), ac=renderer.autoClear;
-  rt.scissorTest=true; rt.scissor.set(0,y0,t.w,y1-y0); rt.viewport.set(0,0,t.w,t.h);
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear;
+  rt.scissorTest=!!scissor; if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(0,0,rt.width,rt.height);
   renderer.setRenderTarget(rt); renderer.autoClear=false; renderer.clear();
   const wraps=[-1,0,1].filter(k=>W.u<k+1&&W.u+W.du>k);      // the window may cross the date line
-  wraps.forEach((k,i)=>{rt.texture.generateMipmaps=(t.row===t.strips-1&&i===wraps.length-1); mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
+  wraps.forEach((k,i)=>{rt.texture.generateMipmaps=!!last&&i===wraps.length-1; mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
   rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
   u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
+}
+function _tileStrip(t){
+  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips);
+  carveBind(true); drawWindow(t.rt,t.win,[y0,y1-y0],t.row===t.strips-1); carveBind(false);
   if(++t.row>=t.strips)t.ready=true;
+}
+/* The carving's inputs over a window, as 8 floats a cell in two planes. */
+let _carveRT=null;
+function carveInputs(win,w,h,km){
+  if(!_carveRT||_carveRT.width!==w||_carveRT.height!==h){
+    if(_carveRT)_carveRT.dispose();
+    _carveRT=new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false});
+  }
+  const u=mat.uniforms, out=new Float32Array(w*h*8); u.uCarveKm.value=km;
+  for(const k of [1,2]){
+    u.uCarveIn.value=k; drawWindow(_carveRT,win,null,false);
+    renderer.readRenderTargetPixels(_carveRT,0,0,w,h,out.subarray((k-1)*w*h*4,k*w*h*4));
+  }
+  u.uCarveIn.value=0;
+  return out;
+}
+/* ================= CARVED GROUND (3.31) =================
+   When a close view has settled, the ground in it is cut by running water, tile
+   by tile, in workers (carve.js), and the terrain shader draws from the result:
+   ridges, side valleys, rivers in their floodplains. Coarse tiles first, each
+   handing its ground to its children. The tiles are fixed to the planet, so a
+   view gets the same valleys however it is reached. They are laid together in
+   one texture over the window the close tile covers. ?carve=0 is off. */
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_REST_MS=150, CARVE_V='20261230-331';   // bump it with carve.js
+const CARVE_WORKERS=Math.max(1,Math.min(6,(navigator.hardwareConcurrency||4)-1)), CARVE_KEEP=260, CARVE_NEAR=110;
+const _carve={ver:0,key:'',tiles:new Map(),cur:null,pool:[],jobs:new Map(),n:0,clock:0,failed:false,ms:0};
+let _carveMat=null,_carveScene=null,_carveQuad=null,_carveCam=null,_carveKept=null;
+function carveEligible(){
+  return CARVE_ON&&!_carve.failed&&state.view==='globe'&&!state.playing&&!_scrubbing&&_bakeJob===null&&
+    !(state.layers.rotate&&state.spin>0)&&_surface.mode==='full'&&globe.material!==previewMat&&state.shade!=='schem'&&
+    renderer.capabilities.isWebGL2&&footprintKm()<0.62*SHEET_TEXEL_KM;
+}
+/* The finest cells the picture can show, held to as many tiles as a machine can cut in a few seconds. */
+function carveLevel(w){const px=footprintKm(); if(px>5)return 1; return px>3.1||_carveWant(3,w,w.cu,w.cv).length>CARVE_NEAR?2:3;}
+/* The window the carved ground covers, while it covers the view. */
+function carveWindow(w){const c=_carve.cur; return carveEligible()&&c&&c.done&&c.key===_carve.key&&tileCovers(w,{win:c.win})>=0.999?c.win:null;}
+function carvePending(){const c=_carve.cur; return carveEligible()&&!!c&&!c.done;}
+/* Put the carved ground on the atlas's texture unit for one draw, and take it off again. */
+function carveBind(on){
+  const u=mat.uniforms, c=_carve.cur;
+  if(on){
+    if(_carveKept||!c||!c.shown||!c.rt||state.view!=='globe'||c.key!==groundKey())return;
+    _carveKept=[u.uAtlas.value,u.uAtlasOn.value];
+    u.uAtlas.value=c.rt.texture; u.uAtlasOn.value=0; u.uCarveOn.value=1; u.uCarveWin.value.set(c.win.u,c.win.v,c.win.du,c.win.dv);
+  }else if(_carveKept){ [u.uAtlas.value,u.uAtlasOn.value]=_carveKept; _carveKept=null; u.uCarveOn.value=0; }
+}
+function _carveDrop(t){if(t.tex)t.tex.dispose();t.tex=null;}
+function _carveClear(){for(const t of _carve.tiles.values())_carveDrop(t);_carve.tiles.clear();}
+function _carveWorker(){
+  const w=new Worker('carve.js?v='+CARVE_V); w.busy=0;
+  w.onmessage=e=>{ w.busy=0; const q=e.data, t=_carve.jobs.get(q.id); _carve.jobs.delete(q.id); if(!t||t.key!==_carve.key)return;
+    t.px=q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=2; };
+  w.onerror=e=>{ console.warn('carve worker',e&&e.message); _carve.failed=true; };
+  return w;
+}
+/* The tiles of one level that a window touches, nearest the view's centre first. */
+function _carveWant(level,win,cu,cv){
+  const C=TectonicCarve, out=[], R=C.rows(level), e=0.02, r0=Math.max(0,Math.floor(win.v*R-e)), r1=Math.min(R-1,Math.floor((win.v+win.dv)*R+e));
+  for(let r=r0;r<=r1;r++){ const nc=C.cols(level,r), c0=Math.floor(win.u*nc-e), c1=Math.min(c0+nc-1,Math.floor((win.u+win.du)*nc+e));
+    for(let c=c0;c<=c1;c++){ const du=(c+0.5)/nc-cu, dv=(r+0.5)/R-cv; out.push({level,r,c:((c%nc)+nc)%nc,q:Math.hypot(du*2*Math.cos((cv-0.5)*Math.PI),dv)}); } }
+  return out.sort((a,b)=>a.q-b.q);
+}
+/* Move one tile along: its parent, its inputs, its turn in a worker. True when it is there. */
+function _carveNeed(level,r,c,budget){
+  const id=level+'_'+r+'_'+c; let t=_carve.tiles.get(id);
+  if(!t){t={id,level,r,c,key:_carve.key,state:0,used:0,tex:null,px:null,par:null};_carve.tiles.set(id,t);}
+  t.used=++_carve.clock;
+  if(t.state===2)return true;
+  if(t.state===1)return false;
+  const p=TectonicCarve.parentOf(level,r,c); if(p&&!_carveNeed(p[0],p[1],p[2],budget))return false;
+  const w=_carve.pool.find(x=>!x.busy); if(!w||performance.now()>budget.until&&budget.n>0)return false;
+  const C=TectonicCarve, inp=carveInputs(C.tileWin(level,r,c),C.N,C.N,C.cellKm(level)); budget.n++;
+  let land=false; for(let i=0;i<inp.length/2;i+=4)if(inp[i]>0){land=true;break;}
+  if(!land&&level>1){t.state=2;t.px=null;return true;}   // open sea
+  const par=p?_carve.tiles.get(p.join('_')).par:null; if(p&&!par){t.state=2;t.px=null;return true;}
+  t.state=1; w.busy=1; const n=++_carve.n; _carve.jobs.set(n,t);
+  w.postMessage({id:n,level,row:r,col:c,inp,par},[inp.buffer]);
+  return false;
+}
+function pumpCarve(){
+  if(!carveEligible()||dragging)return;
+  if(performance.now()-(loop._sigAt||0)<CARVE_REST_MS)return;
+  const key=groundKey(), w=viewWindow(); if(!w)return;
+  if(key!==_carve.key){_carveClear();_carve.key=key;_carve.jobs.clear();}
+  const level=carveLevel(w); let c=_carve.cur;
+  if(!(c&&c.key===key&&c.level===level&&tileCovers(w,{win:c.win})>=0.999)){
+    const g=tileTarget(w); if(!g)return;
+    const rt=c&&c.rt; c=_carve.cur={key,level,win:{u:g.u,v:g.v,du:g.du,dv:g.dv},view:w,rt,shown:false,done:false,t0:performance.now()};
+    /* Coarse valleys over the view, then the fine ones, then the margin round it. */
+    c.stage=0; c.stages=[]; if(level>2)c.stages.push([2,_carveWant(2,w,w.cu,w.cv)]);
+    c.stages.push([level,_carveWant(level,w,w.cu,w.cv)],[level,_carveWant(level,c.win,w.cu,w.cv)]);
+  }
+  if(c.done)return;
+  while(_carve.pool.length<CARVE_WORKERS)_carve.pool.push(_carveWorker());
+  const budget={until:performance.now()+9,n:0}; let left=0;
+  for(const q of c.stages[c.stage][1])if(!_carveNeed(q.level,q.r,q.c,budget))left++;
+  if(!left){
+    _carveCompose(c,c.stages[c.stage][0]);
+    if(c.stage===0)c.first=performance.now()-c.t0;
+    if(++c.stage<c.stages.length){c.shown=true;_carve.ver++;} else {c.done=true;_carve.ms=performance.now()-c.t0;_carveTrim();}
+  }
+  _refineBusy=true;
+}
+function _carveTrim(){
+  if(_carve.tiles.size<=CARVE_KEEP)return;
+  for(const t of [..._carve.tiles.values()].sort((a,b)=>a.used-b.used).slice(0,_carve.tiles.size-CARVE_KEEP)){ if(t.state!==2)continue; _carveDrop(t); _carve.tiles.delete(t.id); }
+}
+/* Lay the tiles over the window, coarse under fine, each faded into the last across the cells they share. */
+function _carveCompose(c,top){
+  const C=TectonicCarve, km=C.cellKm(c.level), cl=Math.cos((c.win.v+c.win.dv/2-0.5)*Math.PI), mx=Math.min(8192,renderer.capabilities.maxTextureSize);
+  const W=Math.min(4096,mx,Math.round(c.win.du*40030*cl/km)), H=Math.min(Math.floor(mx/3),2048,Math.round(c.win.dv*20015/km));
+  if(!_carveMat){
+    _carveMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},k:{value:0}},
+      vertexShader:'uniform vec4 rect;varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4((rect.xy+uv*rect.zw)*2.0-1.0,0.0,1.0);}',
+      fragmentShader:'precision highp float;uniform sampler2D tex;uniform float k;varying vec2 vUv;const float N='+C.N+'.0;'+
+        'void main(){vec2 p=clamp(vUv*N,0.5,N-0.5);vec2 e=min(vUv,1.0-vUv)*N;float a=smoothstep(6.0,58.0,e.x)*smoothstep(6.0,58.0,e.y);'+
+        'gl_FragColor=vec4(texture2D(tex,vec2(p.x/N,(p.y+k*N)/(3.0*N))).rgb,a);}'});
+    _carveScene=new THREE.Scene(); _carveQuad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),_carveMat); _carveQuad.frustumCulled=false; _carveScene.add(_carveQuad);
+    _carveCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  }
+  if(!c.rt||c.rt.width!==W||c.rt.height!==3*H){
+    if(c.rt)c.rt.dispose();
+    c.rt=new THREE.WebGLRenderTarget(W,3*H,{depthBuffer:false,stencilBuffer:false}); const x=c.rt.texture;
+    x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
+  }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), rt=c.rt, u=_carveMat.uniforms;
+  renderer.autoClear=false; rt.scissorTest=false; rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(rt); renderer.setClearColor(0x808080,0); renderer.clear();
+  const list=[]; for(let L=1;L<=top;L++)list.push(..._carveWant(L,c.win,0,0).sort((a,b)=>a.r-b.r||a.c-b.c));
+  for(const q of list){
+    const t=_carve.tiles.get(q.level+'_'+q.r+'_'+q.c); if(!t||t.state!==2||!t.px)continue;
+    if(!t.tex){t.tex=new THREE.DataTexture(t.px,C.N,3*C.N,THREE.RGBAFormat);t.tex.minFilter=t.tex.magFilter=THREE.LinearFilter;t.tex.needsUpdate=true;}
+    const w=C.tileWin(q.level,q.r,q.c); let x=w.u-c.win.u; x-=Math.floor(x+w.du);      // the copy that starts just left of the window or inside it
+    u.tex.value=t.tex;
+    for(let k=0;k<3;k++){
+      rt.viewport.set(0,k*H,W,H); renderer.setRenderTarget(rt); u.k.value=k;
+      for(let m=x;m<c.win.du;m+=1){u.rect.value.set(m/c.win.du,(w.v-c.win.v)/c.win.dv,w.du/c.win.du,w.dv/c.win.dv); renderer.render(_carveScene,_carveCam);}
+    }
+  }
+  rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca);
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
 function drawScene(camera,weather){
+  carveBind(true); try{return _drawScene(camera,weather);}finally{carveBind(false);}
+}
+function _drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
   const cacheable=GROUND_ON&&(weather||fine||_tileBusy)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
                   !(state.layers.rotate&&state.spin>0)&&globe.material!==previewMat;
@@ -13536,7 +14040,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    drawScene(cam,weatherMoving); pumpTile();
+    drawScene(cam,weatherMoving); pumpCarve(); pumpTile();
   }else{
     layoutMap();
     drawScene(orthoCam,weatherMoving);
@@ -14144,6 +14648,9 @@ function buildLegend(){
                         ground:_ground?{active:!!_ground.active,full:_ground.full,strips:_ground.strips}:null,
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},
                         extraMB:Math.round(_extraBytes/1048576)};},
+              carveInputs,
+              carve(){const c=_carve.cur; return {on:CARVE_ON,failed:_carve.failed,shown:!!c&&c.shown,done:!!c&&c.done,level:c?c.level:0,stage:c?c.stage:0,view:!!c&&c.stage>=c.stages.length-1,want:c?c.stages.map(q=>q[1].length):[],first:c?Math.round(c.first||0):0,
+                       ready:[..._carve.tiles.values()].filter(t=>t.state===2).length,ms:Math.round(_carve.ms),size:c&&c.rt?[c.rt.width,c.rt.height]:null,workers:_carve.pool.length,live:!!c&&c.key===groundKey()};},
               tile(){return _tile?{ready:_tile.ready,live:tileLive(),serves:tileServes(),w:_tile.w,h:_tile.h,km:_tile.km,win:_tile.win,row:_tile.row,strips:_tile.strips,n:_tileCount}:null;},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},

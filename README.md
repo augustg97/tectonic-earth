@@ -826,9 +826,11 @@ The maps hold height every 10 km. Up to 3.30 the shader filled the gap with draw
 
 **Its inputs** come from the terrain shader itself (`uCarveIn` 1 and 2, `carveInputs()`): height over the water, hardness, rain, lake depth, distance to a mapped river and its size, the relief there is to cut, noise fixed to the crust. So every age uses its own map, rock and climate, and nothing new ships.
 
-**Mapped rivers keep their course.** Their cells are a trough in the routing, at the coarsest size from the map and below that from the parent, and carry at least what they are known to carry (`known`), also where a river leaves a tile and comes back.
+**Mapped rivers keep their course.** Their cells are a trough in the routing, at the coarsest size from the map and below that from the parent, and carry at least what they are known to carry (`known`; `carries()` turns the map's size of 0 to 3 into water, and keeps even size 0 above the 2 `RIV` a child tile needs to inherit it), also where a river leaves a tile and comes back. The shader's test for a mapped river (`mq`) starts at the same number, so change both together.
 
 **The result** is one texture of three stacked planes over the close tile's window (`_carveCompose`): slope and height change; nearest river, its water, height above it; the cell's own water, height against its surroundings, full slope. It rides on the atlas's texture unit, swapped in by `carveBind()` for the draw and out again, because the shader is at 16 samplers. `carveAt()` reads it.
+
+**Dry mountains are cut as deep as wet ones.** The water falls off with the rain, the cutting much more slowly (`K`, with `rw`): the rain is rare there, and nothing holds the slope when it comes.
 
 **What is drawn from it:** the light and height (the drawn gullies step back by `1-gCv`), rivers where the water runs, floodplains as wide as the low ground beside them, side valleys (darker and greener in the wet, pale washes in the dry), rock on steep faces. Under a dry sky only a mapped river runs all year; the rest are dry beds. Before land plants a floodplain is bare sand.
 
