@@ -697,10 +697,16 @@ void carveAt(vec2 uv){
   gCv=0.0; if(uCarveOn<0.5) return;
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
   if(t.x<0.0||t.x>1.0||t.y<0.0||t.y>1.0) return;
+  vec2 rim=min(t,1.0-t);
   t.y=clamp(t.y,0.002,0.998)/3.0;
   vec4 a=texture2D(uAtlas,t);
-  gCv=a.a; if(gCv<0.004) return;
+  gCv=a.a*smoothstep(0.0,0.03,min(rim.x,rim.y)); if(gCv<0.004) return;
   gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/3.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/3.0)).rgb;
+}
+/* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
+vec2 carveRiv(vec2 uv){
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/3.0;
+  vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
 }
 float cvS(float c, float m){ float q=(c*255.0-127.5)/127.5; q=abs(q)<0.006?0.0:q; return sign(q)*q*q*m; }
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
@@ -3558,7 +3564,7 @@ void main(){
     float recyc=smoothstep(0.10,0.24,Rf);
     ari*=mix(mix(1.10,0.88,contl), 1.06, recyc);
     ari+=clamp((420.0-zp)/900.0,0.0,1.0)*0.06
-        +smoothstep(0.25,0.62,drain)*0.20+clamp(trunk,0.0,0.5)*0.34;
+        +(smoothstep(0.25,0.62,drain)*0.20+clamp(trunk,0.0,0.5)*0.34)*(1.0-gCv);   // carved ground greens its own rivers
     /* THE ECOTONE JITTER IS GATED ON A STALE PROXY, AND FIXING THAT COSTS MORE
        THAN IT BUYS. The jitter above is weighted by edge, a parabola computed
        from h0 -- the humidity BEFORE the relief, continentality, drainage and
@@ -6216,7 +6222,8 @@ void main(){
       /* The river of the carved ground: where the water really runs, its size
          by how much it carries, its plain by how low the ground lies beside it. */
       float mp=smoothstep(27.0,15.0,min(ra.x,rb.x)), mz=max(ra.y,rb.y);
-      float qC=gCv1.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=gCv1.r*16.0;
+      vec2 cr=carveRiv(uv+bend*0.55);
+      float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
       szC=mix(szC, max(szC,mz), mp*smoothstep(3.6,4.4,qC));     // the mapped river keeps its mapped size
       /* Under a dry sky only a river that comes from somewhere wetter runs all
          year. The rest are dry beds, drawn with the washes. */
