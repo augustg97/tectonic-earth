@@ -39,14 +39,14 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
-    float g=1.0-dot(dv,dv)/1.05; if(g<=0.0)continue; g*=g; g*=g;
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g;   // far enough that no place is left without a piece
     float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
     for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
     float col=floor(z);
     if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
     if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
     float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
-    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.20;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.10;
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
     int ix=row*6+int(col);
     vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;

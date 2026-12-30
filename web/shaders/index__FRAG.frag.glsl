@@ -627,6 +627,13 @@ vec2 carveRiv(vec2 uv){
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/4.0;
   vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
 }
+float cvS(float c, float m);
+/* How far the carving lowered or raised the ground at uv, metres. */
+float carveH(vec2 uv){
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
+  if(t.x<0.0||t.x>1.0||t.y<0.002||t.y>0.998) return 0.0;
+  vec4 c=texture2D(uAtlas,vec2(t.x,t.y/4.0)); return cvS(c.b,1500.0)*c.a;
+}
 float cvS(float c, float m){ float q=(c*255.0-127.5)/127.5; q=abs(q)<0.006?0.0:q; return sign(q)*q*q*m; }
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 
@@ -6146,6 +6153,14 @@ void main(){
     float qa=gCv2.r*6.5, tp=cvS(gCv2.g,500.0), sl=gCv2.b*gCv2.b, k=gCv*uCarveK.w*(1.0-landIce);
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
+    /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
+       shade: the steepest line of sight to the light over the next 24 km. The
+       heights are true and the sun is drawn low, as it is for a morning pass. */
+    if(uGround.x>0.5){
+      vec2 su=normalize(Lh)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=1.7;
+      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.62; }
+      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.85*smoothstep(0.045,0.17,m));
+    }
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
     col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
@@ -6247,6 +6262,10 @@ void main(){
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95) * uTexel;
     float wenc=mix(texture2D(waterA,wA(uv+lw)).r, texture2D(waterB,wB(uv+lw)).r, mixf);
     float lakeDepth=wenc*wenc*LAKE_DMAX;
+    /* A lake fills the valleys that run into it (3.32): its shore follows the
+       carved ground, up the hollows and round the spurs. */
+    if(gCv>0.02) lakeDepth+=gCv*smoothstep(0.3,2.5,lakeDepth)*(1.0-smoothstep(14.0,30.0,lakeDepth))
+      *(clamp(-cvS(gCv2.g,500.0)*0.09,-3.5,5.0)+4.0*smoothstep(3.0,0.6,gCv1.r*16.0)*smoothstep(3.0,4.2,gCv1.g*6.5));
     // Anti-alias the shoreline in SCREEN space: fwidth gives the depth change per
     // pixel, so the waterline resolves to a clean ~1px edge at any zoom instead
     // of a stair-stepped block.
@@ -6437,6 +6456,11 @@ void main(){
       if(uDrown.w>0.5) col=uDrown.w<1.5 ? gDrDbg : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
     }
   }
+
+  /* THE AIR BETWEEN (3.32): a thin blue veil over the land, thicker where it is
+     low and damp. It is most of why ground seen from orbit is never as strong
+     in colour as the same ground from a plane. */
+  if(z>=wl && uSchem<0.5 && uGround.x>0.5) col=mix(col, vec3(0.480,0.560,0.660), (0.045+0.050*smoothstep(0.10,0.45,Rf))*mix(1.0,0.35,smoothstep(300.0,3500.0,zp)));
 
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
