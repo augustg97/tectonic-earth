@@ -3922,7 +3922,7 @@ function pumpTile(){
 /* Draw the ground of an equirect window through the terrain material, flat and
    unlit by the globe, into `rt`: the close tile's strips and the carving's
    inputs both come from here. `scissor` is [y0,rows] or null for all of it. */
-function drawWindow(rt,W,scissor,last,part){
+function drawWindow(rt,W,scissor,last){
   const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
   const kids=[globe,atmo,starfield,clouds,mapClouds,mapMesh], vis=kids.map(o=>o.visible);
@@ -3931,11 +3931,11 @@ function drawWindow(rt,W,scissor,last,part){
   orthoCam.left=W.u-0.5;orthoCam.right=W.u+W.du-0.5;orthoCam.bottom=W.v-0.5;orthoCam.top=W.v+W.dv-0.5;orthoCam.updateProjectionMatrix();
   orthoCam.layers.enableAll();
   const prev=renderer.getRenderTarget(), ac=renderer.autoClear;
-  rt.scissorTest=!!(scissor||part); if(part)rt.scissor.set(...part); else if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(...(part||[0,0,rt.width,rt.height]));
+  rt.scissorTest=!!scissor; if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(0,0,rt.width,rt.height);
   renderer.setRenderTarget(rt); renderer.autoClear=false; renderer.clear();
   const wraps=[-1,0,1].filter(k=>W.u<k+1&&W.u+W.du>k);      // the window may cross the date line
   wraps.forEach((k,i)=>{rt.texture.generateMipmaps=!!last&&i===wraps.length-1; mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
-  rt.scissorTest=false; rt.viewport.set(0,0,rt.width,rt.height); renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
   u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
 }
@@ -4095,18 +4095,29 @@ if(+(_sq.get('ground')??1)>0){
       t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; _groundTex=t; _carve.key='';
     }).catch(e=>console.warn('ground pieces',e.message));
 }
+let _grRT=null,_grMat=null,_grScene=null;
 function _groundPlane(c,W,H){
-  const u=mat.uniforms, keep=[u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveKm.value];
-  u.uAtlasOn.value=0; u.uCarveOn.value=0;
-  if(_groundTex){
-    u.uAtlas.value=_groundTex; u.uCarveIn.value=3; u.uCarveKm.value=c.win.dv*20015/H;
-    drawWindow(c.rt,c.win,null,false,[0,3*H,W,H]); u.uCarveIn.value=0; c.ground=true;
-  }else{
-    const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), prev=renderer.getRenderTarget();
-    c.rt.scissorTest=true; c.rt.scissor.set(0,3*H,W,H); renderer.setRenderTarget(c.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear();
-    c.rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.setClearColor(cc,ca); c.ground=false;
+  const u=mat.uniforms, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), prev=renderer.getRenderTarget(), ac=renderer.autoClear;
+  c.rt.scissorTest=true; c.rt.scissor.set(0,3*H,W,H); renderer.setRenderTarget(c.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear();
+  c.rt.scissorTest=false; renderer.setClearColor(cc,ca); renderer.setRenderTarget(prev); c.ground=!!_groundTex;
+  if(!_groundTex)return;
+  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  if(!_grRT||_grRT[0].width!==w||_grRT[0].height!==h){
+    if(_grRT)_grRT.forEach(r=>r.dispose());
+    _grRT=[0,1,2].map(()=>new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
   }
-  [u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveKm.value]=keep;
+  const keep=[u.uAtlasOn.value,u.uCarveOn.value]; u.uAtlasOn.value=0; u.uCarveOn.value=0;
+  for(let k=0;k<3;k++){ u.uCarveIn.value=3+k; drawWindow(_grRT[k],c.win,null,false); }
+  u.uCarveIn.value=0; [u.uAtlasOn.value,u.uCarveOn.value]=keep;
+  if(!_grMat){
+    _grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uP0:{value:null},uP1:{value:null},uP2:{value:null},uVegG:{value:1},uLod:{value:0}},
+      vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy*2.0,0.0,1.0);}',fragmentShader:SHADERS.GRFRAG});
+    _grScene=new THREE.Scene(); const q=new THREE.Mesh(new THREE.PlaneGeometry(1,1),_grMat); q.frustumCulled=false; _grScene.add(q);
+  }
+  const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uP0.value=_grRT[0].texture; g.uP1.value=_grRT[1].texture; g.uP2.value=_grRT[2].texture;
+  g.uVegG.value=u.uVeg.value; g.uLod.value=Math.max(0,Math.log2(c.win.dv*20015/H/0.667));
+  renderer.autoClear=false; c.rt.viewport.set(0,3*H,W,H); renderer.setRenderTarget(c.rt); renderer.render(_grScene,_carveCam);
+  c.rt.viewport.set(0,0,W,4*H); renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */

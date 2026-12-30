@@ -745,17 +745,12 @@ float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453)
 float rwt(float t, float m){ float d=(t-m)*(1.0/900.0); return 1.0/(1.0+d*d); }
 uniform sampler2D uNz;
 /*@vnoise*/
-/* REAL GROUND (3.32). uAtlas holds, for the pass uCarveIn 3, thirty-six pieces
-   of the real world 256 km wide seen by Sentinel-2 (build/ground_atlas.py):
-   rows from the bottom sand, hot rock, rugged dry land, cold dry land, red
-   semi-arid land, plants. The ground is tiled from them: the crust is strewn
-   with points about 90 km apart, each laying down a piece turned its own way,
-   and where pieces meet the stronger one wins along a ragged line.
-   GM is each piece's own colour. */
+/* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
+   ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
+   pieces themselves are laid by GRFRAG, once per view. README 5.27. */
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
 float gRugG=0.0;           // how rugged the country is, from main()
 const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
-const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.520,0.442),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.487,0.432,0.381),vec3(0.603,0.524,0.452),vec3(0.570,0.513,0.450),vec3(0.517,0.478,0.421),vec3(0.470,0.427,0.381),vec3(0.520,0.462,0.405),vec3(0.511,0.457,0.409),vec3(0.559,0.494,0.431),vec3(0.495,0.440,0.376),vec3(0.582,0.532,0.464),vec3(0.523,0.464,0.393),vec3(0.500,0.435,0.375),vec3(0.386,0.332,0.274),vec3(0.426,0.374,0.321),vec3(0.557,0.437,0.348),vec3(0.400,0.309,0.236),vec3(0.531,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.218),vec3(0.221,0.277,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.266,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.235));
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
 void groundKinds(vec3 c, float T, float h, out float w[6]){
   float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVeg*smoothstep(0.14,0.42,h);
@@ -770,30 +765,6 @@ vec3 groundMean(vec3 c, float T, float h){
   vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.35,0.70,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
-}
-vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
-  float w[6]; groundKinds(c,T,h,w);
-  vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
-  wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
-  const float S=92.0; vec3 p=mk/S, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
-  for(int i=0;i<27;i++){
-    vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
-    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
-    float g=1.0-dot(dv,dv)/1.05; if(g<=0.0)continue; g*=g; g*=g;
-    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
-    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
-    float col=floor(z);
-    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
-    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
-    float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
-    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.20;
-    u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
-    int ix=row*6+int(col);
-    vec3 t=texture2DLodEXT(uAtlas,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
-    t*=pow(GM[ix],vec3(GEXP-1.0));
-    acc+=t*g; sum+=g;
-  }
-  return acc/sum;
 }
 float fbm3(vec3 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*vnoise3(p); p*=2.07; a*=0.5; } return s; }
 /* Band-limited fractal for the abyssal fabric. Marine geophysics describes sea
@@ -6173,8 +6144,8 @@ void main(){
   gRugG=rugC;
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
-    vec3 q=z<wl?vec3(1.0):groundTiles(matDir(sdir)*6371.0,cG,T,hG,max(log2(uCarveKm/0.667),0.0))/groundMean(cG,T,hG);
-    gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0); return;
+    // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
+    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.14,0.42,hG); vec3 cG=clamp(col,0.02,1.0);
@@ -7468,6 +7439,70 @@ void main(){
   }
   vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
+}
+`,
+GRFRAG:`/* THE REAL GROUND, LAID (3.32). uLib holds thirty-six pieces of the real world
+   256 km wide, seen by Sentinel-2 (build/ground_atlas.py): rows from the top
+   sand, hot rock, rugged dry land, cold dry land, red semi-arid land, plants.
+   The crust is strewn with points about 90 km apart, each laying down a piece
+   turned its own way, and where pieces meet the stronger one wins along a
+   ragged line. Written as the ratio to groundMean, root-coded over 3, into the
+   fourth plane of the carved view; FRAG multiplies it in. */
+precision highp float; precision highp int;
+varying vec2 vUv;
+uniform sampler2D uLib, uP0, uP1, uP2;   // the pieces; T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform float uVegG, uLod;
+float gRugG=0.0;
+const float GEXP=0.60;
+const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.520,0.442),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.487,0.432,0.381),vec3(0.603,0.524,0.452),vec3(0.570,0.513,0.450),vec3(0.517,0.478,0.421),vec3(0.470,0.427,0.381),vec3(0.520,0.462,0.405),vec3(0.511,0.457,0.409),vec3(0.559,0.494,0.431),vec3(0.495,0.440,0.376),vec3(0.582,0.532,0.464),vec3(0.523,0.464,0.393),vec3(0.500,0.435,0.375),vec3(0.386,0.332,0.274),vec3(0.426,0.374,0.321),vec3(0.557,0.437,0.348),vec3(0.400,0.309,0.236),vec3(0.531,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.218),vec3(0.221,0.277,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.266,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.235));
+float hash3(vec3 p){ p=fract(p*0.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vnoise3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+/* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
+void groundKinds(vec3 c, float T, float h, out float w[6]){
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVegG*smoothstep(0.14,0.42,h);
+  float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
+  w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
+}
+/* The satellite's mean colour for this mixture, to the power GEXP. */
+vec3 groundMean(vec3 c, float T, float h){
+  float w[6]; groundKinds(c,T,h,w);
+  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
+  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.35,0.70,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
+  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+}
+vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
+  float w[6]; groundKinds(c,T,h,w);
+  vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
+  wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
+  for(int i=0;i<27;i++){
+    vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.05; if(g<=0.0)continue; g*=g; g*=g;
+    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
+    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
+    float col=floor(z);
+    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
+    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+    float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.20;
+    u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
+    int ix=row*6+int(col);
+    vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
+    t*=pow(GM[ix],vec3(GEXP-1.0));
+    acc+=t*g; sum+=g;
+  }
+  return acc/sum;
+}
+void main(){
+  vec4 a=texture2D(uP0,vUv), b=texture2D(uP1,vUv), c=texture2D(uP2,vUv);
+  vec3 q=vec3(1.0);
+  if(b.a>0.5){ gRugG=a.w; q=groundTiles(c.xyz,b.rgb,a.x,a.y,uLod)/groundMean(b.rgb,a.x,a.y); }
+  gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
 `,
 CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
