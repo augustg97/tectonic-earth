@@ -114,8 +114,22 @@ vec4 wnoise(vec3 x){
   vec3 dv=du*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y);
   return vec4(dv,v);
 }
-vec2 windAt(float lon,float lat,float t){
+/* THE SKY FOLLOWS THE CLIMATE (3.29). Until now a hothouse, today and an ice
+   age wore the same three bands. In a warm world the tropical overturning
+   reaches further from the equator, so the dry highs and the storm tracks
+   stand closer to the poles; in a cold one everything draws in. bandLat turns
+   a latitude into the present-day latitude with the same weather, and the
+   winds, the bands and the borrowed cloud field are all read there, so the
+   storms themselves move and nothing is masked. gHot: 0 today to 1 in the
+   hothouse of 90 or 50 Ma; gIcy: 0 today to 1 at the depth of an ice age. */
+float gHot=0.0,gIcy=0.0;
+float bandLat(float lat){
   float d=abs(degrees(lat));
+  d-=(6.0*gHot-4.0*gIcy)*smoothstep(6.0,42.0,d)*(1.0-smoothstep(58.0,88.0,d));
+  return radians(d)*sign(lat);
+}
+vec2 windAt(float lon,float lat,float t){
+  float d=abs(degrees(bandLat(lat)));
   float u=mix(-0.42,1.0,smoothstep(16.0,30.0,d));
   u=mix(u,-0.22,smoothstep(58.0,72.0,d));
   float v=-sign(lat)*0.16*smoothstep(1.0,7.0,d)*(1.0-smoothstep(14.0,28.0,d));
@@ -170,6 +184,7 @@ float renewalPhase(float lon,float lat){
 vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
+  lat=bandLat(lat);
   float cl=max(cos(lat),0.2);
   float dU=0.0,hU=0.0;
   for(int i=0;i<2;i++){
@@ -247,6 +262,41 @@ float elevAtUv(vec2 q){
   if(mixf>0.00001){float b=texture2D(elevB,q).r*2.0-1.0;h=mix(h,sign(b)*b*b*8000.0,mixf);}
   return h;
 }
+/* TROPICAL CYCLONES (3.29). Up to four at a time over warm open sea, 9 to 26
+   degrees from the equator: one or so today, more in a hothouse, none on a
+   frozen ocean. Each forms, drifts west and poleward and dies on its own
+   clock, and only where the era has deep water under it. The cloud is the same
+   borrowed field, wound about the centre by the storm's own turning, then
+   filled in along two rain bands around a solid shield with an eye. Returns
+   the swirled position (xy), the shield (z) and the eye (w). */
+vec4 cyclones(float lon,float lat,float t){
+  vec4 o=vec4(lon,lat,0.0,1.0);
+  float chance=mix(0.34,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
+  if(chance<0.02||abs(lat)>0.66)return o;
+  for(int k=0;k<4;k++){
+    float fk=float(k), s=t/110.0+fk*0.27+uEra*0.021, c=floor(s), life=s-c, id=c*4.0+fk;
+    if(whash(id*1.37+2.1)>chance)continue;
+    float hs=whash(id*2.9+5.3)<0.62?1.0:-1.0;
+    float la=hs*radians(9.0+9.0*whash(id*4.1+1.7)+9.0*life*life);
+    float lo=6.2831853*whash(id*3.3+0.4)-0.42*life+0.20*life*life;
+    vec2 d=vec2(mod(lon-lo+PI,2.0*PI)-PI,lat-la); d.x*=cos(la);
+    float R=degrees(length(d)), size=2.6+2.2*whash(id*5.7+3.0)+0.8*gHot;
+    if(R>size*3.0)continue;
+    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
+    float wet=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
+    float str=wet*smoothstep(0.0,0.22,life)*(1.0-smoothstep(0.78,1.0,life));
+    if(str<0.02)continue;
+    float x=R/size, wind=hs*str*3.4*exp(-x*1.15)*(1.0-smoothstep(2.2,3.0,x));
+    float cs=cos(wind),sn=sin(wind);
+    vec2 d0=d; d=vec2(cs*d.x+sn*d.y,-sn*d.x+cs*d.y);
+    o.xy+=vec2((d.x-d0.x)/cos(la),d.y-d0.y);
+    float th=atan(d.y,d.x)*hs+0.9*wnoise(vec3(d*28.0,id)).w;
+    float band=0.5+0.5*cos(2.0*th+1.2*log(max(x,0.02))*3.0);
+    o.z=max(o.z,str*(exp(-x*x*3.2)+0.80*exp(-x*x*0.75)*smoothstep(0.30,0.85,band)));
+    o.w=min(o.w,mix(1.0,smoothstep(0.050,0.115,x),smoothstep(0.35,0.8,str)));
+  }
+  return o;
+}
 vec2 fallbackWeather(float lon,float lat,float gain){
   vec3 p=sphere(lon-uWeatherTime*0.004,lat);
   float n=cn(p*3.5+vec3(17.0,5.0,29.0)+uEra*0.01);
@@ -268,6 +318,8 @@ void main(){
   }
   float t=uWeatherTime,lat=(uv.y-0.5)*PI,al=abs(degrees(lat));
   float lon=(uv.x-0.5)*2.0*PI;
+  gHot=clamp((uTemp+0.55)/1.40,0.0,1.0); gIcy=clamp((-0.55-uTemp)/0.40,0.0,1.0);
+  float ab=abs(degrees(bandLat(lat)));   // the latitude's place in today's circulation
   // Land-only rainfall is averaged over a broad neighborhood. Climate
   // modulates optical depth gently; it never chops fronts into noise puffs.
   vec2 off=vec2((3.0/360.0)/max(0.35,cos(lat)),3.0/180.0);
@@ -285,7 +337,7 @@ void main(){
      gentle share stays on optical depth so thin weather still reads thinner. */
   float cold=smoothstep(-5.0,-1.5,uTemp);
   float gain=mix(0.96,mix(0.72,1.10,wet),land)*mix(0.75,1.0,cold);
-  float lo0=0.025+dry*0.18+(1.0-cold)*0.08;
+  float lo0=0.025+dry*mix(0.18,0.30,smoothstep(0.55,0.95,dry))+(1.0-cold)*0.08;   // the heart of a great desert is nearly cloudless
   /* THE ERA'S LIKELY WEATHER (round 2, 2026-09-07). A soft zonal
      climatology under the satellite structure: the tropical convergence
      band, the mid-latitude storm tracks, the clear subtropical highs --
@@ -293,7 +345,8 @@ void main(){
      as gentle gains, never as masks that would cut a front in two. The
      era's land and rainfall above already move the deck with the
      continents; a snowball world loses most of it. */
-  float zonal=0.80+0.30*exp(-pow(lat/0.16,2.0))+0.25*exp(-pow((al-52.0)/13.0,2.0))-0.30*exp(-pow((al-24.0)/9.0,2.0));
+  float zonal=0.80+0.30*exp(-pow(lat/0.16,2.0))+0.25*exp(-pow((ab-52.0)/13.0,2.0))-0.30*exp(-pow((ab-24.0)/9.0,2.0));
+  zonal=mix(zonal,0.86,0.7*uSnowball)+0.16*gHot*smoothstep(58.0,74.0,al);   // no storm tracks over a frozen sea; low cloud over warm polar ones
   gain*=mix(1.0,zonal,0.5)*(1.0-0.30*uSnowball);
   lo0+=max(0.0,1.0-zonal)*0.30+0.15*uSnowball;
   /* SLOW SYNOPTIC EVOLUTION (round 2). The satellite field is one frozen
@@ -327,7 +380,8 @@ void main(){
     gain*=1.0+uWind.z*0.95*smoothstep(0.4,5.0,up);  // windward: lifted air thickens what is there
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
-  lo0=min(lo0,0.85);
+  vec4 cy=uWind.x>0.0&&uCloudDetailBlend>0.5 ? cyclones(lon,lat,t) : vec4(lon,lat,0.0,1.0);
+  lo0=max(min(lo0,0.85)-0.30*cy.z,0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
     if(uCloudDetailBlend>=1.0)cloud=satelliteWeather(lon,lat,gain,lo0);
@@ -336,12 +390,13 @@ void main(){
       if(uCloudDetailBlend>0.001)cloud=mix(cloud,satelliteWeather(lon,lat,gain,lo0),uCloudDetailBlend);
     }
   } else {
-    if(uCloudDetailBlend>=1.0)cloud=flowWeather(lon,lat,t,gain,lo0,W);
+    if(uCloudDetailBlend>=1.0)cloud=flowWeather(cy.x,cy.y,t,gain,lo0,W);
     else{
       cloud=fallbackWeather(lon,lat,gain);
-      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(lon,lat,t,gain,lo0,W),uCloudDetailBlend);
+      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(cy.x,cy.y,t,gain,lo0,W),uCloudDetailBlend);
     }
   }
+  cloud.x=(cloud.x+3.2*cy.z*cy.z*(0.7+0.6*smoothstep(0.2,0.8,cloud.y)))*cy.w; cloud.y=max(cloud.y,0.85*cy.z)*mix(0.35,1.0,cy.w);
   /* ...and the ranges hold cloud of their own: a cap over the windward crest
      and a belt along the slope, as thick as the air is wet -- the cloud
      forest on the Andes' Amazon flank, the caps on the Cascades and the
@@ -362,7 +417,7 @@ void main(){
      irregular edge, never along a parallel (a clean band edge read as a ruled
      line from a hemisphere away). */
   float fl=(cn(sphere(lon,lat)*4.0+vec3(7.0,3.0,9.0))-0.5)*9.0+(cn(sphere(lon,lat)*11.0+vec3(2.0,6.0,1.0))-0.5)*4.0;
-  float sub=smoothstep(5.0,17.0,al+fl)*(1.0-smoothstep(27.0,42.0,al+0.7*fl));
+  float sub=smoothstep(5.0,17.0,ab+fl)*(1.0-smoothstep(27.0,42.0,ab+0.7*fl))*(1.0-0.60*smoothstep(0.55,1.0,gHot));   // the decks break up in a hothouse (Schneider et al. 2019)
   if(uWind.x>0.0&&uWind.w>0.0&&sub*(1.0-land)>0.001){
     /* WHERE A DECK REALLY FORMS (3.17, revised). Marine stratocumulus sits
        over the cold current along the EASTERN edge of an OPEN ocean -- Peru,

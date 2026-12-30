@@ -2,6 +2,51 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.29",
+   "date": "30 December 2026",
+   "title": "Rivers, polar forests and a moving future",
+   "summary": "Rivers have a width, a colour and green banks at every age. Warm ages grow forests to the poles. The far future changes its coasts, plains and sea floor. The view stays sharp while you move.",
+   "sections": [
+    {
+     "name": "Rivers and lakes",
+     "items": [
+      "Rivers are drawn as water with a width: the Amazon runs brown through its forest, the Nile runs through a green strip in the desert.",
+      "Large rivers end in deltas where the coast is low, and cut valleys through the mountains they cross.",
+      "Today's rivers follow surveyed maps. Before, the Indus was missing."
+     ]
+    },
+    {
+     "name": "Land and life",
+     "items": [
+      "In warm ages forests reach the polar lands. Antarctica 90 million years ago has the rain that its fossil rainforest needed.",
+      "The far future keeps its forests where it rains, and its dry interiors show red basins, dark basalt and pale rock.",
+      "After today, coasts, plains and hills go on changing. They used to be carried along as they are now."
+     ]
+    },
+    {
+     "name": "Sea floor",
+     "items": [
+      "From a billion to 180 million years ago the deep sea has volcano fields, curved island trails, rises and plateaus. Rows of equal round seamounts are gone."
+     ]
+    },
+    {
+     "name": "Sky and view",
+     "items": [
+      "Clouds follow the climate of each age: storm belts shift, low cloud thins in a hothouse, and warm oceans can carry a few cyclones.",
+      "Up close, mountains and coasts stay sharp while the globe moves."
+     ]
+    },
+    {
+     "name": "Corrections",
+     "items": [
+      "Ridges that met at the South Pole like a pinwheel, and a straight cliff along the date line 100 million years ago, are repaired.",
+      "Pale, perfectly flat plates on the sea floor, such as the one in the Arctic 245 million years ago, now slope down to the deep like other margins.",
+      "A small ice cap 335 million years ago is no longer a perfect circle."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.28",
    "date": "30 December 2026",
    "title": "Real ice, clear shallows",

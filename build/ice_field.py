@@ -91,7 +91,7 @@ CENTRES = [
     ("Ellesmere",        -78,  80, 6, (6, 1, -5, -20)),
     # Late Palaeozoic, west to east and old to young
     ("Bolivia-Paganzo",  -66, -24, 9, (340, 330, 316, 308)),
-    ("Air",                9,  18, 7, (342, 335, 326, 320)),
+    ("Air",                9,  18, 7, (342, 326, 324, 320)),
     ("Parana",           -51, -25, 13, (335, 322, 300, 293)),
     ("Kaoko",             14, -20, 10, (330, 318, 298, 292)),
     ("Karoo-Cargonian",   26, -27, 14, (326, 315, 292, 284)),
@@ -210,6 +210,10 @@ def centres_at(age):
         if q is None:
             print("   no crust for", name, "at", age)
             continue
+        if age > 100:                             # on this map a few tillites stand in the subtropics: no sheet there
+            w *= float(ss(24, 38, abs(q[1])))
+            if w <= 0.01:
+                continue
         out.append((name, q[0], q[1], r, w))
     return out
 
@@ -297,7 +301,11 @@ def fields(age, rec):
         if cen:
             C = np.zeros((H, W))
             for _, lo, la, r, w in cen:
-                d = np.degrees(np.arccos(np.clip(XYZ @ CF.unit(lo, la), -1, 1)))
+                X = XYZ
+                if age > 100 and r <= 8:            # a small sheet's own lobes would drown in its steep dome: bend the dome
+                    X = XYZ + np.radians(r) * .55 * np.stack([noise(P, 7.0, 51 + i) + .6 * noise(P, 16.0, 61 + i) for i in range(3)], -1)
+                    X = X / np.linalg.norm(X, axis=-1, keepdims=True)
+                d = np.degrees(np.arccos(np.clip(X @ CF.unit(lo, la), -1, 1)))
                 C = np.maximum(C, w * np.exp(-(d / r) ** 2))
             pot = 0.30 * pot + (CENTRE_K + OFF_K) * C - OFF_K
         else:

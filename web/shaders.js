@@ -378,6 +378,34 @@ vec2 warpAt(vec2 uv){
    belongs to a position under the sky rather than to the rock, and warping it
    would drag the ITCZ across the globe with the continents. */
 vec2 wA(vec2 uv){ return uv-mixf*gWarp; }
+/* RIVERS AS LINES (3.29). The alpha of _d is 63*size + distance to the nearest
+   river's centreline (build/river_field.py), 0.45 km a step, on the ~20 km
+   lattice. An unsigned distance cannot be interpolated across the line itself:
+   its minimum falls between texel centres and the river would come out as beads.
+   So the cell is solved. Each corner lies on one side of the line or the other;
+   of the eight ways to choose, the right one makes the four signed distances a
+   plane of unit slope. That plane is interpolated, and the river is where it
+   crosses zero: a smooth line at any zoom from one byte per 20 km.
+   Returns the distance in km (99: none near) and the size, 0..3. */
+float rivC(float v, out float sz){ v=floor(v*255.0+0.5); sz=floor(min(v,251.0)/63.0); float d=(v-63.0*sz)*0.45; if(v>251.5){ sz=0.0; d=28.5; } return d; }
+vec2 gRivG=vec2(0.0);   // which way the distance grows, east and north
+vec2 rivAt(sampler2D S, vec2 u){
+  vec2 P=vec2(fract(u.x)*2048.0,u.y*1024.0)-0.5, k=floor(P)+0.5, f=P-floor(P);
+  vec4 sz;
+  float a=rivC(texture2D(S,(k)/vec2(2048.0,1024.0)).a,sz.x), b=rivC(texture2D(S,(k+vec2(1.0,0.0))/vec2(2048.0,1024.0)).a,sz.y),
+        c=rivC(texture2D(S,(k+vec2(0.0,1.0))/vec2(2048.0,1024.0)).a,sz.z), d=rivC(texture2D(S,(k+1.0)/vec2(2048.0,1024.0)).a,sz.w);
+  if(min(min(a,b),min(c,d))>27.9) return vec2(99.0,0.0);
+  vec2 L=19.55*vec2(max(cos((u.y-0.5)*PI),0.03),1.0);
+  float best=1e9, o=99.0;
+  for(int i=0;i<8;i++){
+    float q=float(i), B=mod(q,2.0)<0.5?b:-b, C=mod(floor(q*0.5),2.0)<0.5?c:-c, D=q<3.5?d:-d;
+    vec2 g=vec2(B-a+D-C, C-a+D-B)/(2.0*L);
+    float t=(a+D-B-C)/20.0, h=dot(g,g)-1.0, e=t*t+h*h;
+    if(e<best){ best=e; o=mix(mix(a,B,f.x),mix(C,D,f.x),f.y); gRivG=g*(o<0.0?-1.0:1.0); }
+  }
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y)/(a+2.0), f.x*(1.0-f.y)/(b+2.0), (1.0-f.x)*f.y/(c+2.0), f.x*f.y/(d+2.0))+1e-6;
+  return vec2(abs(o), dot(w,sz)/dot(w,vec4(1.0)));
+}
 vec2 wB(vec2 uv){ return uv+(1.0-mixf)*gWarp; }
 
 /* MATERIAL COORDINATES. detail3 and the finer mottles used to be evaluated at
@@ -3157,7 +3185,12 @@ void main(){
          its +-10 km valley walls and branch off its valleys. The smooth slope
          keeps a share, for where the fine gradient is noise. */
       vec3 Gst=mix(gEnv3, gFine3, uEroK.w);
-      vec4 er=eroRelief(matDir(sdir), Gst, Aw, a0*gEroD, a0*uEroK.z, sfoot*3.11);
+      /* A PLATEAU'S SLOPE HAS NO SAY (3.29). Where the ground is all but level
+         its gradient is a few metres in a texel and turns at random, and gullies
+         laid along it drew Tibet in short parallel strokes. They stand down
+         there; the drainage and the ranges' own fabric carry the relief. */
+      float lvl=smoothstep(0.0035,0.0120,length(Gst));
+      vec4 er=eroRelief(matDir(sdir), Gst, Aw, a0*gEroD*mix(0.40,1.0,lvl), a0*uEroK.z*mix(0.30,1.0,lvl), sfoot*3.11);
       /* The same promise elevDetail makes: procedural relief may never carve
          new water, so no coastline moves because of it and no valley floor in
          a coastal range fills with sea. */
@@ -3387,7 +3420,9 @@ void main(){
        offshore and wobbles with noise into distributary lobes. Driven by the
        real drainage network, so a delta sits at an actual river mouth and moves
        when the river does. */
-    float mouth=smoothstep(0.42,0.72,drain);          // a real channel nearby
+    vec2 rp=mixf<0.5 ? rivAt(surfA,wA(uv+rwarp*0.4)) : rivAt(surfB,wB(uv+rwarp*0.4));
+    float pl=(1.0-smoothstep(1.0+2.5*rp.y,9.0+6.0*rp.y,rp.x))*(0.30+0.24*rp.y);      // the lines run on offshore as plumes, one size smaller at a time
+    float mouth=pl;
     float nearshore=smoothstep(-260.0,-3.0,z);
     float lobe=fbm3(sdir*46.0+13.0);
     float delta=mouth*nearshore*(0.55+0.75*lobe);
@@ -3638,9 +3673,9 @@ void main(){
        you zoom in. drain is normalised per age so the network is a fixed thin
        fraction of land at any time, which keeps this from swamping a wet age. */
     float rvalley=smoothstep(0.36,0.60,drain);
-    col=mix(col, mix(vec3(0.298,0.420,0.259), vec3(0.220,0.392,0.224), h), rvalley*0.26);
+    col=mix(col, mix(vec3(0.298,0.420,0.259), vec3(0.220,0.392,0.224), h), rvalley*0.12);
     float ripcore=smoothstep(0.56,0.74,drain);
-    col=mix(col, mix(vec3(0.231,0.388,0.263), vec3(0.157,0.337,0.212), h), ripcore*0.30);
+    col=mix(col, mix(vec3(0.231,0.388,0.263), vec3(0.157,0.337,0.212), h), ripcore*0.12);
     /* A THIN meandering thread, not a solid slab. The flow-accumulation field is
        valley-scale (~20 km), so thresholding it into solid blue fills a wide,
        low-relief basin (the Amazon, the Pangaean interiors) as rectangular
@@ -3659,7 +3694,7 @@ void main(){
        of water at most: on broken ground only the trunk shows, and elsewhere a
        channel takes the share of the pixel it could fill. */
     river*=mix(1.0,0.12,smoothstep(0.10,0.28,rugC))*mix(clamp(3.0/gPxKm,0.30,1.0),1.0,trunk2);
-    col=mix(col, mix(vec3(0.157,0.333,0.412), vec3(0.102,0.259,0.353), h), river*0.9);
+    // the water itself is drawn from the river lines, below (3.29)
     /* The tree line. Cold and wet used to come out dark forest green, because
        the lookup only ever asked how WET the ground was -- so the Arctic coast,
        Patagonia and every high plateau were painted as rainforest. No tree
@@ -3737,6 +3772,14 @@ void main(){
        Moved ABOVE the desert block, so sand seas, pans and hamada lie on top of
        it as they lie on bedrock; they used to be painted out. */
     float bareG=pow(1.0-uVeg,0.5)*clamp(0.92+0.08*(1.0-h)+zp/9000.0,0.0,1.0);
+    /* AFTER TODAY THE PLANTS ARE STILL THERE (3.29). uVeg falls in the future as
+       heat and drought thin the cover, and read as one number for the world it
+       laid three fifths of bare rock over the wettest forest too: every continent
+       of +100 Myr was one drab brown-green. The cover fails where it is dry. So
+       with grass on the planet the rock shows by moisture: the wet lands stay
+       green, and the drying interiors show their beds, basalts and red basins. */
+    float lateV=uGrass*smoothstep(0.0,0.10,1.0-uVeg);
+    bareG=mix(bareG, (0.08+0.72*(1.0-smoothstep(0.14,0.44,h)))*clamp(0.35+2.2*(1.0-uVeg),0.0,1.0), lateV);
     if(uVeg<0.999){
       vec3 wq3=vec3(seamNoise(mdc,9.0,3.0),seamNoise(mdc,9.0,13.0),seamNoise(mdc,9.0,23.0))-0.5;
       vec3 gq=mdc+wq3*0.055;
@@ -4675,8 +4718,8 @@ void main(){
     float dryV=max(0.92*smoothstep(0.05,0.18,rugC), 0.80*uEpoch.w);
     river*=1.0-dryV;
     vec3 rivc=mix(vec3(0.243,0.310,0.286), vec3(0.157,0.271,0.353), supply);  // silty -> clear water-blue
-    col=mix(col, rivc, clamp(river,0.0,0.72));
-    col=mix(col, vec3(0.176,0.306,0.376), clamp(trunk*(1.0-dryV)*supply*warm*0.55,0.0,0.45));  // water on the trunks
+    col=mix(col, rivc, clamp(river*0.35,0.0,0.30));
+    col=mix(col, vec3(0.176,0.306,0.376), clamp(trunk*(1.0-dryV)*supply*warm*0.15,0.0,0.12));  // water on the trunks
     // Marsh: broad flat wet lowland that is not an incised channel -- reedy,
     // dark green-brown, water-mottled.
     float marsh=smoothstep(0.14,0.5,below)*(1.0-chan)*flatf*supply*warm;
@@ -4898,6 +4941,22 @@ void main(){
     float carve=smoothstep(mix(0.18,0.10,aridg),mix(0.62,0.46,aridg),drain)
                *(1.0-smoothstep(2400.0,3400.0,zp)*plateauw);
     nx+=dE*(carve*2.6+trunk*1.4); ny+=dN*(carve*2.6+trunk*1.4);
+    /* THE RIVERS CUT THE RANGES THEY CROSS (3.29). The gullies the erosion
+       relief grows know the slope and nothing of the drainage, so on a high
+       plateau, whose slope is slight and wanders, they drew as short parallel
+       strokes that led nowhere. The routed rivers are a real tree: every line
+       runs to the sea, and joins at the angle water joins. So ground near one
+       falls toward it, more steeply the rougher the country, and the gullies'
+       own light gives way to it there. */
+    {
+      vec2 rv=mixf<0.5 ? rivAt(surfA,wA(uv+rwarp*0.35)) : rivAt(surfB,wB(uv+rwarp*0.35));
+      if(rv.x<22.0 && gPxKm<9.0){
+        float hill=smoothstep(0.08,0.34,rug), wv=5.5+2.2*rv.y, x=max(rv.x-0.5-0.5*rv.y,0.0)/wv;
+        float wall=x*exp(0.5-0.5*x*x)*hill*(1.0-smoothstep(5.0,9.0,gPxKm));
+        nx=nx*(1.0-0.45*wall)-gRivG.x*0.85*wall; ny=ny*(1.0-0.45*wall)+gRivG.y*0.85*wall;
+        col*=1.0-0.07*hill*exp(-x*x*3.0)*(1.0-smoothstep(5.0,9.0,gPxKm))*thruIce;     // the floor lies in shade and holds what soil there is
+      }
+    }
     /* ...and the perturbation itself grows as the camera closes. The amplitude
        was tuned at continental zoom, where it is a texture; up close it is
        the TERRAIN, competing with a 35 km base slope that has none of its own
@@ -5855,8 +5914,11 @@ void main(){
          Stipple falls 29% for 4% of the slope definition iteration 149 bought,
          which is the trade the user asked for. The gates stay where they are --
          canyons still reach the upper slope, which is what gave the definition. */
-      nrm=normalize(nrm+vec3(gully*5.0*canyG, 0.0, 0.0));
-      col *= 1.0 - clamp(abs(gully)*1.3*canyG, 0.0, 0.28);   // shadowed incisions
+      /* A quarter of the shadow since 3.29. Cut off by the prominence gate, the
+         comb's darkest strokes stood alone in the open Mediterranean and round
+         every bank of the Cretaceous as black dashes: noise, read as objects. */
+      nrm=normalize(nrm+vec3(gully*2.6*canyG, 0.0, 0.0));
+      col *= 1.0 - clamp(abs(gully)*0.35*canyG, 0.0, 0.07);
     }
   }
   /* (The polar ocean used to be flooded with a single deep tone here, to hide
@@ -5920,7 +5982,7 @@ void main(){
      clipped at hs = 0 and then went through the 2x expansion below: a hard
      dark dash at half the tone of the floor round it, in swarms off Ireland,
      Norway and Cyprus. Small slopes keep their response, steep ones level off. */
-  float hsQ = (hs-0.63)/0.42;
+  float hsQ = (hs-0.63)/0.42; hsQ*=hsQ<0.0 ? 0.62 : 1.0;      // the lee side of a mound is never as dark as its lit side is bright: water scatters light into it
   float hsSea = 0.63+0.42*hsQ/sqrt(1.0+hsQ*hsQ);
   float shade = z<wl ? clamp(0.70+0.62*hsSea, 0.0, 1.34)
                      : clamp(0.63+0.74*hsL, 0.0, 1.24);
@@ -6057,7 +6119,58 @@ void main(){
       float cov=clamp((sw-gShoreKm)/max(gPxKm,0.02)+0.5,0.0,1.0)*min(1.0,sw/max(gPxKm,0.02)*1.6);
       float open=1.0-smoothstep(0.52,0.86,gSeaRing);
       float brk=smoothstep(0.30,0.62,r1*0.55+s2*0.45);
-      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.25,0.75,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
+      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.75,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
+    }
+  }
+
+  /* RIVERS WITH A WIDTH (3.29). Three things, from the outside in.
+     THE VALLEY FLOOR: a belt a few km to 15 km either side, by the river's size.
+     In a dry land it is the only green there is (the Nile); in a wet one it is
+     oxbows and wet meadow, a little lighter and yellower than the forest; before
+     there were roots it is a pale belt of sand and braided threads.
+     THE BANK: a thin bright line of bars, close up only.
+     THE WATER: silty in a big or bare catchment, dark and clear in the north,
+     as wide as the river is: half a km to six. From far off a river is thinner
+     than a pixel; it then takes the share of the pixel it fills, times about
+     two, because the eye finds lines and a true share would hide the Nile. */
+  if(z>=wl && uSchem<0.5 && landIce<0.97){
+    vec3 rm=matDir(sdir);
+    float clK=max(cos((uv.y-0.5)*PI),0.05);
+    vec2 bend=(vec2(vnoise3(rm*320.0+3.0)-0.5, vnoise3(rm*320.0+47.0)-0.5)*7.0
+              +vec2(vnoise3(rm*900.0+11.0)-0.5, vnoise3(rm*900.0+71.0)-0.5)*3.4
+              +vec2(vnoise3(rm*2600.0+5.0)-0.5, vnoise3(rm*2600.0+31.0)-0.5)*1.3)
+              *(1.0-0.75*smoothstep(0.08,0.30,rugC))/vec2(40030.0*clK,20015.0);
+    vec2 ra=mixf<0.995 ? rivAt(surfA,wA(uv+bend)) : vec2(99.0,0.0), rb=mixf>0.005 ? rivAt(surfB,wB(uv+bend)) : vec2(99.0,0.0);
+    if(min(ra.x,rb.x)<28.0){
+      vec2 hw=0.28*exp2(1.12*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
+      float px=max(gPxKm,0.02), thin=1.0-landIce;
+      vec2 dd=vec2(ra.x,rb.x), kf=vec2(1.0-mixf,mixf);
+      vec2 fill=min(vec2(1.0), hw/px*mix(2.0,3.6,smoothstep(2.0,9.0,px)));
+      float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
+      float frag=vnoise3(rm*420.0+9.0);
+      float plain=smoothstep(45.0,6.0,z-wl)*(1.0-smoothstep(0.06,0.20,rugC));                     // the delta plain: the river's own ground, watered from side to side
+      vec2 fw=(2.8+4.2*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)));
+      float belt=dot((1.0-smoothstep(hw+0.45*fw,hw+fw+0.8*px,dd))*min(vec2(1.0),(hw+fw)/px*1.15), kf)*thin;   // from far off, the share of the pixel it fills
+      float dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+      float lit=clamp(shade,0.70,1.20);
+      vec3 gal=mix(vec3(0.255,0.350,0.135), vec3(0.175,0.275,0.100), frag);            // the oasis and the gallery forest
+      vec3 mead=mix(vec3(0.255,0.330,0.150), vec3(0.330,0.345,0.215), smoothstep(12.0,0.0,T));
+      vec3 vf=mix(mead, gal, dryR);
+      vec3 sandb=vec3(0.560,0.480,0.375);
+      col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,0.86,dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
+      float bankK=dot(clamp((hw+0.55-dd)/max(0.3,px)+0.5,vec2(0.0),vec2(1.0)),kf)*(1.0-smoothstep(0.8,2.4,px));
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
+      float szm=dot(vec2(ra.y,rb.y),kf);
+      /* What the water carries: the colour of its catchment's soil from a big wet
+         river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
+         desert river has dropped its load in a lake or two, black-blue in the
+         north where moss and frozen ground hold the soil. */
+      float silt=clamp((0.30+0.22*szm)*(1.0-0.65*dryR)*(1.0-0.8*smoothstep(9.0,-3.0,T))+0.45*(1.0-uVeg),0.0,1.0);
+      vec3 wat=mix(vec3(0.085,0.215,0.300), vec3(0.455,0.405,0.290), silt);
+      float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
+      float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
+      wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
+      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd);
     }
   }
 
@@ -6203,6 +6316,22 @@ void main(){
        they are a ready margin: reed and wet meadow where it rains, a rim of
        salt where the lake is shrinking under the sun -- and that rim reaches
        further, over the floor the lake has already left. */
+    {
+      /* AND A BEACH (3.29): km to the waterline from the depth's own slope, so
+         the strand has a width on the ground: sand and shingle for a km, reeds
+         behind it where it rains, the old floor's pale mud where it does not. */
+      float gKm=max(aaw/max(gPxKm,0.02),0.05), offK=(7.0-lakeDepth)/gKm;
+      float real=smoothstep(2.5,5.5,lakeDepth);   // the field's own grain is under 2 m, and grew rings of its own
+      if(real>0.0 && offK<9.0){
+        float fr=vnoise3(matDir(sdir)*1100.0+6.0), px=max(gPxKm,0.05);
+        float strand=clamp((1.1*fr+0.35-offK)/px+0.5,0.0,1.0)*(1.0-shore)*min(1.0,1.4/px);
+        float reeds=(1.0-smoothstep(0.8,3.0+4.0*fr,offK))*(1.0-shore)*(1.0-aridL)*uVeg*(1.0-landIce);
+        float pan=(1.0-smoothstep(1.0,3.0+6.0*fr,offK))*(1.0-shore)*aridL*(1.0-landIce);
+        col=mix(col, vec3(0.170,0.225,0.105), reeds*real*0.45*uShore.z);
+        col=mix(col, mix(vec3(0.600,0.545,0.440),vec3(0.690,0.660,0.600),smoothstep(8.0,20.0,T)), pan*real*0.50*uShore.z);
+        col=mix(col, vec3(0.610,0.560,0.450), strand*real*0.70*(1.0-landIce)*uShore.z);
+      }
+    }
     if(lakeDepth>0.08 && shore<0.998){
       float rimW=smoothstep(mix(0.4,0.08,aridL),mix(6.0,3.0,aridL),lakeDepth)*(1.0-shore)*(1.0-landIce);
       float saltL=aridL*smoothstep(8.0,20.0,T);
@@ -6222,7 +6351,7 @@ void main(){
          is far too high for a valley floor under the sea. */
       float zbD=baseElev(uv);
       float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(7.0,12.5,T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
-      float riD=uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.45,1.0,smoothstep(0.06,0.28,Rf));
+      float riD=uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
       vec3 sideD;
       float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
       float inD=(1.0-FD)*DROWN_KM;
@@ -6359,6 +6488,7 @@ LFRAG:`precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
+uniform sampler2D tile; uniform vec4 uTile; uniform float uTileOn;   // the close tile (3.29): the ground in view at the screen's resolution; its window u, v, du, dv
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
    terrain shader, the sheet material, the time preview, both cloud shells, the
@@ -6521,6 +6651,12 @@ void main(){
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
   float wA=(1.0-mixf)*mA, wB=mixf*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
+  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
+  if(uTileOn>0.5){
+    vec2 tq=vec2(uv.x-uTile.x,(uv.y-uTile.y)/uTile.w); tq.x=(tq.x-floor(tq.x))/uTile.z;
+    float in_=smoothstep(0.0,0.04,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)));
+    if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
+  }
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
     vec3 sc=(land<0.5)?vec3(0.16,0.28,0.40):vec3(0.86,0.83,0.74);
@@ -6529,7 +6665,7 @@ void main(){
   }
   if(uSchem<0.5 && uMapProj<0.5){
     // the sheet's own alpha says water; a frozen sea is water that shows white
-    float sea=(1.0-smoothstep(0.55,0.90,ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf)))
+    float sea=(1.0-smoothstep(0.55,0.90,alp))
              *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
     { float lo_=uv.x*2.0*PI-PI, la_=0.5*PI-uv.y*PI; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
@@ -6755,8 +6891,22 @@ vec4 wnoise(vec3 x){
   vec3 dv=du*vec3(k1+k4*u.y+k6*u.z+k7*u.y*u.z,k2+k5*u.z+k4*u.x+k7*u.z*u.x,k3+k6*u.x+k5*u.y+k7*u.x*u.y);
   return vec4(dv,v);
 }
-vec2 windAt(float lon,float lat,float t){
+/* THE SKY FOLLOWS THE CLIMATE (3.29). Until now a hothouse, today and an ice
+   age wore the same three bands. In a warm world the tropical overturning
+   reaches further from the equator, so the dry highs and the storm tracks
+   stand closer to the poles; in a cold one everything draws in. bandLat turns
+   a latitude into the present-day latitude with the same weather, and the
+   winds, the bands and the borrowed cloud field are all read there, so the
+   storms themselves move and nothing is masked. gHot: 0 today to 1 in the
+   hothouse of 90 or 50 Ma; gIcy: 0 today to 1 at the depth of an ice age. */
+float gHot=0.0,gIcy=0.0;
+float bandLat(float lat){
   float d=abs(degrees(lat));
+  d-=(6.0*gHot-4.0*gIcy)*smoothstep(6.0,42.0,d)*(1.0-smoothstep(58.0,88.0,d));
+  return radians(d)*sign(lat);
+}
+vec2 windAt(float lon,float lat,float t){
+  float d=abs(degrees(bandLat(lat)));
   float u=mix(-0.42,1.0,smoothstep(16.0,30.0,d));
   u=mix(u,-0.22,smoothstep(58.0,72.0,d));
   float v=-sign(lat)*0.16*smoothstep(1.0,7.0,d)*(1.0-smoothstep(14.0,28.0,d));
@@ -6811,6 +6961,7 @@ float renewalPhase(float lon,float lat){
 vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
+  lat=bandLat(lat);
   float cl=max(cos(lat),0.2);
   float dU=0.0,hU=0.0;
   for(int i=0;i<2;i++){
@@ -6888,6 +7039,41 @@ float elevAtUv(vec2 q){
   if(mixf>0.00001){float b=texture2D(elevB,q).r*2.0-1.0;h=mix(h,sign(b)*b*b*8000.0,mixf);}
   return h;
 }
+/* TROPICAL CYCLONES (3.29). Up to four at a time over warm open sea, 9 to 26
+   degrees from the equator: one or so today, more in a hothouse, none on a
+   frozen ocean. Each forms, drifts west and poleward and dies on its own
+   clock, and only where the era has deep water under it. The cloud is the same
+   borrowed field, wound about the centre by the storm's own turning, then
+   filled in along two rain bands around a solid shield with an eye. Returns
+   the swirled position (xy), the shield (z) and the eye (w). */
+vec4 cyclones(float lon,float lat,float t){
+  vec4 o=vec4(lon,lat,0.0,1.0);
+  float chance=mix(0.34,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
+  if(chance<0.02||abs(lat)>0.66)return o;
+  for(int k=0;k<4;k++){
+    float fk=float(k), s=t/110.0+fk*0.27+uEra*0.021, c=floor(s), life=s-c, id=c*4.0+fk;
+    if(whash(id*1.37+2.1)>chance)continue;
+    float hs=whash(id*2.9+5.3)<0.62?1.0:-1.0;
+    float la=hs*radians(9.0+9.0*whash(id*4.1+1.7)+9.0*life*life);
+    float lo=6.2831853*whash(id*3.3+0.4)-0.42*life+0.20*life*life;
+    vec2 d=vec2(mod(lon-lo+PI,2.0*PI)-PI,lat-la); d.x*=cos(la);
+    float R=degrees(length(d)), size=2.6+2.2*whash(id*5.7+3.0)+0.8*gHot;
+    if(R>size*3.0)continue;
+    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
+    float wet=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
+    float str=wet*smoothstep(0.0,0.22,life)*(1.0-smoothstep(0.78,1.0,life));
+    if(str<0.02)continue;
+    float x=R/size, wind=hs*str*3.4*exp(-x*1.15)*(1.0-smoothstep(2.2,3.0,x));
+    float cs=cos(wind),sn=sin(wind);
+    vec2 d0=d; d=vec2(cs*d.x+sn*d.y,-sn*d.x+cs*d.y);
+    o.xy+=vec2((d.x-d0.x)/cos(la),d.y-d0.y);
+    float th=atan(d.y,d.x)*hs+0.9*wnoise(vec3(d*28.0,id)).w;
+    float band=0.5+0.5*cos(2.0*th+1.2*log(max(x,0.02))*3.0);
+    o.z=max(o.z,str*(exp(-x*x*3.2)+0.80*exp(-x*x*0.75)*smoothstep(0.30,0.85,band)));
+    o.w=min(o.w,mix(1.0,smoothstep(0.050,0.115,x),smoothstep(0.35,0.8,str)));
+  }
+  return o;
+}
 vec2 fallbackWeather(float lon,float lat,float gain){
   vec3 p=sphere(lon-uWeatherTime*0.004,lat);
   float n=cn(p*3.5+vec3(17.0,5.0,29.0)+uEra*0.01);
@@ -6909,6 +7095,8 @@ void main(){
   }
   float t=uWeatherTime,lat=(uv.y-0.5)*PI,al=abs(degrees(lat));
   float lon=(uv.x-0.5)*2.0*PI;
+  gHot=clamp((uTemp+0.55)/1.40,0.0,1.0); gIcy=clamp((-0.55-uTemp)/0.40,0.0,1.0);
+  float ab=abs(degrees(bandLat(lat)));   // the latitude's place in today's circulation
   // Land-only rainfall is averaged over a broad neighborhood. Climate
   // modulates optical depth gently; it never chops fronts into noise puffs.
   vec2 off=vec2((3.0/360.0)/max(0.35,cos(lat)),3.0/180.0);
@@ -6926,7 +7114,7 @@ void main(){
      gentle share stays on optical depth so thin weather still reads thinner. */
   float cold=smoothstep(-5.0,-1.5,uTemp);
   float gain=mix(0.96,mix(0.72,1.10,wet),land)*mix(0.75,1.0,cold);
-  float lo0=0.025+dry*0.18+(1.0-cold)*0.08;
+  float lo0=0.025+dry*mix(0.18,0.30,smoothstep(0.55,0.95,dry))+(1.0-cold)*0.08;   // the heart of a great desert is nearly cloudless
   /* THE ERA'S LIKELY WEATHER (round 2, 2026-09-07). A soft zonal
      climatology under the satellite structure: the tropical convergence
      band, the mid-latitude storm tracks, the clear subtropical highs --
@@ -6934,7 +7122,8 @@ void main(){
      as gentle gains, never as masks that would cut a front in two. The
      era's land and rainfall above already move the deck with the
      continents; a snowball world loses most of it. */
-  float zonal=0.80+0.30*exp(-pow(lat/0.16,2.0))+0.25*exp(-pow((al-52.0)/13.0,2.0))-0.30*exp(-pow((al-24.0)/9.0,2.0));
+  float zonal=0.80+0.30*exp(-pow(lat/0.16,2.0))+0.25*exp(-pow((ab-52.0)/13.0,2.0))-0.30*exp(-pow((ab-24.0)/9.0,2.0));
+  zonal=mix(zonal,0.86,0.7*uSnowball)+0.16*gHot*smoothstep(58.0,74.0,al);   // no storm tracks over a frozen sea; low cloud over warm polar ones
   gain*=mix(1.0,zonal,0.5)*(1.0-0.30*uSnowball);
   lo0+=max(0.0,1.0-zonal)*0.30+0.15*uSnowball;
   /* SLOW SYNOPTIC EVOLUTION (round 2). The satellite field is one frozen
@@ -6968,7 +7157,8 @@ void main(){
     gain*=1.0+uWind.z*0.95*smoothstep(0.4,5.0,up);  // windward: lifted air thickens what is there
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
-  lo0=min(lo0,0.85);
+  vec4 cy=uWind.x>0.0&&uCloudDetailBlend>0.5 ? cyclones(lon,lat,t) : vec4(lon,lat,0.0,1.0);
+  lo0=max(min(lo0,0.85)-0.30*cy.z,0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
     if(uCloudDetailBlend>=1.0)cloud=satelliteWeather(lon,lat,gain,lo0);
@@ -6977,12 +7167,13 @@ void main(){
       if(uCloudDetailBlend>0.001)cloud=mix(cloud,satelliteWeather(lon,lat,gain,lo0),uCloudDetailBlend);
     }
   } else {
-    if(uCloudDetailBlend>=1.0)cloud=flowWeather(lon,lat,t,gain,lo0,W);
+    if(uCloudDetailBlend>=1.0)cloud=flowWeather(cy.x,cy.y,t,gain,lo0,W);
     else{
       cloud=fallbackWeather(lon,lat,gain);
-      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(lon,lat,t,gain,lo0,W),uCloudDetailBlend);
+      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(cy.x,cy.y,t,gain,lo0,W),uCloudDetailBlend);
     }
   }
+  cloud.x=(cloud.x+3.2*cy.z*cy.z*(0.7+0.6*smoothstep(0.2,0.8,cloud.y)))*cy.w; cloud.y=max(cloud.y,0.85*cy.z)*mix(0.35,1.0,cy.w);
   /* ...and the ranges hold cloud of their own: a cap over the windward crest
      and a belt along the slope, as thick as the air is wet -- the cloud
      forest on the Andes' Amazon flank, the caps on the Cascades and the
@@ -7003,7 +7194,7 @@ void main(){
      irregular edge, never along a parallel (a clean band edge read as a ruled
      line from a hemisphere away). */
   float fl=(cn(sphere(lon,lat)*4.0+vec3(7.0,3.0,9.0))-0.5)*9.0+(cn(sphere(lon,lat)*11.0+vec3(2.0,6.0,1.0))-0.5)*4.0;
-  float sub=smoothstep(5.0,17.0,al+fl)*(1.0-smoothstep(27.0,42.0,al+0.7*fl));
+  float sub=smoothstep(5.0,17.0,ab+fl)*(1.0-smoothstep(27.0,42.0,ab+0.7*fl))*(1.0-0.60*smoothstep(0.55,1.0,gHot));   // the decks break up in a hothouse (Schneider et al. 2019)
   if(uWind.x>0.0&&uWind.w>0.0&&sub*(1.0-land)>0.001){
     /* WHERE A DECK REALLY FORMS (3.17, revised). Marine stratocumulus sits
        over the cold current along the EASTERN edge of an OPEN ocean -- Peru,

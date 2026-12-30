@@ -105,7 +105,7 @@ Ten textures per keyframe (138 MB for the timeline). Elevation is AVIF (§7.13);
 | `_r` | rainfall | 1536×768 | smooth, so it costs little |
 | `_m` | plate motion | 128×64 | R = east, G = north, B = confidence |
 | `_w` | lake depth | 2048×1024 (4096×2048 at 0 Ma) | lossless. R baked standing water, sqrt-encoded metres; G the **coast as a signed distance**, codes 1–250 over ±32 km about 126, + on land (`coast_edge.py`, §5.16), with 255 alone marking a desiccated basin and 0 "no field"; B the shelf break as a signed distance (`shelf_edge.py`, §5.14); A the drowned valleys' guide, 255 none, never under 60 (`drown_guide.py`, §5.17) |
-| `_d` | surface process | 2048×1024 | drainage, substrate, fetch |
+| `_d` | surface process | 2048×1024 | drainage, substrate, fetch; A the **rivers** as a line distance with a size, `63*size + distance` at 0.45 km a step, 255 none (`river_field.py`, §5.24) |
 | `_o` | ocean structure | 2048×1024 | R = **crustal age**, log-companded over 0–52° of spreading (190 Myr, the oldest surviving ocean crust); G/B = spreading direction from the age gradient, with confidence in its length |
 | `_v` | displacement | 1024×512 | how far the crust under each pixel moves to the next keyframe, east/north in degrees of great circle, B = divergence (`build_displacement.py`) |
 | `_p` | plate slot | 1024×512 | index into the per-keyframe rotation table in `platerot.json`, giving each pixel a material coordinate so procedural texture rides its plate (`build_platefield.py`) |
@@ -788,6 +788,30 @@ The shader draws dry snow, blue ice, melt ponds and a dirty ablation belt on lan
 
 **Order.** `tibet.py` after any rebuild of an `_e` there, then `rederive_fields.py --ages 15,20,25,30,35,40`; `dry_basins.py` after anything that writes `phan_0000_w`; `ice_field.py` after the climate table, an `_e` or the plate fields change, then `refresh_manifest.py`. `ice_audit.py` reads the maps.
 
+### 5.24 Rivers, clouds by climate, a sharp close view, an older sea floor, polar forests, a future that moves (3.29)
+
+Items 4 to 8 of the second planet review ("in your proposed order").
+
+**Rivers are lines with a width** (`build/river_field.py`, the alpha of `_d`). The drainage raster drawn directly gave threads a pixel wide and lost the Indus. Each keyframe's ground is now filled from the sea inward and its runoff (rain less Budyko evaporation) routed to a discharge; cells above 12 km3 a year become lines in four sizes, with a delta where a big one meets low ground. One byte a texel: `63*size + distance to the nearest line`, 0.45 km a step. The shader solves each cell's four corners for the side of the line they lie on (`rivAt`), and the corner codes are FITTED by coordinate descent so that this solve gives the lines back (a missed line at 0 Ma: 2% of the length, from 10 to 15%). Today is surveyed (Natural Earth, public domain, `present_rivers.json`). Drawn: water by its silt (brown from high wet ground, dark from the north, green in a desert), a wet belt that widens on a delta plain, and valleys cut where a river crosses a range. Rivers and their mouths before today are the model's. The old thread overlay in `app.js` is gone.
+
+**Clouds follow the climate** (`CFRAG`). Storm belts and the dry highs shift poleward in a warm world and equatorward in a cold one (`bandLat`), stratocumulus decks break up in a hothouse (Schneider et al. 2019), a snowball has thin flat zonal cloud, warm open seas can hold a few cyclones.
+
+**The close tile** (`app.js`, "THE CLOSE TILE"). At rest, close up, the terrain shader also draws the view and a margin round it into a texture, a strip a frame; when the globe moves, `LFRAG` draws from it, so the ground stays sharp in motion. `?tile=0` turns it off; `APP.tile()` reports it.
+
+**The sea floor, 1000 to 180 Ma** (`build/old_floor.py`). Almost no crust of that age survives, and the invented floor looked it: blurred rectangles, equal round seamounts, islands like beads. The regional depth stays; swells, plateaus, volcano provinces, bent hotspot trails and a scatter with power-law heights are drawn at addresses in the crust's own frame, so they ride their plates.
+
+**The map's seams** (`build/map_seams.py`). A grid in longitude and latitude has two places where a source can fail unseen: the date line, where the two edges of an `_e` differed by up to kilometres and drew a straight cliff, and the poles, where ridges met like a pinwheel (100 Ma was the worst). The step at the date line is shared by both sides over a few hundred km; the ground at a pole with a pinwheel is rebuilt from its ring; at 85 to 125 Ma the coast that the source ends on a ruled meridian is bent. Every past and future keyframe has been through it, today's has not.
+
+**Flat drowned plates** (`build/flat_plates.py`). At 26 keyframes a block of drowned margin stood at one depth to the metre (1.3 million km2 at -847 m north of Laurentia at 245 Ma; whole margins at 545 and 550 Ma, where two reconstructions are blended), and the shader drew it as a pale sheet with a ruled edge. The depth there is now a harmonic fill between the shelf on one side and the deep on the other, with crust-fixed relief on it.
+
+**Rain for the warm poles** (`build/warm_rain.py`). The rain solve hands moisture outward from the equator and leaves the poles dry whatever the climate: 100 mm a year at 80 S at 90 Ma, where Klages et al. (2020) find about 1,120 mm and a temperate rainforest. Polar land is raised toward a wet coast and a drier interior as the globe warms from 18 to 27 C. The future's middle latitudes gain about a third.
+
+**The future moves** (`build/future_ground.py`). Coasts and lowlands wander by tens of km, fixed to the crust and growing with time; mantle swells of up to some 300 m come and go; hollows in wet country silt up; the open ocean gets `old_floor`'s floor where the source had none. `veg` in `climate.py` falls less, because CO2 stays above today's in that table and starves nothing; and the shader now thins the cover where it is dry, where it used to lay three fifths of bare rock over the wettest forest too. All of it is invented within what the process allows.
+
+**Canyons on the continental slope** lost most of their shadow in the shader. Cut off by the prominence gate, the darkest strokes stood alone in the open Mediterranean and round every bank of the Cretaceous as black dashes.
+
+**Order.** `warm_rain.py` after `rain_soften.py`; `map_seams.py` after `ground.py`; `old_floor.py` after `map_seams.py`, `flat_plates.py` after both; `future_ground.py` last on the future's keyframes, after `rebuild_future.py`; each edits the shipped fields once (a second run is a no-op, two at the same time are not: trap 7.99); `rederive_fields.py`; `river_field.py`, which must follow anything that writes `_d`; `ice_field.py`; manifest, labels, sheets, preview.
+
 ## 6. Build and deploy
 
 ```bash
@@ -865,6 +889,12 @@ python tibet.py                            # Tibet as a plateau, 15-40 Ma, once 
 python ice_field.py --part 0/3             # the ice maps _i (shares run in parallel); then refresh_manifest.py
 python dry_basins.py                       # today's dry ground below sea level, into phan_0000_w
 python ground.py                           # coasts, shelves and plains the source left blank, 150-1000 Ma, into the shipped _e, once and last (web/ground.json remembers; 3.27, §5.22). Then rederive_fields.py --ages ...
+python warm_rain.py                        # rain for warm poles and the future's middle latitudes, into the shipped _r, once (build/warm_rain.json; 3.29, §5.24)
+python map_seams.py                        # the date line and the poles, into the shipped _e, once, after ground.py (build/map_seams.json; 3.29); --part k/n then --join
+python old_floor.py                        # the deep sea of 180-1000 Ma, into the shipped _e, once (3.29); --part k/n then --join, --check
+python flat_plates.py                      # drowned blocks the source left at one depth, 25-1000 Ma, into the shipped _e, once (3.29); --part k/n then --join, --check
+python future_ground.py                    # coasts, swells and lowlands of the 50 future keyframes, into the shipped _e, once (3.29)
+python river_field.py --part 0/3           # the rivers, into the alpha of every _d; after rederive_fields.py, which writes _d without them (~8 s each; 3.29)
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
 python bake_sheets.py --width 2048         # the lean set the ambient build runs on, into web/sheets2048 (the folder follows the width since 3.20, §7.79)
 ```
@@ -1695,6 +1725,14 @@ The shader and the derived fields cut the sea at fixed depths: -180 m is the she
 ### 7.98 White in the shader is not white on screen
 
 The daylight pass multiplies the terrain's colour by about 1.2 in linear light and then compresses it. Snow written at 0.93 clipped, and all the texture drawn into the ice was lost in it. Keep ice and snow at or below 0.84 and put the texture below that.
+
+### 7.99 Two copies of a script that edits fields in place
+
+`warm_rain.py`, `ground.py`, `old_floor.py` and `future_ground.py` read a shipped file, change it and write it back, and note its digest when they are done. Started twice, the second copy reads what the first has written and finds no note yet: the change is applied twice, and nothing looks broken. Restore from the previous release's fields and run one.
+
+### 7.100 An alpha channel is not free in a 2D canvas
+
+`_d` carries the rivers in its alpha since 3.29. WebGL reads the four channels as they are (`premultiplyAlpha:'none'`), but `drawImage` into a 2D canvas multiplies RGB by alpha and `getImageData` divides again: where alpha is 0, on the river itself, the drainage reads 0. Nothing in `app.js` reads `_d` through a canvas now. Do not add it back.
 
 ## 8. Sources
 
