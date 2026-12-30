@@ -6224,12 +6224,13 @@ void main(){
       float mp=smoothstep(27.0,15.0,min(ra.x,rb.x)), mz=max(ra.y,rb.y);
       vec2 cr=carveRiv(uv+bend*0.55);
       float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
-      szC=mix(szC, max(szC,mz), mp*smoothstep(3.6,4.4,qC));     // the mapped river keeps its mapped size
+      float mq=mp*smoothstep(3.30,3.48,qC);
+      szC=mix(szC, max(szC,mz), mq);     // the mapped river keeps its mapped size
       /* Under a dry sky only a river that comes from somewhere wetter runs all
          year. The rest are dry beds, drawn with the washes. */
-      live=mix(1.0, mp*smoothstep(3.6,4.4,qC), dryR);
+      live=mix(1.0, mq, dryR);
       ra=rb=vec2(dC>15.6?99.0:dC, szC*mix(0.6,1.0,live));
-      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg);          // it comes out of the side valleys, it does not start
+      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg); rise=max(rise,0.80*mq);          // it comes out of the side valleys, it does not start
       float hC=gCv1.b*gCv1.b*600.0;
       plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
     }

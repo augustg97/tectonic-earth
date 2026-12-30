@@ -91,6 +91,11 @@ function blur(a,r,t,o){
   }
   return o;
 }
+const RIV=1500;                       // water that makes a river, in km2 of well-watered ground
+/* The least a mapped river of size 0 to 3 carries. Kept above 2 RIV, so every
+   mapped river is handed down to the finer tiles: the Rio Grande is a small
+   river through dry country and was lost when only the great ones were. */
+const carries=s=>3200*Math.pow(7,Math.max(s,0));
 const P={K:[0.030,0.030,0.030], m:0.5, it:[24,9,7], noise:[1.2,1.5,1.7], lift:0.10, up:0.05, creep:0.16};
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
@@ -158,13 +163,13 @@ function carve(level,row,col,inp,par,opt){
        routing, each connected river leaves by the sea or by its lowest end at
        the rim, and its other ends bring water in instead of letting it out. */
     const lab=new Int32Array(NN), st=new Int32Array(NN), rd=i=>inp[half+i*4]; let nl=0;
-    corr=new Uint8Array(NN); known=F(); for(let i=0;i<NN;i++) if(rd(i)<0.75*km&&fix[i]!==1){corr[i]=1; if(inp[half+i*4+1]>0.5)known[i]=500*Math.pow(7,inp[half+i*4+1]);}
+    corr=new Uint8Array(NN); known=F(); for(let i=0;i<NN;i++) if(rd(i)<0.75*km&&fix[i]!==1){corr[i]=1; known[i]=carries(inp[half+i*4+1]);}
     for(let i0=0;i0<NN;i0++){ if(!corr[i0]||lab[i0])continue; let h=0,sea=false; lab[i0]=++nl; st[h++]=i0; const ends=[];
       for(let q=0;q<h;q++){ const i=st[q], x=i%N; if(fix[i]===2)ends.push(i);
         for(let k=0;k<8;k++){ const j=i+OFF[k]; if(j<0||j>=NN)continue; const jx=j%N; if(jx-x>1||x-jx>1)continue; if(fix[j]===1)sea=true; if(corr[j]&&!lab[j]){lab[j]=nl;st[h++]=j;} } }
       ends.sort((a,b)=>zt[a]-zt[b]); let keep=sea?-1:ends[0], last=-1e9;
       for(const e of ends){ const x=e%N,y=(e/N)|0; if(keep>=0&&Math.hypot(x-keep%N,y-((keep/N)|0))<4)continue;
-        const inn=Math.min(N-2,Math.max(1,y))*N+Math.min(N-2,Math.max(1,x)); fix[e]=3; if(!ends.some(f=>f!==e&&fed[f]&&Math.hypot(x-f%N,y-((f/N)|0))<5)){fed[e]=1;run[inn]+=500*Math.pow(7,inp[half+inn*4+1]);} }
+        const inn=Math.min(N-2,Math.max(1,y))*N+Math.min(N-2,Math.max(1,x)); fix[e]=3; if(!ends.some(f=>f!==e&&fed[f]&&Math.hypot(x-f%N,y-((f/N)|0))<5)){fed[e]=1;run[inn]+=carries(inp[half+inn*4+1]);} }
     }
   }
   // the long shape the uplift holds the land to
@@ -205,7 +210,6 @@ function carve(level,row,col,inp,par,opt){
       water (log10 over 6.5), and how far this ground stands above it (root over 600 m)
    2  the water of this cell's own channel (as above), how far it stands
       above or below its surroundings (root over 500 m), and the full slope */
-const RIV=1500;
 const sg=(v,m)=>{ const q=Math.sqrt(Math.min(Math.abs(v)/m,1)); return Math.round(127.5+127.5*(v<0?-q:q)); };
 function pack(o){
   const {z,zt,A,rec,order,n,fix,wx,km}=o, out=new Uint8Array(NN*12).fill(255), m=1000*km;
