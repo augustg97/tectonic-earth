@@ -23,8 +23,12 @@ never reaches the edge because the isobath came from the denoised field.
 ENCODING. 1..255 over +/-RANGE_KM (0.31 km a level); 0 is reserved for "no
 field", so a lake file baked before this reads as absent, not as open ocean.
 """
+import glob
+import os
+import sys
+
 import numpy as np
-from scipy.ndimage import distance_transform_edt, gaussian_filter, label, median_filter, minimum, zoom
+from scipy.ndimage import binary_dilation, distance_transform_edt, gaussian_filter, label, median_filter, minimum, zoom
 
 BREAK = -180.0          # m: the isobath the shelf ends at
 BASIN = -330.0          # m: a hollow that never gets this deep is part of its shelf
@@ -85,7 +89,99 @@ def sdf_km(Z):
     return sdf.astype(np.float32)
 
 
-def channel(Z):
-    """uint8 channel for `_w`.B: 1..255 over +/-RANGE_KM, 0 meaning no field."""
-    s = sdf_km(Z)
+SMOOTH_KM = 16.0        # the isobath is read from a floor smoothed this far...
+GENTLE_KM = 48.0        # ...and this far where it falls less than ~3 m a km (one code of `_e` is ~19 m there)
+LEDGE_KM = 7.0          # the narrowest shelf a coast may have
+GENTLE_M = 8.0          # metres of depth one encoded km may stand for
+
+
+def _smooth(Z, fine):
+    """The floor the 3.33 isobath is read from: (Z smoothed, dy km)."""
+    from coast_edge import _blur
+    h, w = Z.shape
+    f = max(1, w // WORK_W)
+    Zs = np.asarray(Z, np.float32)
+    if f > 1:
+        Zs = Zs.reshape(h // f, f, w // f, f).mean(axis=(1, 3))
+    Zs = np.clip(Zs, -900.0, 120.0)          # neither an abyss nor a coast range may drag the line
+    Zs = median_filter(np.concatenate([Zs[:, -2:], Zs, Zs[:, :2]], 1), size=3, mode="nearest")[:, 2:-2]
+    a = _blur(Zs, SMOOTH_KM * fine)
+    b = _blur(Zs, GENTLE_KM * fine)
+    dy = 180.0 / a.shape[0] * KM_PER_DEG
+    cl = np.maximum(np.cos(np.radians(90.0 - (np.arange(a.shape[0]) + 0.5) * 180.0 / a.shape[0])), 0.05)[:, None]
+    gy, gx = np.gradient(b)
+    g = np.hypot(gx / (dy * cl), gy / dy)
+    t = np.clip((g - 1.5) / 3.0, 0.0, 1.0)
+    return (b + (a - b) * t * t * (3 - 2 * t)).astype(np.float32), dy
+
+
+def _filled(Zs):
+    """Closed hollows lifted onto their shelf, rim and all: cut off at the
+    isobath alone, the rim of each stayed as a dark ring (3.33)."""
+    m = _hollows(Zs)
+    if not m.any():
+        return Zs
+    r = 5
+    q = np.concatenate([m[:, -r:], m, m[:, :r]], 1)
+    k = gaussian_filter(binary_dilation(q, np.ones((3, 3)), iterations=3).astype(np.float32), 1.2)[:, r:-r]
+    k = np.clip((k - 0.15) / 0.6, 0.0, 1.0)
+    return Zs + k * (np.maximum(Zs, BREAK + 90.0) - Zs)
+
+
+def edge(Z, fine=1.0, out_shape=None):
+    """The shelf edge as shipped from 3.33: the signed distance, but never more
+    than the depth's own distance from the isobath at GENTLE_M metres a unit.
+    Both vanish on the same line. On a real slope the distance is the smaller
+    and the edge is crisp; where an epicontinental floor sinks through -180 m
+    at a metre a km the units come slowly, and the shader's fixed-width edge
+    spreads over tens of km: no line is drawn where the ground has none."""
+    h, w = out_shape or Z.shape
+    Zs, dy = _smooth(Z, fine)
+    Zs = _filled(Zs)
+    d = sdf_km(Zs)
+    dep = (Zs - BREAK) / GENTLE_M
+    s = np.where(np.abs(dep) < np.abs(d), dep, np.sign(dep) * np.abs(d))
+    # Every coast keeps a narrow shelf: the smoothing would sink a small arc
+    # island's ledge and leave its beach standing in the abyss.
+    from coast_edge import sdf_km as coast_km
+    c = coast_km(Z)[0]
+    if c.shape != s.shape:
+        fy, fx = c.shape[0] // s.shape[0], c.shape[1] // s.shape[1]
+        c = c.reshape(s.shape[0], fy, s.shape[1], fx).mean(axis=(1, 3))
+    s = np.maximum(s, c + LEDGE_KM)
+    if s.shape != (h, w):
+        s = zoom(s, (h / s.shape[0], w / s.shape[1]), order=1, mode="grid-wrap")
+    return s.astype(np.float32)
+
+
+def channel(Z, fine=1.0, out_shape=None):
+    """uint8 channel for `_w`.B: 1..255 over +/-RANGE_KM, 0 meaning no field.
+    `fine` scales the smoothing: 0.5 for today, whose floor is surveyed."""
+    s = edge(Z, fine, out_shape)
     return np.clip(np.round(128.0 + s * (127.0 / RANGE_KM)), 1, 255).astype(np.uint8)
+
+
+def bake_file(wpath):
+    """Rewrite B alone in a shipped `_w` or `_wold`; R, G and A are kept."""
+    from PIL import Image
+    from coast_edge import read_Z
+    base = os.path.basename(wpath).rsplit("_", 1)[0]
+    a = np.asarray(Image.open(wpath)).copy()
+    a[..., 2] = channel(read_Z(os.path.join(os.path.dirname(wpath), base + "_e.avif")),
+                        0.5 if base == "phan_0000" else 1.0, a.shape[:2])
+    Image.fromarray(a).save(wpath, "WEBP", lossless=True, exact=True, method=6)
+    return os.path.basename(wpath)
+
+
+if __name__ == "__main__":
+    # python3 build/shelf_edge.py [name ...]   e.g. phan_0420 (all without names)
+    from multiprocessing import Pool
+    F = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "web", "fields")
+    fs = sorted(glob.glob(os.path.join(F, "*_w.webp")) + glob.glob(os.path.join(F, "*_wold.webp")))
+    fs = [f for f in fs if "phan_0000_" not in f]            # today's is surveyed: present_coast.py
+    if sys.argv[1:]:
+        fs = [f for f in fs if os.path.basename(f).rsplit("_", 1)[0] in sys.argv[1:]]
+    with Pool(4) as p:
+        for i, n in enumerate(p.imap_unordered(bake_file, fs), 1):
+            if i % 25 == 0 or i == len(fs):
+                print("%d of %d" % (i, len(fs)), flush=True)

@@ -153,7 +153,7 @@ DATA_FILES = ("index.html", "ambient.html", "three.min.js", "timeline.json", "bo
               "plates_time.json", "plates.json", "hotspots.json", "labels.json",
               "eras.json", "life.json", "art.json", "photos.json", "updatelog.json",
               # per-keyframe plate rotations for the material-coordinate texture (H2)
-              "platerot.json",
+              "platerot.json", "platetrack.json", "slots.bin",
               # screenshots for the in-app About one-pager overlay
               "about-globe.jpg", "about-map.jpg", "about-pangaea.jpg", "about-hydro.jpg",
               # the orogen atlas (WP-10 B2): app.js fetches it at boot and enables the
@@ -284,7 +284,7 @@ if os.path.isdir(isrc):
 # set the app draws from, sheets2048/ the lean set the ambient page keeps
 # (and a constrained device takes). Under --sheet-base only the 4096 set's
 # manifest ships and both pages fetch from the base.
-for _sub in ("sheets", "sheets2048"):
+for _sub in ("sheets", "sheets2048", "sheets1024"):
     ssrc = os.path.join(WEB, _sub)
     sdst = os.path.join(SITE, _sub)
     if os.path.isdir(sdst):

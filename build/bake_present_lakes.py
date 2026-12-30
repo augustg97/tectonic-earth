@@ -203,7 +203,7 @@ def main():
     except ImportError:
         pass
     ez = Image.open(os.path.join(FIELDS, "phan_0000_e.avif")).convert("RGB").resize((W, H), Image.BILINEAR)
-    shelf = _SE.channel(dec_elev(np.asarray(ez)[..., 0].astype(np.float32) / 255.0))
+    shelf = _SE.channel(dec_elev(np.asarray(ez)[..., 0].astype(np.float32) / 255.0), 0.5)
     # G is the coast as a signed distance (coast_edge.py, 3.20); no dry basin today.
     import coast_edge as _CE
     coast = _CE.channel(_CE.read_Z(os.path.join(FIELDS, "phan_0000_e.avif")), None, enc.shape)

@@ -239,6 +239,7 @@ float gZSm=-9999.0;
    distance baked into _w.b (build/shelf_edge.py); -1 where a keyframe's file
    carries no such field. Set in main, read by oceanColour. */
 float gShelfE=-1.0;
+float gShelfS=0.0;   // 1 where the shelf ends in a real slope, 0 where the floor only sinks
 float gShelfK=99.0;   // the same distance in km, + on the shelf side
 /* THE TRENCH (3.17). Signed distance to a subduction trench's axis, km,
    positive seaward, from the alpha of each keyframe's _f (build/trench_field.py),
@@ -1390,6 +1391,9 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
     trC=1.0-smoothstep(8.0,14.0,abs(sdk));
   }
   float tC0=baseElev(uvp);
+  /* A pool of a few cells just under zero, cut off from the sea, is not in
+     the field (coast_edge.py, 3.33): there the distance is right, however far. */
+  if(sdk>0.0 && tC0<wl) trC=max(trC, smoothstep(-170.0,-90.0,tC0-wl));
   /* Blended as SIDES, both in -1..1: blended as metres, a neighbour at -10 m
      outvotes a distance of a few km at any weight under 0.9. Then in metres,
      so everything downstream reads it as ground: six metres of rise or of
@@ -2237,7 +2241,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
          one width and one strength it was a pale outline (3.28). */
       float pass=smoothstep(0.40,0.62,vnoise3(mq*150.0+3.0))*smoothstep(0.38,0.60,vnoise3(mq*41.0+13.0));
       rw*=mix(0.6,1.7,vnoise3(mq*95.0+27.0));
-      float rl=exp(-pow((gShelfK-1.1*rw)/(0.75*rw),2.0))*pass*clr*smoothstep(19.0,24.0,gSeaT)*min(1.0,9.0/rw);
+      float rl=exp(-pow((gShelfK-1.1*rw)/(0.75*rw),2.0))*pass*clr*gShelfS*smoothstep(19.0,24.0,gSeaT)*min(1.0,9.0/rw);
       c=mix(c, vec3(0.640,0.850,0.810), clamp(rl*uEpoch.z*0.44,0.0,0.6));
     }
   }
@@ -2415,7 +2419,12 @@ void main(){
     gHard=mix(gHard, 0.05, clamp(F.r*620.0/260.0, 0.0, 0.85));
   }
   if(uTect>0.5){
-    vec4 T=stkTect(wA(uv));
+    /* The belts' mask is drawn in 40 km cells and ends in stairs: the lookup
+       wanders with the crust, so its edge does too (3.33). */
+    vec3 dtk=dirFromUv(uv), mtk=matDir(dtk);
+    vec3 wtk=((vec3(vnoise3(mtk*60.0),vnoise3(mtk*60.0+17.0),vnoise3(mtk*60.0+37.0))-0.5)*70.0
+             +(vec3(vnoise3(mtk*190.0),vnoise3(mtk*190.0+17.0),vnoise3(mtk*190.0+37.0))-0.5)*30.0)/6371.0;
+    vec4 T=stkTect(wA(uvFromDir(normalize(dtk+wtk-dtk*dot(wtk,dtk)))));
     gShort=T.r;
     gArc=(1.0-T.a)*uArcK;
     float fc2=T.g*2.0-1.0, fs2=T.b*2.0-1.0;   // NOT c2/s2 -- s2 is the climate sin^2(lat)
@@ -2456,9 +2465,21 @@ void main(){
      smoothly instead of cross-fading), thresholded at one pixel. 0 in either
      file means "no field", and the palette keeps its smoothed-depth edge. */
   if(wqa.b>0.002 && wqb.b>0.002){
-    float sdk=(mix(wqa.b,wqb.b,mixf)*255.0-128.0)*(40.0/127.0);   // km, + on the shelf side
-    gShelfE=clamp(0.5+sdk/(1.3*max(fwidth(sdk),0.05)),0.0,1.0);
-    gShelfK=sdk;
+    /* 3.33: the lookup wanders a few km with the crust, so the edge has the
+       spurs and gullies of a real one between texels 20 km apart. The baked
+       number is a distance on a real slope and rises slowly on a gentle floor
+       (shelf_edge.py), so an edge 2 units wide is crisp on the one and tens of
+       km soft on the other; gShelfS says which this is. */
+    vec3 dsh=dirFromUv(uv), msh=matDir(dsh);
+    vec3 wsh=(vec3(vnoise3(msh*70.0),vnoise3(msh*70.0+19.3),vnoise3(msh*70.0+41.7))-0.5)*11.0
+            +(vec3(vnoise3(msh*210.0+7.0),vnoise3(msh*210.0+27.1),vnoise3(msh*210.0+53.9))-0.5)*5.0
+            +(vec3(vnoise3(msh*620.0+3.0),vnoise3(msh*620.0+31.1),vnoise3(msh*620.0+61.9))-0.5)*2.0;
+    wsh*=1.0/6371.0;
+    vec2 ush=uvFromDir(normalize(dsh+wsh-dsh*dot(wsh,dsh)));
+    vec4 sha=texture2D(waterA,wA(ush)), shb=texture2D(waterB,wB(ush));
+    float sdk=(mix(sha.b,shb.b,mixf)*255.0-128.0)*(40.0/127.0);   // km, + on the shelf side
+    gShelfE=smoothstep(0.0,1.0,clamp(0.5+sdk/max(1.6*fwidth(sdk),2.4),0.0,1.0));
+    gShelfK=sdk; gShelfS=smoothstep(0.25,0.70,fwidth(sdk)/max(gPxKm,1e-3));
   }
   wl = dryb>0.5 ? -2350.0 : 0.0;   // brine surface; deeper ground floods itself
   float lat=90.0-uv.y*180.0;
@@ -3934,8 +3955,14 @@ void main(){
       rock=mix(rock, vec3(0.262,0.258,0.240), gs*0.78);
       // dykes, thin and straight, only when a pixel can hold them
       if(gPxKm<4.0){
-        float dk=abs(fract(dot(mdc,normalize(vec3(0.61,0.23,-0.76)))*46.0+0.6*wq3.x)-0.5);
-        rock=mix(rock, vec3(0.300,0.285,0.262), (1.0-smoothstep(0.006,0.020,dk))*crat*0.40*(1.0-smoothstep(2.0,4.0,gPxKm)));
+        /* In swarms (3.33): one even set right across a craton was a ruler's
+           work. A swarm is a few hundred km across, fans a little, its dykes
+           unevenly spaced, each running out along its length. */
+        vec3 dax=normalize(vec3(0.61,0.23,-0.76)+(vec3(vnoise3(mdc*2.6+3.0),vnoise3(mdc*2.6+23.0),vnoise3(mdc*2.6+43.0))-0.5)*0.5);
+        float dx=dot(mdc,dax)*46.0+2.6*vnoise3(mdc*4.7+71.0)+0.10*wq3.x, di=floor(dx);
+        float dh=fract(sin(di*12.9898+4.1)*43758.5453), dk=abs(fract(dx)-0.25-0.5*dh);
+        float swm=smoothstep(0.56,0.72,vnoise3(mdc*7.5+29.0))*smoothstep(0.40,0.58,vnoise3(mdc*21.0+vec3(di*3.7)));
+        rock=mix(rock, vec3(0.300,0.285,0.262), (1.0-smoothstep(0.006,0.024,dk))*step(0.35,dh)*swm*crat*0.30*(1.0-smoothstep(2.0,4.0,gPxKm)));
       }
       // sedimentary basins: rusty sandstone, its beds outcropping as rings
       float bs=seamFbm(mdc,4.6,19.0);
@@ -4041,7 +4068,10 @@ void main(){
       gErg=erg;
       if(erg>0.01 && uErgK>0.0){
         float wlat=asin(clamp(sdir.y,-1.0,1.0));
-        float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0);
+        /* 3.33: the line bends through the sand sea, and a sand sea is not all
+           linear dunes: stretches of smooth sheet lie between the stripes. */
+        float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+(vnoise3(mdc*7.0+11.0)-0.5)*1.1+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
+        float lin=smoothstep(0.34,0.70,vnoise3(mdc*11.0+47.0)*0.65+vnoise3(mdc*37.0+7.0)*0.35);
         vec3 dT=matRot(normalize(Eax*cos(wth)+Nax*sin(wth)));   // the line, in the material frame
         vec3 dA=normalize(cross(mdc,dT));                       // across it
         float ergFine=clamp((gFineFade-0.55)*2.2,0.0,1.0);
@@ -4052,25 +4082,28 @@ void main(){
            chose twice that (?erg=2 then), so x6, the crest x1.0 and the
            normal 4.4 below are the baked pair. */
         float vc; float gc=licPair9(mdc, dT, dA, 560.0, 0.9/560.0, 0.35/560.0, vc);
-        dune=(vc-0.5)*6.0;
-        float slope=gc*3.0;
+        dune=(vc-0.5)*2.2;
+        float slope=gc*0.75;
         if(ergFine>0.01){
           /* dune octave: 5.8 km cells smeared +-5.1 cells, ridged about the
              smeared median (spread 0.064, so 0.10 is 1.5 sigma) into sharp
              crests with rounded interdunes -- a linear dune's profile. */
-          float vd; float gd=licPair13(mdc+vec3(3.1,0.0,0.0), dT, dA, 1100.0, 0.85/1100.0, 0.35/1100.0, vd);
+          /* Real ones stand 1 to 3 km apart: as fine as the pixel can carry. */
+          float df=gPxKm<0.9 ? 3600.0 : gPxKm<1.8 ? 2300.0 : 1300.0;
+          float vd; float gd=licPair13(mdc+vec3(3.1,0.0,0.0), dT, dA, df, 0.85/df, 0.35/df, vd);
           float off=(vd-0.5)/0.10;
           float crest=1.0-min(abs(off),1.0);
           float gcr=(abs(off)<1.0 ? -sign(off)*gd/0.10 : 0.0);
-          dune+=(crest-0.5)*1.0*ergFine;
-          slope+=gcr*ergFine;
+          dune+=(crest-0.5)*0.75*ergFine;
+          slope+=gcr*0.38*ergFine;
         }
-        gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK;
-        dune*=uErgK;
+        lin=mix(0.12,1.0,lin);
+        gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK*lin;
+        dune*=uErgK*lin;
       }
       vec3 ergCol=mix(vec3(0.884,0.800,0.616), vec3(0.867,0.592,0.310),
                       clamp(0.30+erg*0.95,0.0,1.0));
-      ergCol*=1.0+dune*0.20;
+      ergCol*=(1.0+dune*0.20)*(0.93+0.14*fbm3(mdc*46.0+19.0));
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
       /* PALE BASIN FLOORS (the colour round). A desert from orbit is bright
          floors between dark ranges -- the Great Basin's bajadas and playas,
@@ -4635,7 +4668,7 @@ void main(){
     col=mix(col, iceW, iced*uSnowball*0.96);
     // dry valleys: bedrock bare in the tropics where the ground is broken or the air driest
     if(z>=wl){
-      float dv=smoothstep(0.50,0.66,seamFbm(md,8.0,61.0)+0.22*smoothstep(0.12,0.40,rugC)+0.05)*(1.0-smoothstep(9.0,20.0,al+0.6*wob))*uSnowball;
+      float dv=smoothstep(0.47,0.70,seamFbm(md,8.0,61.0)+0.07*smoothstep(0.10,0.60,rugC)+0.16*(fbm3(md*64.0+9.0)-0.5)+0.06)*(1.0-smoothstep(9.0,20.0,al+0.6*wob))*uSnowball;
       col=mix(col, gBareC*mix(0.92,1.05,seamFbm(md,40.0,0.0)), dv*0.86);
       gIceA*=1.0-dv*0.8;
     }
@@ -6387,15 +6420,21 @@ void main(){
      Great Basin, Lake Eyre) with shorelines that follow the ground, and they grow,
      shrink and migrate WITH the terrain instead of being stamped discs. Rendered
      with the ocean's own water cues so they read as part of the landscape. */
-  if(z>=wl && uSchem<0.5){
+  /* (3.33: also over ground below sea level. A lake whose floor dips under zero
+     showed pale scraps of "sea" in its middle.) */
+  if((z>=wl || (wl>-1.0 && mix(wqa.r,wqb.r,mixf)>0.055)) && uSchem<0.5){
     // Break the lake field's coarse grid into a natural, geography-scale
     // coastline: warp the sample point with fractal noise at three scales --
     // broad inlets, bays, and fine crenellation -- so the waterline meanders
     // instead of tracing the pixel lattice. (The present frame's field is baked
     // from real outlines, so this mostly just dresses its edge.)
-    vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.4
-             + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1
-             + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95) * uTexel;
+    /* Rough by stretches (3.33): a shore is ragged where rock meets it and
+       runs smooth where sand does; one roughness all round read as torn
+       paper. Today's outlines are surveyed and need little of any of it. */
+    float lro=mix(0.22,1.0,smoothstep(0.36,0.66,vnoise3(sdir*34.0+5.0))), lrs=mix(0.35,1.0,clamp(uCoast.y/6.0,0.0,1.0));
+    vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.0
+             + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1*lro
+             + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
     float wenc=mix(texture2D(waterA,wA(uv+lw)).r, texture2D(waterB,wB(uv+lw)).r, mixf);
     float lakeDepth=wenc*wenc*LAKE_DMAX;
     /* A lake fills the valleys that run into it (3.32): its shore follows the
@@ -6508,6 +6547,15 @@ void main(){
          mouth, which is the one feature most lakes show from orbit. */
       float inflow=smoothstep(0.50,0.80,drain)*exp(-max(lakeDepth-7.0,0.0)/60.0);
       lakeCol=mix(lakeCol, vec3(0.200,0.215,0.130), inflow*0.55*(1.0-aridL));
+      /* AND IT IS NEVER ONE COLOUR (3.33). Waves lift silt off the shallows and
+         the wind draws it out in curling tongues; the open water is mottled by
+         what grows in it. Both are strong in a shallow or a green lake and
+         faint in a deep cold one. */
+      vec3 mlk=matDir(sdir);
+      vec3 swl=vec3(vnoise3(mlk*55.0+3.0),vnoise3(mlk*55.0+23.0),vnoise3(mlk*55.0+43.0))*0.055;
+      float silt=smoothstep(0.46,0.74,fbm3((mlk+swl)*95.0+2.0))*exp(-dEff/(kd*2.6))*(1.0-0.6*glacL);
+      lakeCol=mix(lakeCol, mix(vec3(0.265,0.330,0.255),vec3(0.420,0.430,0.350),aridL)*mix(0.9,1.1,uSeaTint), silt*0.42);
+      lakeCol*=1.0+(fbm3((mlk+swl*0.6)*38.0+17.0)-0.5)*mix(0.22,0.50,trophL);
       // flat water surface: drop the land hillshade, add a low sun sheen
       vec3 Lsl=normalize(vec3(-0.55,0.55,0.63));
       vec3 rd=sdir*540.0+vec3(uTime*0.045);
@@ -8178,8 +8226,8 @@ const SPEED=+(q.get('speed')||2), SPIN=q.has('spin')?+q.get('spin'):(REDUCED?0:0
 const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
-const SHEET_V='20261230-329', FIELD_V='20261230-329', IMAGERY_V='20261230-332';
-const DATA_V='20261230-2215';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const SHEET_V='20261230-329', FIELD_V='20261230-333', IMAGERY_V='20261230-332';
+const DATA_V='20261230-2222';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 let SHEET_DIR='sheets2048/';   // the lean set this page runs on; sheets/ (4096, the app's) if it is all the site ships
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};

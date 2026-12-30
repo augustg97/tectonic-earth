@@ -136,10 +136,41 @@ def _bridges(M, Ms):
     return out
 
 
+POOL_KM2 = 25000.0      # a sea smaller than this, cut off from the ocean...
+POOL_M = -160.0         # ...and never this deep is the raster's lowland dipping under zero
+
+
+def _pools(Z):
+    """Sea cells that are no sea (3.33): small shallow hollows below zero with
+    no way out. Each drew as a turquoise block with a beach round it."""
+    h, w = Z.shape
+    lab, n = label(Z < 0.0, structure=np.ones((3, 3), bool))
+    if not n:
+        return np.zeros((h, w), bool)
+    parent = np.arange(n + 1)
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]; i = parent[i]
+        return i
+    for y in range(h):                         # the date line
+        for d in (-1, 0, 1):
+            a, b = lab[y, 0], lab[min(max(y + d, 0), h - 1), -1]
+            if a and b:
+                parent[find(a)] = find(b)
+    root = np.array([find(i) for i in range(n + 1)])
+    lat = 90.0 - (np.arange(h) + 0.5) * 180.0 / h
+    cell = (180.0 / h * KM_PER_DEG) ** 2 * np.cos(np.radians(lat))[:, None]
+    r = root[lab]
+    area = np.bincount(r.ravel(), np.broadcast_to(cell, (h, w)).ravel(), n + 1)
+    low = np.zeros(n + 1); np.minimum.at(low, r.ravel(), Z.ravel())
+    bad = (area < POOL_KM2) & (low > POOL_M); bad[0] = False
+    return bad[r] & (lab > 0)
+
+
 def sdf_km(Z):
     """Signed distance (km, + on land) to the smoothed coast of Z (h, w; row 0
     north), with the protected features' magnitude raised. Returns (sdf, wp)."""
-    land = np.asarray(Z) >= 0.0
+    land = (np.asarray(Z) >= 0.0) | _pools(np.asarray(Z))
     F = land.astype(np.float32)
     B = _blur(F, SIGMA_KM)
     Ms = B > 0.5
@@ -258,6 +289,7 @@ def main():
         return 0
     write = "--stats" not in args
     files = sorted(glob.glob(os.path.join(FIELDS, "*_w.webp")) + glob.glob(os.path.join(FIELDS, "*_wold.webp")))
+    files = [f for f in files if "phan_0000_" not in f]      # today's is surveyed: present_coast.py
     if "--ages" in args:
         want = set()
         for a in args[args.index("--ages") + 1].split(","):

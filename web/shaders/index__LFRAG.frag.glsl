@@ -5,6 +5,17 @@ uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* The ground pyramid's window (3.32): the ground in view, seen from straight above uWinC, with uWinE and uWinN across
    it; uWin is its corner and size in radii of the Earth. uWinDraw 1: this pass lays the sheets into it. */
 uniform sampler2D tile; uniform float uTileOn, uWinDraw; uniform vec4 uWin; uniform vec3 uWinC, uWinE, uWinN;
+/* The timeline in motion (3.33). miniA and miniB are the same two pictures at a quarter the size, held for every
+   age, and stand in until the full ones are here: uFull is how far each has taken over. uPair is how far the
+   height and drift maps bound are this pair's own. */
+uniform sampler2D miniA, miniB; uniform vec2 uFull; uniform float uPair;
+/* THE CARRIED GROUND (3.33). What the finished close ground of another age had over its world picture, kept as a
+   difference, and laid over this age's picture where its plates have taken it: car0 and car1 are two such ages,
+   each seen from straight above C with E and N across it, W its corner and size, K its weight. uCarQ turns a point
+   of each plate to where that crust was then (w 2: a plate that age does not have). */
+uniform sampler2D slotT, car0, car1;
+uniform vec4 uCarW0, uCarW1, uCarK, uCarQ0[48], uCarQ1[48];
+uniform vec3 uCarC0, uCarE0, uCarN0, uCarC1, uCarE1, uCarN1;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
@@ -23,13 +34,13 @@ bool mollweideInv(vec2 p, out vec2 lonlat){
   return true;
 }
 vec2 warpAt(vec2 uv){
-  if(uWarp<0.5) return vec2(0.0);
+  if(uWarp<0.5||uPair<0.004) return vec2(0.0);
   vec3 d=texture2D(dispA,uv).rgb;
   float dE=(d.r*2.0-1.0)*V_DEG;
   float dN=(d.g*2.0-1.0)*V_DEG;
   float tlat=uv.y*180.0-90.0;
   float cl=max(cos(radians(tlat)),0.15);
-  return vec2(dE/(cl*360.0), dN/180.0);
+  return vec2(dE/(cl*360.0), dN/180.0)*uPair;
 }
 /* MAGNIFIED SHEETS ARE RESAMPLED BICUBICALLY (3.16). A stepped-down GPU
    draws the 4096 sheets from a quarter texel per pixel, so mid zoom showed a
@@ -37,8 +48,8 @@ vec2 warpAt(vec2 uv){
    range a soft blob. Catmull-Rom (nine bilinear taps) keeps the edges the bake
    drew; it fades in as the magnification passes ~1.1x, so a minified sheet
    still takes its mip chain. */
-vec4 catmullRom(sampler2D t, vec2 uv){
-  vec2 sp=uv*uSheetPx;
+vec4 catmullRom(sampler2D t, vec2 uv, vec2 px){
+  vec2 sp=uv*px;
   vec2 p1=floor(sp-0.5)+0.5;
   vec2 f=sp-p1;
   vec2 w0=f*(-0.5+f*(1.0-0.5*f));
@@ -46,7 +57,7 @@ vec4 catmullRom(sampler2D t, vec2 uv){
   vec2 w2=f*(0.5+f*(2.0-1.5*f));
   vec2 w3=f*f*(-0.5+0.5*f);
   vec2 w12=w1+w2;
-  vec2 p0=(p1-1.0)/uSheetPx, p3=(p1+2.0)/uSheetPx, p12=(p1+w2/w12)/uSheetPx;
+  vec2 p0=(p1-1.0)/px, p3=(p1+2.0)/px, p12=(p1+w2/w12)/px;
   vec4 r=texture2D(t,vec2(p0.x,p0.y))*w0.x*w0.y + texture2D(t,vec2(p12.x,p0.y))*w12.x*w0.y
         + texture2D(t,vec2(p3.x,p0.y))*w3.x*w0.y
         + texture2D(t,vec2(p0.x,p12.y))*w0.x*w12.y + texture2D(t,vec2(p12.x,p12.y))*w12.x*w12.y
@@ -55,12 +66,23 @@ vec4 catmullRom(sampler2D t, vec2 uv){
         + texture2D(t,vec2(p3.x,p3.y))*w3.x*w3.y;
   return r;
 }
-vec4 sheetTap(sampler2D t, vec2 uv, float mag){
+vec4 sheetTap(sampler2D t, vec2 uv, float mag, vec2 px){
   vec4 b=texture2D(t,uv);
   if(mag<0.01) return b;
-  vec4 c=clamp(catmullRom(t,uv),0.0,1.0);
+  vec4 c=clamp(catmullRom(t,uv,px),0.0,1.0);
   c.a=b.a;                        // the land/water flag stays the bilinear one
   return mix(b,c,mag);
+}
+vec3 turned(vec4 q, vec3 v){ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
+/* the difference the carried ground makes at p, for land (1) or sea (0) here */
+vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, float strict, float k){
+  float up=dot(p,C); if(up<0.02) return vec3(0.0);
+  vec2 q=(vec2(dot(p,E),dot(p,N))-W.xy)/W.zw;
+  float in_=smoothstep(0.0,0.05,min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)))*smoothstep(0.03,0.12,up)*k;
+  if(in_<=0.0) return vec3(0.0);
+  vec4 c=texture2D(t,q);
+  in_*=1.0-strict*abs(smoothstep(0.55,0.95,c.a)-here);          // shore that has moved since takes nothing
+  return (c.rgb-0.50196)*0.8*in_;
 }
 void main(){
   vec2 uv=vUv;
@@ -80,22 +102,35 @@ void main(){
   float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel
-  vec4 cA=sheetTap(sheetA,ua,mag), cB=sheetTap(sheetB,ub,mag);
+  vec4 cA=vec4(0.0), cB=vec4(0.0);
+  if(uFull.x>0.004) cA=sheetTap(sheetA,ua,mag,uSheetPx);
+  if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
+  if(uFull.x<0.996) cA=mix(sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)),cA,uFull.x);
+  if(uFull.y<0.996) cB=mix(sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)),cB,uFull.y);
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
      state the pixel is in NOW; blend only the sheet(s) that agree with it, and
      fall back to the plain blend where neither does (lakes, dry basins). */
   float land = h<0.0 ? 0.0 : 1.0;
+  if(uPair<0.5) land=mix(cA.a,cB.a,mixf)>0.75?1.0:0.0;        // the heights bound are another age's
   float mA = abs((cA.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;   // sheet alpha: 0.5 water, 1 land
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
   float wA=(1.0-mixf)*mA, wB=mixf*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
+  if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
+    float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo)), d=vec3(0.0);
+    int sl=int(texture2D(slotT,uv).r*255.0+0.5); float here=smoothstep(0.55,0.95,alp);
+    if(uCarK.x>0.004){ vec4 q=uCarQ0[sl]; if(q.w<1.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,turned(q,p),here,uCarK.z,uCarK.x); }
+    if(uCarK.y>0.004){ vec4 q=uCarQ1[sl]; if(q.w<1.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,turned(q,p),here,uCarK.w,uCarK.y); }
+    col=clamp(col+d,0.0,1.0);
+  }
   if(uTileOn>0.5){
     float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
     vec2 tq=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;
-    float in_=smoothstep(0.0,0.03,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)))*smoothstep(0.02,0.08,dot(p,uWinC));
+    float in_=uWinDraw>1.5?1.0:smoothstep(0.0,0.03,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)))*smoothstep(0.02,0.08,dot(p,uWinC));
+    if(uWinDraw>1.5){ vec4 tc=texture2D(tile,tq); gl_FragColor=vec4(clamp(0.50196+(tc.rgb-col)*1.25,0.0,1.0),tc.a); return; }   // the finished ground less the world picture: what is carried
     if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
   }
   if(uSchem>0.001){
