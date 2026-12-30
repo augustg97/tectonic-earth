@@ -1172,6 +1172,7 @@ function initGL(){
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
   cv.addEventListener('webglcontextlost',()=>{if(_tile){_tile.rt.dispose();_tile=null;} if(_ground){_ground.rt.dispose();_ground=null;}
+    if(_carve.cur&&_carve.cur.rt)_carve.cur.rt.dispose(); _carve.cur=null;
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars

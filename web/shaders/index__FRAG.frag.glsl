@@ -6140,7 +6140,7 @@ void main(){
          year. The rest are dry beds, drawn with the washes. */
       live=mix(1.0, mp*smoothstep(3.6,4.4,qC), dryR);
       ra=rb=vec2(dC>15.6?99.0:dC, szC*mix(0.6,1.0,live));
-      rise=mix(0.20,1.0,smoothstep(3.2,4.2,qC))*mix(0.75,1.0,uVeg);          // it comes out of the side valleys, it does not start
+      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg);          // it comes out of the side valleys, it does not start
       float hC=gCv1.b*gCv1.b*600.0;
       plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
     }
@@ -6167,7 +6167,7 @@ void main(){
       sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
       col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
       float bankK=dot(clamp((hw+0.55-dd)/max(0.3,px)+0.5,vec2(0.0),vec2(1.0)),kf)*(1.0-smoothstep(0.8,2.4,px));
-      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
          river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
@@ -6178,7 +6178,7 @@ void main(){
       float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
       float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
-      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd*live*mix(0.5,1.0,rise));
+      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
     }
   }
 

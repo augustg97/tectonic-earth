@@ -165,7 +165,13 @@ function carve(level,row,col,inp,par,opt){
   }
   // the long shape the uplift holds the land to
   // a known river carries at least what it is known to carry, also where it leaves this tile for a while and comes back
-  const gather=()=>{ area(S.rec,S.order,n,run,A); if(known)for(let i=0;i<NN;i++)if(known[i]>A[i])A[i]=known[i]; };
+  const spine=known?F():null;
+  const gather=()=>{ area(S.rec,S.order,n,run,A); if(!known)return;
+    /* only on the thread of it: of a river's cells side by side, the one that already carries the most */
+    spine.fill(0); for(let i=N;i<NN-N;i++){ if(!(known[i]>A[i]))continue; const r=S.rec[i], x=i%N; if(x<1||x>N-2||r===i)continue; let top=true;
+      for(let k=0;k<8;k++){ const j=i+OFF[k]; if(j===r||j===S.rec[r]||!known[j])continue; if(A[j]>A[i]&&S.rec[j]!==i){top=false;break;} }
+      if(top)spine[i]=known[i]; }
+    for(let i=0;i<NN;i++)if(spine[i]>A[i])A[i]=spine[i]; };
   const R=par?6:9, base=F(); for(let i=0;i<NN;i++)base[i]=z[i]; blur(base,R,t1,ltz);
   const its=o.it[L]; let n=0;
   for(let it=0;it<its;it++){
