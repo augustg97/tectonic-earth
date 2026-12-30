@@ -3741,7 +3741,11 @@ function useLite(f){
   const pyr=pyrWanted();
   if(liteMode==='auto'&&state.quality==='full'&&!pyr)return false;
   if(!(sheetReady(f.i)&&sheetReady(f.j)))return false;
-  if(pyr)return true;       // close in, moving or still: the sheets with the ground pyramid over them (3.32)
+  /* Close in, moving or still: the sheets with the ground pyramid over them
+     (3.32). Coming from playback the live shader holds the picture until the
+     pyramid covers the view, so a pause never goes soft first. */
+  if(pyr&&(globe.material===liteMat||dragging||_glide.on||_glide.zoom!==null||_pyr.rough===0&&_pyr.fresh===_pyr.key||footprintKm()>5))return true;
+  if(pyr)return false;
   if(liteMode==='on')return true;
   const texel=40030/Math.min(SHEETS.get(f.i).w,SHEETS.get(f.j).w);
   const r=footprintKm()/texel;
@@ -3814,7 +3818,7 @@ const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
 /* What the ground IS, whatever the camera does: the tile below lives as long
    as this does, the ground cache as long as this and the camera hold still. */
-function contentSig(){return groundKey()+'|w'+(_pyr?_pyr.n:0);}
+function contentSig(){return groundKey()+'|w'+(globe.material===liteMat?_pyr.n:0);}
 function groundKey(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
@@ -4069,19 +4073,20 @@ function _pyrTrim(){
 function pumpPyramid(rawMs){
   _pyr.busy=false;
   if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
-  if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full'||globe.material!==liteMat)return;
+  if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
   const v=_pyr.view; if(!v)return;
   if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
   _pyrHarvest();
   const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
   const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
   if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<3)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
-  let room=_pyr.px, left=0, n=0, first=0;
+  let room=_pyr.px, left=0, n=0, first=0, rough=0;
   for(const q of want){
-    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need)first++;
+    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
   }
-  _pyr.left=first; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
+  if(n<Math.min(_pyr.need,want.length))rough++;      // stopped short of the list
+  _pyr.left=first; _pyr.rough=_pyr.dirty?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   _pyrTrim();
 }
@@ -4108,7 +4113,8 @@ function _layTile(w,t,a){
 /* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
-  if(globe.material!==liteMat||!pyrWanted()){return;}
+  if(!pyrWanted()){_pyr.fresh='';return;}
+  { const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return; const a=SHEETS.get(f.i), b=SHEETS.get(f.j), sw=_sq.get('bicubic')==='0'?0:Math.min(a.w||SHEET_W,b.w||SHEET_W); U.sheetA.value=a.tex; U.sheetB.value=b.tex; U.uSheetPx.value.set(sw,sw/2); }
   cam.updateMatrixWorld(); globe.updateMatrixWorld();
   const v=pyrView(); if(!v)return; _pyr.view=v;
   if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
