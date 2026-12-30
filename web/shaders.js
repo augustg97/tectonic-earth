@@ -6225,7 +6225,7 @@ void main(){
       vec2 cr=carveRiv(uv+bend*0.55);
       float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
       float mq=mp*smoothstep(3.30,3.48,qC);
-      szC=mix(szC, max(szC,mz), mq);     // the mapped river keeps its mapped size
+      szC=mix(szC, max(szC,mz), mp*smoothstep(3.15,3.40,qC-0.845*mz));   // only the thread that carries it, not the brook beside it     // the mapped river keeps its mapped size
       /* Under a dry sky only a river that comes from somewhere wetter runs all
          year. The rest are dry beds, drawn with the washes. */
       live=mix(1.0, mq, dryR);
