@@ -671,7 +671,7 @@ float gRugG=0.0;           // how rugged the country is, from main()
 const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
 void groundKinds(vec3 c, float T, float h, out float w[6]){
-  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVeg*smoothstep(0.14,0.42,h);
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVeg*smoothstep(0.10,0.55,h);
   float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
@@ -680,7 +680,7 @@ vec3 groundMean(vec3 c, float T, float h){
   float w[6]; groundKinds(c,T,h,w);
   float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
   vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.35,0.70,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
 }
@@ -6066,7 +6066,7 @@ void main(){
     gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
-    float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.14,0.42,hG); vec3 cG=clamp(col,0.02,1.0);
+    float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
     col=mix(col, groundMean(cG,T,hG)*pow(cG,vec3(1.0-GEXP))*q, kG);

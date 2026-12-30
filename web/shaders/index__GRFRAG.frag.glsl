@@ -11,14 +11,14 @@ uniform sampler2D uLib, uP0, uP1, uP2;   // the pieces; T, cover, sand, ruggedne
 uniform float uVegG, uLod;
 float gRugG=0.0, gErg=0.0;
 const float GEXP=0.60;
-const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.520,0.442),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.487,0.432,0.381),vec3(0.603,0.524,0.452),vec3(0.570,0.513,0.450),vec3(0.517,0.478,0.421),vec3(0.470,0.427,0.381),vec3(0.520,0.462,0.405),vec3(0.511,0.457,0.409),vec3(0.559,0.494,0.431),vec3(0.495,0.440,0.376),vec3(0.582,0.532,0.464),vec3(0.523,0.464,0.393),vec3(0.500,0.435,0.375),vec3(0.386,0.332,0.274),vec3(0.426,0.374,0.321),vec3(0.557,0.437,0.348),vec3(0.400,0.309,0.236),vec3(0.531,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.218),vec3(0.221,0.277,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.266,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.235));
+const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.519,0.441),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.486,0.431,0.381),vec3(0.603,0.524,0.452),vec3(0.567,0.510,0.447),vec3(0.515,0.476,0.419),vec3(0.469,0.425,0.379),vec3(0.519,0.461,0.405),vec3(0.511,0.457,0.409),vec3(0.557,0.492,0.429),vec3(0.495,0.440,0.376),vec3(0.581,0.531,0.464),vec3(0.523,0.464,0.392),vec3(0.491,0.425,0.365),vec3(0.385,0.332,0.274),vec3(0.426,0.374,0.320),vec3(0.556,0.437,0.348),vec3(0.399,0.308,0.236),vec3(0.530,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.217),vec3(0.220,0.276,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.265,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.234));
 float hash3(vec3 p){ p=fract(p*0.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
 float vnoise3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
   return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
 void groundKinds(vec3 c, float T, float h, out float w[6]){
-  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVegG*smoothstep(0.14,0.42,h);
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVegG*smoothstep(0.10,0.55,h);
   float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
@@ -27,7 +27,7 @@ vec3 groundMean(vec3 c, float T, float h){
   float w[6]; groundKinds(c,T,h,w);
   float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
   vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.35,0.70,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
 }
@@ -58,6 +58,6 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
 void main(){
   vec4 a=texture2D(uP0,vUv), b=texture2D(uP1,vUv), c=texture2D(uP2,vUv);
   vec3 q=vec3(1.0);
-  if(b.a>0.5){ gRugG=a.w; gErg=a.z; q=groundTiles(c.xyz,b.rgb,a.x,a.y,uLod)/groundMean(b.rgb,a.x,a.y); }
+  if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }

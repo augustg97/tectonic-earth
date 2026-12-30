@@ -68,7 +68,7 @@ def build():
         for c,n in enumerate(row):
             q=np.load(os.path.join(RAW,n+'.npz'))['a']/1e4; v=srgb(q[:3]+0.004); nir=q[3]; red=q[0]
             nd=(nir-red)/(nir+red+1e-6); wet=nir<0.6*np.minimum(red,q[2])+0.02
-            bad=(q[0]<=0)|(nir<0.035)|(v.min(0)>0.80)
+            bad=(q[0]<=0)|(nir<0.035)|(v.min(0)>(0.80 if r<2 else 0.56))|(v.max(0)<(0.24 if r<5 else 0.14))   # sea, lakes, holes; salt and snow lie on flats, and a piece can land on a slope
             if r<5: bad|=(nd>0.33)|((q[2]>red*0.98)&(nir<0.16)&(nir>0))
             else: bad|=nir<0.10
             bad=BD(bad,iterations=3); m=~bad
