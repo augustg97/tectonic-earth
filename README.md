@@ -818,6 +818,24 @@ The cyclones of 3.29 were a formula, two smooth arms and a round eye at three si
 
 `storms()` in `CFRAG` keeps up to five alive over the era's deep water. Each takes its own cell (ids alive together never share one), heading, size, stretch and bend, is mirrored south of the equator, turns faster at its heart than at its rim, forms from its thickest cloud and comes apart from the edges in. Inside its outline the storm replaces the borrowed weather. It fades in after `loadStorms()` lands; without the atlas there are no storms. `APP.weather().storms` reports the cells loaded.
 
+### 5.26 Ground cut by water (3.31, 2026-12-30)
+
+The maps hold height every 10 km. Up to 3.30 the shader filled the gap with drawn gullies (`eroRelief`, §5.10), which read as comb strokes from close up, and the rivers were lines laid over them. Now, when a close view settles, the ground in it is carved by running water and the terrain shader draws from the result.
+
+**The carving** is `web/carve.js`: stream power (water times slope lowers a cell), silt in the hollows, creep on the slopes, and a push back toward the height the map gives. It runs on a fixed lattice of tiles in three sizes, 4.9, 2.4 and 1.2 km a cell; a child starts from the ground its parent cut and takes in the water its parent sends, so a valley is the same at every distance and in every view. The file is three things at once: the worker, the page's tile arithmetic and a node module. `node build/carve_test.js` checks it (repeatable, rivers do not climb, water gathers).
+
+**Its inputs** come from the terrain shader itself (`uCarveIn` 1 and 2, `carveInputs()`): height over the water, hardness, rain, lake depth, distance to a mapped river and its size, the relief there is to cut, noise fixed to the crust. So every age uses its own map, rock and climate, and nothing new ships.
+
+**Mapped rivers keep their course.** Their cells are a trough in the routing, at the coarsest size from the map and below that from the parent, and carry at least what they are known to carry (`known`; `carries()` turns the map's size of 0 to 3 into water, and keeps even size 0 above the 2 `RIV` a child tile needs to inherit it), also where a river leaves a tile and comes back. The shader's test for a mapped river (`mq`) starts at the same number, so change both together.
+
+**The result** is one texture of three stacked planes over the close tile's window (`_carveCompose`): slope and height change; nearest river, its water, height above it; the cell's own water, height against its surroundings, full slope. It rides on the atlas's texture unit, swapped in by `carveBind()` for the draw and out again, because the shader is at 16 samplers. `carveAt()` reads it.
+
+**Dry mountains are cut as deep as wet ones.** The water falls off with the rain, the cutting much more slowly (`K`, with `rw`): the rain is rare there, and nothing holds the slope when it comes.
+
+**What is drawn from it:** the light and height (the drawn gullies step back by `1-gCv`), rivers where the water runs, floodplains as wide as the low ground beside them, side valleys (darker and greener in the wet, pale washes in the dry), rock on steep faces. Under a dry sky only a mapped river runs all year; the rest are dry beds. Before land plants a floodplain is bare sand.
+
+**Order of work** (`pumpCarve`): 150 ms after the view rests, the middle size over the view, then the fine size, then the margin, then the close tile. Up to six workers. `?carve=0` turns it off; `?cvN= ?cvH= ?cvF= ?cvS=` scale light, height, floodplains and side valleys; `APP.carve()` reports. The world sheets are not carved: from far off the picture is as it was.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1743,6 +1761,14 @@ The daylight pass multiplies the terrain's colour by about 1.2 in linear light a
 
 ### 7.101 A sine hash of a large number is a different number on every machine
 `fract(sin(n*12.9898)*43758.5)` with n in the hundreds loses its last bits to 32-bit rounding, and the 43758 multiplies them into a new value. Two graphics cards, or the shader and a script that copies it, then place a storm on different oceans. `shash` in `CFRAG` uses plain arithmetic on a small number; use it for anything that must agree outside one frame on one card.
+
+### 7.102 A river that leaves a tile and comes back is two rivers
+
+The carving works tile by tile, and a tile's rim lets water out. A river that wanders over the rim and back lost all its water there, and the Nile was drawn in two halves. Known rivers now carry a floor (`known` in `carve.js`) from the map or the parent tile. Any later change to the routing has to keep it.
+
+### 7.103 `wl` jumps by 2,350 m at the edge of a dry basin
+
+`wl` is the water level the shader draws against, and inside a basin below the sea (Qattara, the drained Mediterranean) it is -2350. Height over the water is therefore a cliff at the basin's outline. Anything that needs slopes has to use the map's own height there, as the carving's inputs do.
 
 ## 8. Sources
 

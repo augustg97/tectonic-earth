@@ -358,7 +358,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-0916';
+const DATA_V='20261230-2030';
 const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1046,6 +1046,8 @@ function initGL(){
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
+    uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
+    uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
     uShore:{value:new THREE.Vector4(+(_sq.get('shore')??1),+(_sq.get('beach')??1),+(_sq.get('lake')??1),+(_sq.get('shaa')??1))},   // the shore (3.20): nearshore water, beach and fringe, lakes, the waterline's antialiasing; 0 = the 3.19 drawing
     uDrown:{value:new THREE.Vector4(+(_sq.get('fjord')??1),+(_sq.get('ria')??1),0,+(_sq.get('drdbg')??0))},   // drowned valleys (3.22): fjords, rias (0 off); z how glacial the age is, set with the climate
@@ -1170,6 +1172,7 @@ function initGL(){
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
   cv.addEventListener('webglcontextlost',()=>{if(_tile){_tile.rt.dispose();_tile=null;} if(_ground){_ground.rt.dispose();_ground=null;}
+    if(_carve.cur&&_carve.cur.rt)_carve.cur.rt.dispose(); _carve.cur=null;
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -3798,14 +3801,15 @@ const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
 /* What the ground IS, whatever the camera does: the tile below lives as long
    as this does, the ground cache as long as this and the camera hold still. */
-function contentSig(){
+function contentSig(){return groundKey()+'|cv'+(CARVE_ON&&_carve?_carve.ver:0);}
+function groundKey(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
-             u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
+             u.dispA,u.plateA,u.stkA,u.stkB,_carveKept?{value:_carveKept[0]}:u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
-          u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
+          u.mixf.value,u.uDisp.value,_carveKept?_carveKept[1]:u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
 function groundSig(){
@@ -3879,14 +3883,14 @@ function tileServes(){
   if(!TILE_ON||!tileLive()||footprintKm()*2.5<_tile.km)return false;
   const w=viewWindow(); return !!w&&tileCovers(w,_tile)>0.86;
 }
-function tileTarget(w){
+function tileTarget(w,win){
   const px=footprintKm(), cl=Math.cos((w.cv-0.5)*Math.PI);
   if(w.v<0.035||w.v+w.dv>0.965||cl<0.12)return null;
-  const du=Math.min(1,w.du*TILE_MARGIN), v0=Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
+  const du=win?win.du:Math.min(1,w.du*TILE_MARGIN), v0=win?win.v:Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=win?win.v+win.dv:Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
   const W=du*40030*cl, H=(v1-v0)*20015, cap=Math.min(4096,renderer.capabilities.maxTextureSize);
   const km=Math.max(px*0.95,W/cap,H/cap,Math.sqrt(W*H/TILE_MAX_PX));
   if(km>0.62*SHEET_TEXEL_KM)return null;      // the sheets are nearly as good
-  return {u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
+  return {u:win?win.u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
 }
 /* A strip of the tile, if this view wants one. Runs after the frame is drawn. */
 function pumpTile(){
@@ -3896,11 +3900,12 @@ function pumpTile(){
      performance.now()-(loop._sigAt||0)<TILE_REST_MS)return;
   if(refineWanted()&&!(_ground&&_ground.active&&_ground.fine>=REFINE_STRIPS))return;   // the picture on screen first
   const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return;
+  if(carvePending()){_tileBusy=_refineBusy=true;return;}     // the ground is still being cut: draw it once
   const sig=contentSig(), w=viewWindow(); if(!w)return;
   let t=_tile;
   if(t&&t.sig===sig&&t.ready&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5)return;
   if(!(t&&!t.ready&&t.sig===sig&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5&&t.km>footprintKm()*0.5)){
-    const g=tileTarget(w); if(!g)return;
+    const g=tileTarget(w,carveWindow(w)); if(!g)return;
     if(!t||t.w!==g.W||t.h!==g.H){
       if(t)t.rt.dispose();
       const rt=new THREE.WebGLRenderTarget(g.W,g.H,{depthBuffer:false,stencilBuffer:false}), x=rt.texture;
@@ -3913,27 +3918,176 @@ function pumpTile(){
   }
   _tileStrip(t); _tileBusy=!t.ready; if(_tileBusy)_refineBusy=true;
 }
-function _tileStrip(t){
-  const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value], rt=t.rt, W=t.win;
+/* Draw the ground of an equirect window through the terrain material, flat and
+   unlit by the globe, into `rt`: the close tile's strips and the carving's
+   inputs both come from here. `scissor` is [y0,rows] or null for all of it. */
+function drawWindow(rt,W,scissor,last){
+  const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
   const kids=[globe,atmo,starfield,clouds,mapClouds,mapMesh], vis=kids.map(o=>o.visible);
   for(const o of kids)o.visible=false; mapMesh.visible=true;
   const pm=mapMesh.material, ps=mapMesh.scale.clone(), pp=mapMesh.position.clone(); mapMesh.material=mat; mapMesh.scale.set(1,1,1);
   orthoCam.left=W.u-0.5;orthoCam.right=W.u+W.du-0.5;orthoCam.bottom=W.v-0.5;orthoCam.top=W.v+W.dv-0.5;orthoCam.updateProjectionMatrix();
   orthoCam.layers.enableAll();
-  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips), prev=renderer.getRenderTarget(), ac=renderer.autoClear;
-  rt.scissorTest=true; rt.scissor.set(0,y0,t.w,y1-y0); rt.viewport.set(0,0,t.w,t.h);
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear;
+  rt.scissorTest=!!scissor; if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(0,0,rt.width,rt.height);
   renderer.setRenderTarget(rt); renderer.autoClear=false; renderer.clear();
   const wraps=[-1,0,1].filter(k=>W.u<k+1&&W.u+W.du>k);      // the window may cross the date line
-  wraps.forEach((k,i)=>{rt.texture.generateMipmaps=(t.row===t.strips-1&&i===wraps.length-1); mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
+  wraps.forEach((k,i)=>{rt.texture.generateMipmaps=!!last&&i===wraps.length-1; mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
   rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
   u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
+}
+function _tileStrip(t){
+  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips);
+  carveBind(true); drawWindow(t.rt,t.win,[y0,y1-y0],t.row===t.strips-1); carveBind(false);
   if(++t.row>=t.strips)t.ready=true;
+}
+/* The carving's inputs over a window, as 8 floats a cell in two planes. */
+let _carveRT=null;
+function carveInputs(win,w,h,km){
+  if(!_carveRT||_carveRT.width!==w||_carveRT.height!==h){
+    if(_carveRT)_carveRT.dispose();
+    _carveRT=new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false});
+  }
+  const u=mat.uniforms, out=new Float32Array(w*h*8); u.uCarveKm.value=km;
+  for(const k of [1,2]){
+    u.uCarveIn.value=k; drawWindow(_carveRT,win,null,false);
+    renderer.readRenderTargetPixels(_carveRT,0,0,w,h,out.subarray((k-1)*w*h*4,k*w*h*4));
+  }
+  u.uCarveIn.value=0;
+  return out;
+}
+/* ================= CARVED GROUND (3.31) =================
+   When a close view has settled, the ground in it is cut by running water, tile
+   by tile, in workers (carve.js), and the terrain shader draws from the result:
+   ridges, side valleys, rivers in their floodplains. Coarse tiles first, each
+   handing its ground to its children. The tiles are fixed to the planet, so a
+   view gets the same valleys however it is reached. They are laid together in
+   one texture over the window the close tile covers. ?carve=0 is off. */
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_REST_MS=150, CARVE_V='20261230-331';   // bump it with carve.js
+const CARVE_WORKERS=Math.max(1,Math.min(6,(navigator.hardwareConcurrency||4)-1)), CARVE_KEEP=260, CARVE_NEAR=110;
+const _carve={ver:0,key:'',tiles:new Map(),cur:null,pool:[],jobs:new Map(),n:0,clock:0,failed:false,ms:0};
+let _carveMat=null,_carveScene=null,_carveQuad=null,_carveCam=null,_carveKept=null;
+function carveEligible(){
+  return CARVE_ON&&!_carve.failed&&state.view==='globe'&&!state.playing&&!_scrubbing&&_bakeJob===null&&
+    !(state.layers.rotate&&state.spin>0)&&_surface.mode==='full'&&globe.material!==previewMat&&state.shade!=='schem'&&
+    renderer.capabilities.isWebGL2&&footprintKm()<0.62*SHEET_TEXEL_KM;
+}
+/* The finest cells the picture can show, held to as many tiles as a machine can cut in a few seconds. */
+function carveLevel(w){const px=footprintKm(); if(px>5)return 1; return px>3.1||_carveWant(3,w,w.cu,w.cv).length>CARVE_NEAR?2:3;}
+/* The window the carved ground covers, while it covers the view. */
+function carveWindow(w){const c=_carve.cur; return carveEligible()&&c&&c.done&&c.key===_carve.key&&tileCovers(w,{win:c.win})>=0.999?c.win:null;}
+function carvePending(){const c=_carve.cur; return carveEligible()&&!!c&&!c.done;}
+/* Put the carved ground on the atlas's texture unit for one draw, and take it off again. */
+function carveBind(on){
+  const u=mat.uniforms, c=_carve.cur;
+  if(on){
+    if(_carveKept||!c||!c.shown||!c.rt||state.view!=='globe'||c.key!==groundKey())return;
+    _carveKept=[u.uAtlas.value,u.uAtlasOn.value];
+    u.uAtlas.value=c.rt.texture; u.uAtlasOn.value=0; u.uCarveOn.value=1; u.uCarveWin.value.set(c.win.u,c.win.v,c.win.du,c.win.dv);
+  }else if(_carveKept){ [u.uAtlas.value,u.uAtlasOn.value]=_carveKept; _carveKept=null; u.uCarveOn.value=0; }
+}
+function _carveDrop(t){if(t.tex)t.tex.dispose();t.tex=null;}
+function _carveClear(){for(const t of _carve.tiles.values())_carveDrop(t);_carve.tiles.clear();}
+function _carveWorker(){
+  const w=new Worker('carve.js?v='+CARVE_V); w.busy=0;
+  w.onmessage=e=>{ w.busy=0; const q=e.data, t=_carve.jobs.get(q.id); _carve.jobs.delete(q.id); if(!t||t.key!==_carve.key)return;
+    t.px=q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=2; };
+  w.onerror=e=>{ console.warn('carve worker',e&&e.message); _carve.failed=true; };
+  return w;
+}
+/* The tiles of one level that a window touches, nearest the view's centre first. */
+function _carveWant(level,win,cu,cv){
+  const C=TectonicCarve, out=[], R=C.rows(level), e=0.02, r0=Math.max(0,Math.floor(win.v*R-e)), r1=Math.min(R-1,Math.floor((win.v+win.dv)*R+e));
+  for(let r=r0;r<=r1;r++){ const nc=C.cols(level,r), c0=Math.floor(win.u*nc-e), c1=Math.min(c0+nc-1,Math.floor((win.u+win.du)*nc+e));
+    for(let c=c0;c<=c1;c++){ const du=(c+0.5)/nc-cu, dv=(r+0.5)/R-cv; out.push({level,r,c:((c%nc)+nc)%nc,q:Math.hypot(du*2*Math.cos((cv-0.5)*Math.PI),dv)}); } }
+  return out.sort((a,b)=>a.q-b.q);
+}
+/* Move one tile along: its parent, its inputs, its turn in a worker. True when it is there. */
+function _carveNeed(level,r,c,budget){
+  const id=level+'_'+r+'_'+c; let t=_carve.tiles.get(id);
+  if(!t){t={id,level,r,c,key:_carve.key,state:0,used:0,tex:null,px:null,par:null};_carve.tiles.set(id,t);}
+  t.used=++_carve.clock;
+  if(t.state===2)return true;
+  if(t.state===1)return false;
+  const p=TectonicCarve.parentOf(level,r,c); if(p&&!_carveNeed(p[0],p[1],p[2],budget))return false;
+  const w=_carve.pool.find(x=>!x.busy); if(!w||performance.now()>budget.until&&budget.n>0)return false;
+  const C=TectonicCarve, inp=carveInputs(C.tileWin(level,r,c),C.N,C.N,C.cellKm(level)); budget.n++;
+  let land=false; for(let i=0;i<inp.length/2;i+=4)if(inp[i]>0){land=true;break;}
+  if(!land&&level>1){t.state=2;t.px=null;return true;}   // open sea
+  const par=p?_carve.tiles.get(p.join('_')).par:null; if(p&&!par){t.state=2;t.px=null;return true;}
+  t.state=1; w.busy=1; const n=++_carve.n; _carve.jobs.set(n,t);
+  w.postMessage({id:n,level,row:r,col:c,inp,par},[inp.buffer]);
+  return false;
+}
+function pumpCarve(){
+  if(!carveEligible()||dragging)return;
+  if(performance.now()-(loop._sigAt||0)<CARVE_REST_MS)return;
+  const key=groundKey(), w=viewWindow(); if(!w)return;
+  if(key!==_carve.key){_carveClear();_carve.key=key;_carve.jobs.clear();}
+  const level=carveLevel(w); let c=_carve.cur;
+  if(!(c&&c.key===key&&c.level===level&&tileCovers(w,{win:c.win})>=0.999)){
+    const g=tileTarget(w); if(!g)return;
+    const rt=c&&c.rt; c=_carve.cur={key,level,win:{u:g.u,v:g.v,du:g.du,dv:g.dv},view:w,rt,shown:false,done:false,t0:performance.now()};
+    /* Coarse valleys over the view, then the fine ones, then the margin round it. */
+    c.stage=0; c.stages=[]; if(level>2)c.stages.push([2,_carveWant(2,w,w.cu,w.cv)]);
+    c.stages.push([level,_carveWant(level,w,w.cu,w.cv)],[level,_carveWant(level,c.win,w.cu,w.cv)]);
+  }
+  if(c.done)return;
+  while(_carve.pool.length<CARVE_WORKERS)_carve.pool.push(_carveWorker());
+  const budget={until:performance.now()+9,n:0}; let left=0;
+  for(const q of c.stages[c.stage][1])if(!_carveNeed(q.level,q.r,q.c,budget))left++;
+  if(!left){
+    _carveCompose(c,c.stages[c.stage][0]);
+    if(c.stage===0)c.first=performance.now()-c.t0;
+    if(++c.stage<c.stages.length){c.shown=true;_carve.ver++;} else {c.done=true;_carve.ms=performance.now()-c.t0;_carveTrim();}
+  }
+  _refineBusy=true;
+}
+function _carveTrim(){
+  if(_carve.tiles.size<=CARVE_KEEP)return;
+  for(const t of [..._carve.tiles.values()].sort((a,b)=>a.used-b.used).slice(0,_carve.tiles.size-CARVE_KEEP)){ if(t.state!==2)continue; _carveDrop(t); _carve.tiles.delete(t.id); }
+}
+/* Lay the tiles over the window, coarse under fine, each faded into the last across the cells they share. */
+function _carveCompose(c,top){
+  const C=TectonicCarve, km=C.cellKm(c.level), cl=Math.cos((c.win.v+c.win.dv/2-0.5)*Math.PI), mx=Math.min(8192,renderer.capabilities.maxTextureSize);
+  const W=Math.min(4096,mx,Math.round(c.win.du*40030*cl/km)), H=Math.min(Math.floor(mx/3),2048,Math.round(c.win.dv*20015/km));
+  if(!_carveMat){
+    _carveMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},k:{value:0}},
+      vertexShader:'uniform vec4 rect;varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4((rect.xy+uv*rect.zw)*2.0-1.0,0.0,1.0);}',
+      fragmentShader:'precision highp float;uniform sampler2D tex;uniform float k;varying vec2 vUv;const float N='+C.N+'.0;'+
+        'void main(){vec2 p=clamp(vUv*N,0.5,N-0.5);vec2 e=min(vUv,1.0-vUv)*N;float a=smoothstep(6.0,58.0,e.x)*smoothstep(6.0,58.0,e.y);'+
+        'gl_FragColor=vec4(texture2D(tex,vec2(p.x/N,(p.y+k*N)/(3.0*N))).rgb,a);}'});
+    _carveScene=new THREE.Scene(); _carveQuad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),_carveMat); _carveQuad.frustumCulled=false; _carveScene.add(_carveQuad);
+    _carveCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
+  }
+  if(!c.rt||c.rt.width!==W||c.rt.height!==3*H){
+    if(c.rt)c.rt.dispose();
+    c.rt=new THREE.WebGLRenderTarget(W,3*H,{depthBuffer:false,stencilBuffer:false}); const x=c.rt.texture;
+    x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
+  }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), rt=c.rt, u=_carveMat.uniforms;
+  renderer.autoClear=false; rt.scissorTest=false; rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(rt); renderer.setClearColor(0x808080,0); renderer.clear();
+  const list=[]; for(let L=1;L<=top;L++)list.push(..._carveWant(L,c.win,0,0).sort((a,b)=>a.r-b.r||a.c-b.c));
+  for(const q of list){
+    const t=_carve.tiles.get(q.level+'_'+q.r+'_'+q.c); if(!t||t.state!==2||!t.px)continue;
+    if(!t.tex){t.tex=new THREE.DataTexture(t.px,C.N,3*C.N,THREE.RGBAFormat);t.tex.minFilter=t.tex.magFilter=THREE.LinearFilter;t.tex.needsUpdate=true;}
+    const w=C.tileWin(q.level,q.r,q.c); let x=w.u-c.win.u; x-=Math.floor(x+w.du);      // the copy that starts just left of the window or inside it
+    u.tex.value=t.tex;
+    for(let k=0;k<3;k++){
+      rt.viewport.set(0,k*H,W,H); renderer.setRenderTarget(rt); u.k.value=k;
+      for(let m=x;m<c.win.du;m+=1){u.rect.value.set(m/c.win.du,(w.v-c.win.v)/c.win.dv,w.du/c.win.du,w.dv/c.win.dv); renderer.render(_carveScene,_carveCam);}
+    }
+  }
+  rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca);
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
 function drawScene(camera,weather){
+  carveBind(true); try{return _drawScene(camera,weather);}finally{carveBind(false);}
+}
+function _drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
   const cacheable=GROUND_ON&&(weather||fine||_tileBusy)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
                   !(state.layers.rotate&&state.spin>0)&&globe.material!==previewMat;
@@ -4352,7 +4506,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    drawScene(cam,weatherMoving); pumpTile();
+    drawScene(cam,weatherMoving); pumpCarve(); pumpTile();
   }else{
     layoutMap();
     drawScene(orthoCam,weatherMoving);
@@ -4960,6 +5114,9 @@ function buildLegend(){
                         ground:_ground?{active:!!_ground.active,full:_ground.full,strips:_ground.strips}:null,
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},
                         extraMB:Math.round(_extraBytes/1048576)};},
+              carveInputs,
+              carve(){const c=_carve.cur; return {on:CARVE_ON,failed:_carve.failed,shown:!!c&&c.shown,done:!!c&&c.done,level:c?c.level:0,stage:c?c.stage:0,view:!!c&&c.stage>=c.stages.length-1,want:c?c.stages.map(q=>q[1].length):[],first:c?Math.round(c.first||0):0,
+                       ready:[..._carve.tiles.values()].filter(t=>t.state===2).length,ms:Math.round(_carve.ms),size:c&&c.rt?[c.rt.width,c.rt.height]:null,workers:_carve.pool.length,live:!!c&&c.key===groundKey()};},
               tile(){return _tile?{ready:_tile.ready,live:tileLive(),serves:tileServes(),w:_tile.w,h:_tile.h,km:_tile.km,win:_tile.win,row:_tile.row,strips:_tile.strips,n:_tileCount}:null;},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
