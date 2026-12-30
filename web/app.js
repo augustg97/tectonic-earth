@@ -1046,6 +1046,7 @@ function initGL(){
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
+    uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.85),+(_sq.get('grP')??0.55),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
     uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
     uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
@@ -3921,7 +3922,7 @@ function pumpTile(){
 /* Draw the ground of an equirect window through the terrain material, flat and
    unlit by the globe, into `rt`: the close tile's strips and the carving's
    inputs both come from here. `scissor` is [y0,rows] or null for all of it. */
-function drawWindow(rt,W,scissor,last){
+function drawWindow(rt,W,scissor,last,part){
   const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
   const kids=[globe,atmo,starfield,clouds,mapClouds,mapMesh], vis=kids.map(o=>o.visible);
@@ -3930,11 +3931,11 @@ function drawWindow(rt,W,scissor,last){
   orthoCam.left=W.u-0.5;orthoCam.right=W.u+W.du-0.5;orthoCam.bottom=W.v-0.5;orthoCam.top=W.v+W.dv-0.5;orthoCam.updateProjectionMatrix();
   orthoCam.layers.enableAll();
   const prev=renderer.getRenderTarget(), ac=renderer.autoClear;
-  rt.scissorTest=!!scissor; if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(0,0,rt.width,rt.height);
+  rt.scissorTest=!!(scissor||part); if(part)rt.scissor.set(...part); else if(scissor)rt.scissor.set(0,scissor[0],rt.width,scissor[1]); rt.viewport.set(...(part||[0,0,rt.width,rt.height]));
   renderer.setRenderTarget(rt); renderer.autoClear=false; renderer.clear();
   const wraps=[-1,0,1].filter(k=>W.u<k+1&&W.u+W.du>k);      // the window may cross the date line
   wraps.forEach((k,i)=>{rt.texture.generateMipmaps=!!last&&i===wraps.length-1; mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
-  rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  rt.scissorTest=false; rt.viewport.set(0,0,rt.width,rt.height); renderer.setRenderTarget(prev); renderer.autoClear=ac;
   mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
   u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
 }
@@ -4052,7 +4053,7 @@ function _carveTrim(){
 /* Lay the tiles over the window, coarse under fine, each faded into the last across the cells they share. */
 function _carveCompose(c,top){
   const C=TectonicCarve, km=C.cellKm(c.level), cl=Math.cos((c.win.v+c.win.dv/2-0.5)*Math.PI), mx=Math.min(8192,renderer.capabilities.maxTextureSize);
-  const W=Math.min(4096,mx,Math.round(c.win.du*40030*cl/km)), H=Math.min(Math.floor(mx/3),2048,Math.round(c.win.dv*20015/km));
+  const W=Math.min(4096,mx,Math.round(c.win.du*40030*cl/km)), H=Math.min(Math.floor(mx/4),2048,Math.round(c.win.dv*20015/km));
   if(!_carveMat){
     _carveMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},k:{value:0}},
       vertexShader:'uniform vec4 rect;varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4((rect.xy+uv*rect.zw)*2.0-1.0,0.0,1.0);}',
@@ -4062,13 +4063,13 @@ function _carveCompose(c,top){
     _carveScene=new THREE.Scene(); _carveQuad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),_carveMat); _carveQuad.frustumCulled=false; _carveScene.add(_carveQuad);
     _carveCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   }
-  if(!c.rt||c.rt.width!==W||c.rt.height!==3*H){
+  if(!c.rt||c.rt.width!==W||c.rt.height!==4*H){
     if(c.rt)c.rt.dispose();
-    c.rt=new THREE.WebGLRenderTarget(W,3*H,{depthBuffer:false,stencilBuffer:false}); const x=c.rt.texture;
+    c.rt=new THREE.WebGLRenderTarget(W,4*H,{depthBuffer:false,stencilBuffer:false}); const x=c.rt.texture;
     x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
   }
   const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), rt=c.rt, u=_carveMat.uniforms;
-  renderer.autoClear=false; rt.scissorTest=false; rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(rt); renderer.setClearColor(0x808080,0); renderer.clear();
+  renderer.autoClear=false; rt.scissorTest=false; rt.viewport.set(0,0,W,4*H); renderer.setRenderTarget(rt); renderer.setClearColor(0x808080,0); renderer.clear();
   const list=[]; for(let L=1;L<=top;L++)list.push(..._carveWant(L,c.win,0,0).sort((a,b)=>a.r-b.r||a.c-b.c));
   for(const q of list){
     const t=_carve.tiles.get(q.level+'_'+q.r+'_'+q.c); if(!t||t.state!==2||!t.px)continue;
@@ -4080,7 +4081,32 @@ function _carveCompose(c,top){
       for(let m=x;m<c.win.du;m+=1){u.rect.value.set(m/c.win.du,(w.v-c.win.v)/c.win.dv,w.du/c.win.du,w.dv/c.win.dv); renderer.render(_carveScene,_carveCam);}
     }
   }
-  rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca);
+  rt.viewport.set(0,0,W,4*H); renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca);
+  _groundPlane(c,W,H);
+}
+/* The fourth plane: the real ground of 3.32, laid over the same window by the
+   terrain shader itself (uCarveIn 3), which has the pieces on the atlas's unit
+   for that one draw. Without them the plane says "no change". */
+let _groundTex=null;
+if(+(_sq.get('ground')??1)>0){
+  fetch('imagery/ground.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error('ground.webp '+r.status);return r.blob();})
+    .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})).then(bm=>{
+      const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+      t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; _groundTex=t; _carve.key='';
+    }).catch(e=>console.warn('ground pieces',e.message));
+}
+function _groundPlane(c,W,H){
+  const u=mat.uniforms, keep=[u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveKm.value];
+  u.uAtlasOn.value=0; u.uCarveOn.value=0;
+  if(_groundTex){
+    u.uAtlas.value=_groundTex; u.uCarveIn.value=3; u.uCarveKm.value=c.win.dv*20015/H;
+    drawWindow(c.rt,c.win,null,false,[0,3*H,W,H]); u.uCarveIn.value=0; c.ground=true;
+  }else{
+    const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), prev=renderer.getRenderTarget();
+    c.rt.scissorTest=true; c.rt.scissor.set(0,3*H,W,H); renderer.setRenderTarget(c.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear();
+    c.rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.setClearColor(cc,ca); c.ground=false;
+  }
+  [u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveKm.value]=keep;
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */

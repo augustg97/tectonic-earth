@@ -150,12 +150,12 @@ uniform float uShow;
    uCarveKm is the cell size, which sets the finest noise the cells can hold. */
 uniform float uCarveIn, uCarveKm;
 /* The carved ground over the view, in place of the orogen atlas on the same
-   texture unit (there are sixteen): three planes stacked, plane 0 lowest.
+   texture unit (there are sixteen): four planes stacked, plane 0 lowest; the fourth is the real ground (3.32).
    uCarveWin is its window in sheet coordinates. gCv is how far it covers this pixel. */
 uniform float uCarveOn;
 uniform vec4 uCarveWin;
 uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
-float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0);
+float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5);
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
    enters the shading normal at (?eroN=), z the share of the sub-grid octaves
@@ -698,14 +698,15 @@ void carveAt(vec2 uv){
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
   if(t.x<0.0||t.x>1.0||t.y<0.0||t.y>1.0) return;
   vec2 rim=min(t,1.0-t);
-  t.y=clamp(t.y,0.002,0.998)/3.0;
+  t.y=clamp(t.y,0.002,0.998)/4.0;
   vec4 a=texture2D(uAtlas,t);
   gCv=a.a*smoothstep(0.0,0.03,min(rim.x,rim.y)); if(gCv<0.004) return;
-  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/3.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/3.0)).rgb;
+  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)).rgb;
+  gCvG=texture2D(uAtlas,t+vec2(0.0,3.0/4.0)).rgb;
 }
 /* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
 vec2 carveRiv(vec2 uv){
-  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/3.0;
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/4.0;
   vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
 }
 float cvS(float c, float m){ float q=(c*255.0-127.5)/127.5; q=abs(q)<0.006?0.0:q; return sign(q)*q*q*m; }
@@ -744,6 +745,56 @@ float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453)
 float rwt(float t, float m){ float d=(t-m)*(1.0/900.0); return 1.0/(1.0+d*d); }
 uniform sampler2D uNz;
 /*@vnoise*/
+/* REAL GROUND (3.32). uAtlas holds, for the pass uCarveIn 3, thirty-six pieces
+   of the real world 256 km wide seen by Sentinel-2 (build/ground_atlas.py):
+   rows from the bottom sand, hot rock, rugged dry land, cold dry land, red
+   semi-arid land, plants. The ground is tiled from them: the crust is strewn
+   with points about 90 km apart, each laying down a piece turned its own way,
+   and where pieces meet the stronger one wins along a ragged line.
+   GM is each piece's own colour. */
+uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
+float gRugG=0.0;           // how rugged the country is, from main()
+const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
+const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.520,0.442),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.487,0.432,0.381),vec3(0.603,0.524,0.452),vec3(0.570,0.513,0.450),vec3(0.517,0.478,0.421),vec3(0.470,0.427,0.381),vec3(0.520,0.462,0.405),vec3(0.511,0.457,0.409),vec3(0.559,0.494,0.431),vec3(0.495,0.440,0.376),vec3(0.582,0.532,0.464),vec3(0.523,0.464,0.393),vec3(0.500,0.435,0.375),vec3(0.386,0.332,0.274),vec3(0.426,0.374,0.321),vec3(0.557,0.437,0.348),vec3(0.400,0.309,0.236),vec3(0.531,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.218),vec3(0.221,0.277,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.266,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.235));
+/* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
+void groundKinds(vec3 c, float T, float h, out float w[6]){
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVeg*smoothstep(0.14,0.42,h);
+  float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
+  w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
+}
+/* The satellite's mean colour for this mixture, to the power GEXP. */
+vec3 groundMean(vec3 c, float T, float h){
+  float w[6]; groundKinds(c,T,h,w);
+  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
+  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.35,0.70,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
+  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+}
+vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
+  float w[6]; groundKinds(c,T,h,w);
+  vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
+  wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  const float S=92.0; vec3 p=mk/S, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
+  for(int i=0;i<27;i++){
+    vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.05; if(g<=0.0)continue; g*=g; g*=g;
+    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
+    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
+    float col=floor(z);
+    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
+    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+    float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.20;
+    u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
+    int ix=row*6+int(col);
+    vec3 t=texture2DLodEXT(uAtlas,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
+    t*=pow(GM[ix],vec3(GEXP-1.0));
+    acc+=t*g; sum+=g;
+  }
+  return acc/sum;
+}
 float fbm3(vec3 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*vnoise3(p); p*=2.07; a*=0.5; } return s; }
 /* Band-limited fractal for the abyssal fabric. Marine geophysics describes sea
    floor roughness with a von Karman model -- a power-law spectrum, i.e. a
@@ -3394,7 +3445,7 @@ void main(){
     gSeaRiv=max(clamp((Rf-0.16)/0.55,0.0,1.0), z<wl ? 0.85*smoothstep(0.62,0.90,landRing) : 0.0);
     gSeaRing=landRing;
   }
-  if(uCarveIn>0.5){
+  if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
     vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
@@ -6115,6 +6166,22 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=clamp(0.90+(shade-0.90)*2.00,0.05,1.5);
+  /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
+     drawn toward what Sentinel-2 sees on ground of the same kind: always its
+     mean, and close up the pieces themselves (groundTiles, laid down once per
+     view in the carving's fourth plane). */
+  gRugG=rugC;
+  if(uCarveIn>2.5){
+    float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
+    vec3 q=z<wl?vec3(1.0):groundTiles(matDir(sdir)*6371.0,cG,T,hG,max(log2(uCarveKm/0.667),0.0))/groundMean(cG,T,hG);
+    gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0); return;
+  }
+  if(z>=wl && uSchem<0.5 && uGround.x>0.5){
+    float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.14,0.42,hG); vec3 cG=clamp(col,0.02,1.0);
+    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
+    float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
+    col=mix(col, groundMean(cG,T,hG)*pow(cG,vec3(1.0-GEXP))*q, kG);
+  }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
 
