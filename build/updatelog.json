@@ -2,6 +2,22 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.32.1",
+   "date": "30 December 2026",
+   "title": "No old ground on a turning globe",
+   "summary": "Turning the zoomed-out globe no longer leaves patches of old ground behind.",
+   "sections": [
+    {
+     "name": "Moving around",
+     "items": [
+      "When you turned the zoomed-out globe, tiles of the view you had just left stayed on screen in the wrong place. They are gone.",
+      "The whole planet is now drawn in the background within a few seconds of settling on an age, so a turn of the globe meets finished ground.",
+      "Moving between two ages no longer lays one age's ground over the other."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.32",
    "date": "30 December 2026",
    "title": "Move freely up close",
