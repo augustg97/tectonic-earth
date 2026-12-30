@@ -4079,6 +4079,9 @@ function pumpPyramid(rawMs){
   const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
   const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
   if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<3)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
+  /* Wide views: the rest of the planet too, nearest first, so a turn of the
+     globe meets finished ground. As much of it as three quarters of the memory holds. */
+  if(L===1&&_pyr.bytes<PYR_BYTES*0.75){ const C=v.C, seen=new Set(want); want.push(...pyrLattice(1).filter(q=>!seen.has(q)).sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z)); }
   let room=_pyr.px, left=0, n=0, first=0, rough=0;
   for(const q of want){
     const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
@@ -4092,7 +4095,7 @@ function pumpPyramid(rawMs){
 /* ---- the window ---- */
 let _baseMat=null,_layMat=null,_layScene=null,_layMesh=null;
 function _pyrWindowMats(){
-  _baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,uTileOn:{value:0},uWinDraw:{value:1}},
+  _baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,tile:{value:null},uTileOn:{value:0},uWinDraw:{value:1}},      // its own `tile`: with the window bound as a texture while it is the target, the card refuses the draw and the old ground stays (trap 7.105)
     vertexShader:'varying vec2 vUv;varying vec3 vVN;varying vec3 vVP;void main(){vUv=uv;vVN=vec3(0.0,0.0,1.0);vVP=vec3(0.0,0.0,-1.0);gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:liteMat.fragmentShader});
   const n=TectonicCarve.N.toFixed(1);
   _layMat=[0,1].map(k=>new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
@@ -4118,6 +4121,7 @@ function pyrWindow(){
   const v=pyrView(); if(!v)return; _pyr.view=v;
   if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
   const now=performance.now(), wk=_pyr.key+'|'+U.sheetA.value.id+','+U.sheetB.value.id+','+U.mixf.value;
+  const live=_pyr.key===pyrKey();                     // the tiles are of the age on screen; between two ages the window is sheets alone
   let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.8||v.px>w.px*1.5;
   if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
   if(whole){
@@ -4133,13 +4137,13 @@ function pyrWindow(){
     if(!_layMat)_pyrWindowMats();
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=pyrLevel(w.px); renderer.autoClear=false;
     let fresh=[], over=0;
-    for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
+    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
     fresh.sort((a,b)=>a.L-b.L); let more=false; const to=t=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
     if(!whole&&fresh.some((t,i)=>t.L<over||(i&&fresh[i-1].L<t.L)))whole=true;          // a coarse tile must go under the finer ones already there
     const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      if(live)for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
       _pyr.laid++;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
