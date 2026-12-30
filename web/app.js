@@ -4060,7 +4060,7 @@ function _pyrDraw(t,res){
   _pyrCopy(_pyrF[res].texture); img.texture.generateMipmaps=true; _flat(_copyMat,img,0,0,S,S);
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
   const had=!!t.img; _pyrDrop(t); t.img=img; t.res=res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
-  if(!had){t.a=0;t.born=performance.now();} _pyr.dirty=true;
+  if(!had){t.a=0;t.born=performance.now();if(t.L<3)_pyr.soft=true;} _pyr.dirty=true;
   return cost;
 }
 function _pyrTrim(){
@@ -4085,8 +4085,8 @@ function pumpPyramid(rawMs){
     const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
   }
-  if(n<Math.min(_pyr.need,want.length))rough++;      // stopped short of the list
-  _pyr.left=first; _pyr.rough=_pyr.dirty?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
+  if(n<want.length&&want[n].L<3&&n<_pyr.need)rough++;      // stopped short of them
+  _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   _pyrTrim();
 }
@@ -4144,7 +4144,7 @@ function pyrWindow(){
       _pyr.laid++;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
-    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<3); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   }
   U.tile.value=w.rt.texture; U.uTileOn.value=1;
 }
