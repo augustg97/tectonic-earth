@@ -27,7 +27,7 @@ README §5.27, trap 7.104. August found the close views unusable for moving abou
 
 - `app.js`: "THE GROUND PYRAMID" replaces the close tile and `pumpCarve`. `APP.pyramid()` replaces `APP.tile()` and `APP.carve()`. `LFRAG` draws every close view, moving or still.
 - New: `build/ground_atlas.py`, `web/imagery/ground.webp` and `.json`, `web/shaders/index__GRFRAG.frag.glsl`; shadows and haze in `FRAG`.
-- On August's Mac (Apple M5 Ultra, 2048x1536): a pan at close zoom stays sharp the whole way with no step over 50 ms; a zoom from half the globe to 1.4 has carved ground everywhere throughout and full detail about a second after it ends; a new place or age is covered in 1 to 2 s and complete in 3 to 5. No slower machine was timed.
+- On August's Mac (Apple M5 Ultra, 2048x1536): a pan at close zoom stays sharp the whole way with no step over 50 ms; a zoom from half the globe to 1.4 has carved ground everywhere throughout and full detail about a second after it ends; a new place or age is covered in 1 to 2 s and complete in 3 to 6. No slower machine was timed.
 - No field or sheet changed.
 - **Next, the rest of the approved nine:** lakes, inland seas and coasts (blocky islets at river mouths; at 420 Ma stepped shelf edges with a white thread along them, 40 W 10 N; the hard tooth of coasts drawn from 10 km data); then deserts, plant cover, closer zoom, the sea floor (stray dark strokes at 185 Ma, 60 E 20 S).
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
