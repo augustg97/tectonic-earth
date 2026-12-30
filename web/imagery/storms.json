@@ -1,0 +1,206 @@
+{
+ "title": "Tropical cyclones seen by GOES",
+ "credit": "NOAA GOES-R series ABI, processed from Level 2 cloud and moisture imagery",
+ "source": "https://registry.opendata.aws/noaa-goes/",
+ "asset": "storms.webp",
+ "cell": 512,
+ "grid": 4,
+ "bytes": 797894,
+ "sha256": "09bea5c4e80844b5b63470a123fd383a0b46d36538521745db5a4141b5e501b8",
+ "preparation": "Each cell is one scan, laid north up on an azimuthal plane centred on the eye. R: cloud cover from 0.86 um reflectance; G: cloud-top height from 10.3 um brightness temperature. Nothing painted.",
+ "runtime": "Turned, stretched, mirrored for the southern hemisphere and scaled within narrow limits. Illustrative weather, not a reconstruction of any storm.",
+ "storms": [
+  {
+   "name": "Dorian",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20192441600194_e20192441609502_c20192441609587.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20192441600194_e20192441609513_c20192441610015.nc"
+   ],
+   "lat": 26.6,
+   "lon": -76.89,
+   "half_width_deg": 7.5,
+   "turn": 1
+  },
+  {
+   "name": "Philippe",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20232701500209_e20232701509517_c20232701509587.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20232701500209_e20232701509529_c20232701509583.nc"
+   ],
+   "lat": 18.0,
+   "lon": -51.92,
+   "half_width_deg": 7.5,
+   "turn": 1
+  },
+  {
+   "name": "Epsilon",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20202951600197_e20202951609505_c20202951610029.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20202951600197_e20202951609516_c20202951610010.nc"
+   ],
+   "lat": 29.3,
+   "lon": -59.35,
+   "half_width_deg": 12.0,
+   "turn": 1
+  },
+  {
+   "name": "Sam",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20212691500207_e20212691509515_c20212691509588.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20212691500207_e20212691509526_c20212691510019.nc"
+   ],
+   "lat": 14.0,
+   "lon": -50.2,
+   "half_width_deg": 7.5,
+   "turn": 1
+  },
+  {
+   "name": "Kirk",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20242771500206_e20242771509514_c20242771509571.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20242771500206_e20242771509526_c20242771509592.nc"
+   ],
+   "lat": 20.5,
+   "lon": -45.97,
+   "half_width_deg": 12.0,
+   "turn": 1
+  },
+  {
+   "name": "Nigel",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20232621500206_e20232621509514_c20232621509578.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20232621500206_e20232621509526_c20232621509593.nc"
+   ],
+   "lat": 30.5,
+   "lon": -54.27,
+   "half_width_deg": 9.0,
+   "turn": 1
+  },
+  {
+   "name": "Paulette",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20202531500201_e20202531509509_c20202531509585.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20202531500201_e20202531509521_c20202531510015.nc"
+   ],
+   "lat": 19.8,
+   "lon": -46.36,
+   "half_width_deg": 9.0,
+   "turn": 1
+  },
+  {
+   "name": "Genevieve",
+   "satellite": "GOES-17",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G17_s20202311800321_e20202311809388_c20202311809454.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G17_s20202311800321_e20202311809398_c20202311809470.nc"
+   ],
+   "lat": 18.5,
+   "lon": -108.29,
+   "half_width_deg": 7.5,
+   "turn": 1
+  },
+  {
+   "name": "Lee",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20232551600207_e20232551609515_c20232551609582.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20232551600207_e20232551609527_c20232551609593.nc"
+   ],
+   "lat": 24.5,
+   "lon": -66.19,
+   "half_width_deg": 9.0,
+   "turn": 1
+  },
+  {
+   "name": "Kevin",
+   "satellite": "GOES-17",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G17_s20212241900321_e20212241909388_c20212241909453.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G17_s20212241900321_e20212241909399_c20212241909466.nc"
+   ],
+   "lat": 23.6,
+   "lon": -121.3,
+   "half_width_deg": 8.0,
+   "turn": 1
+  },
+  {
+   "name": "Marie",
+   "satellite": "GOES-17",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G17_s20202762000321_e20202762009387_c20202762009458.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G17_s20202762000321_e20202762009399_c20202762009452.nc"
+   ],
+   "lat": 16.8,
+   "lon": -124.9,
+   "half_width_deg": 10.0,
+   "turn": 1
+  },
+  {
+   "name": "Larry",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20212481500224_e20212481509532_c20212481510005.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20212481500224_e20212481509543_c20212481510032.nc"
+   ],
+   "lat": 19.6,
+   "lon": -49.68,
+   "half_width_deg": 9.5,
+   "turn": 1
+  },
+  {
+   "name": "Rina",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20232701500209_e20232701509517_c20232701509587.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20232701500209_e20232701509529_c20232701509583.nc"
+   ],
+   "lat": 12.9,
+   "lon": -44.4,
+   "half_width_deg": 6.5,
+   "turn": 1
+  },
+  {
+   "name": "Florence",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M3C03_G16_s20182551600305_e20182551611072_c20182551611145.nc",
+    "OR_ABI-L2-CMIPF-M3C13_G16_s20182551600305_e20182551611084_c20182551611165.nc"
+   ],
+   "lat": 30.3,
+   "lon": -71.5,
+   "half_width_deg": 10.0,
+   "turn": 1
+  },
+  {
+   "name": "Douglas",
+   "satellite": "GOES-17",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G17_s20202062000321_e20202062009388_c20202062009440.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G17_s20202062000321_e20202062009399_c20202062009481.nc"
+   ],
+   "lat": 17.1,
+   "lon": -143.19,
+   "half_width_deg": 9.0,
+   "turn": 1
+  },
+  {
+   "name": "Fiona",
+   "satellite": "GOES-16",
+   "scan": [
+    "OR_ABI-L2-CMIPF-M6C03_G16_s20222641600206_e20222641609514_c20222641609595.nc",
+    "OR_ABI-L2-CMIPF-M6C13_G16_s20222641600206_e20222641609526_c20222641610016.nc"
+   ],
+   "lat": 24.9,
+   "lon": -71.69,
+   "half_width_deg": 9.5,
+   "turn": 1
+  }
+ ]
+}
