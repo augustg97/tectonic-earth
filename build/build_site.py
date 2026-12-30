@@ -159,7 +159,10 @@ DATA_FILES = ("index.html", "ambient.html", "three.min.js", "timeline.json", "bo
               # the orogen atlas (WP-10 B2): app.js fetches it at boot and enables the
               # atlas terms only when it lands. Left off this list, the live site 404'd
               # it and the plains dissection was silently off (2026-09-03).
-              "atlas.webp")
+              "atlas.webp",
+              # the carving (3.31): inlined for its tile arithmetic, and served as a
+              # file too, because its workers are started from a URL
+              "carve.js")
 # THE ONE-FILE PAGE (WP-10, D5). The source is split -- index.html holds the
 # markup, style.css the styles, app.js the application, and web/shaders/*.glsl
 # the shaders, which check_shader.py validates and packs into shaders.js -- and
@@ -175,7 +178,7 @@ def inline_page(html):
     html = html.replace(tag, "<style>\n" + css + "</style>")
     # loader.js (the request broker and the pure time policy) must run before
     # app.js, which reads TectonicLoader/TectonicPolicy at its top level.
-    for js in ("loader.js", "shaders.js", "app.js"):
+    for js in ("loader.js", "shaders.js", "carve.js", "app.js"):
         tag = '<script src="%s"></script>' % js
         assert html.count(tag) == 1, js
         body = open(os.path.join(WEB, js)).read()
