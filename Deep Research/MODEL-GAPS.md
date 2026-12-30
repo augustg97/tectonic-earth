@@ -8472,3 +8472,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 **Closed in 3.27 for the rest of the timeline**, 150-1000 Ma, by `build/ground.py` (README §5.22): 240, 205, 200 and 180 Ma from their neighbours, the Paleozoic and Precambrian by crust-fixed noise.
 
 **Left.** The bays, banks and islands of both are generated; a published facies map per stage would replace them, the Ordovician and Devonian epeiric seas of Laurentia first. The Precambrian cratons still meet along the arcs of their outlines. At 255-245 Ma the shelf off Arctic Siberia ends in a fairly straight line, with a plain slab at mid depth beside it, and at 235-230 Ma a round rise lies off the same coast: the source's plate polygons, milder than what was closed.
+
+## Ice, shallow water and Tibet (3.28): what is claimed and what is drawn
+
+- **Claimed:** the area under ice at each age, within published ranges (`ice_audit.py`); which centres had ice, and when; today's land ice; the height of Tibet from 40 to 15 Ma (4 to 5 km).
+- **Drawn in the style of the real thing:** the outline of every ice sheet before today, sea ice at every age including today, floes and leads, the sand and weed on shallow floors, the ranges on early Tibet.
+- **Left.** Ice maps are interpolated between keyframes 5 Myr apart, so glacial cycles do not show. The post-Snowball warmth follows two model studies (Ramme et al. 2024 for the Marinoan; PMC10456883 for the Sturtian); no temperature proxy covers either.

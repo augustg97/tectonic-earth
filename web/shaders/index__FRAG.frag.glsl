@@ -1,7 +1,7 @@
 precision highp float;
-uniform sampler2D elevA, elevB, rainA, rainB, motA;
+uniform sampler2D elevA, elevB, rainA, rainB;
 uniform sampler2D waterA, waterB;   // baked lake-depth field (sqrt-encoded metres), per keyframe
-uniform float uDry;                 // 1 only in the frames a basin is desiccated
+uniform float uDry;                 // 1 in the frames a sea is desiccated; 2 or 3: keyframe A or B is today, whose dry depressions stay dry (build/dry_basins.py)
 /* Surface-process field, derived per keyframe by build_surface.py.
    R drainage  log flow accumulation -- where the water of this age goes
    G substrate 0 soft sediment basin .. 1 hard shield or resistant orogen
@@ -58,11 +58,13 @@ uniform float uDrainOn;   // drainage coordinates (chi across, omega along; B5 s
    on the software GL rounds 2-3 were reviewed on, so the five samplers those
    rounds added linked there and failed on the M1: "texture image units count
    exceeds MAX_TEXTURE_IMAGE_UNITS(16)", a black globe (README 7.17). The four
-   small per-keyframe fields now share ONE 1024x1024 RGBA texture per keyframe,
+   small per-keyframe fields now share ONE 1024x1536 RGBA texture per keyframe,
    packed on the GPU by app.js (stackFill) as the bitmaps land:
-       rows   0..511   _f  1024x512, full width                 v in [0, 1/2)
-       rows 512..767   _t  512x256, TWICE side by side          v in [1/2, 3/4)
-       rows 768..1023  _q  at columns 0..511, _x at 512..1023   v in [3/4, 1)
+       rows   0..511   _f  1024x512, full width                 v in [0, 1/3)
+       rows 512..767   _t  512x256, TWICE side by side          v in [1/3, 1/2)
+       rows 768..1023  _q  at columns 0..511, _x at 512..1023   v in [1/2, 2/3)
+       rows 1024..1535 _i  512x512 TWICE side by side: the sea's ice map
+                       below, the land's above (3.28)           v in [2/3, 1)
    _f keeps the texture's own REPEAT wrap; _t is read in its right-hand copy,
    whose dateline neighbours are the left copy and the wrap; _q and _x are
    16-bit byte pairs read at exact texel centres (foldTaps), which the linear
@@ -74,8 +76,20 @@ uniform sampler2D stkA, stkB;
 uniform vec4 uStkSel;    // source of the _t, _f, _q A-taps, _x A-taps: 0 stkA, 1 stkB
 uniform vec2 uStkSelB;   // source of the _q B-taps, _x B-taps
 vec4 stkTap(float sel, vec2 st){ return sel>0.5 ? texture2D(stkB,st) : texture2D(stkA,st); }
-vec4 stkFore(vec2 uv){ return stkTap(uStkSel.y, vec2(uv.x, clamp(uv.y, 0.5/512.0, 1.0-0.5/512.0)*0.5)); }
-vec4 stkTect(vec2 uv){ return stkTap(uStkSel.x, vec2(0.5+fract(uv.x)*0.5, 0.5+clamp(uv.y, 0.5/256.0, 1.0-0.5/256.0)*0.25)); }
+vec4 stkFore(vec2 uv){ return stkTap(uStkSel.y, vec2(uv.x, clamp(uv.y, 0.5/512.0, 1.0-0.5/512.0)/3.0)); }
+vec4 stkTect(vec2 uv){ return stkTap(uStkSel.x, vec2(0.5+fract(uv.x)*0.5, 1.0/3.0+clamp(uv.y, 0.5/256.0, 1.0-0.5/256.0)/6.0)); }
+/* THE ICE MAP (3.28, build/ice_field.py). Two signed fields that read like
+   degrees past the freezing line -- ice where positive, the margin at zero --
+   one for the land (k 1) and one for the sea (k 0). Lossy grey WebP, so the
+   lowest code is about 0.1 degree of noise, well under the edge octaves. */
+uniform vec2 uIceMap;    // 1 where keyframe i / j has its ice band; with neither, the latitude rule stands in
+float iceTap(sampler2D t, vec2 uv, float k){
+  return (texture2D(t, vec2(0.25+0.5*fract(uv.x+0.5), (1024.0+256.0*k+clamp(uv.y,0.5/256.0,1.0-0.5/256.0)*256.0)/1536.0)).r*255.0-128.0)*0.1;
+}
+float iceAt(vec2 ua, vec2 ub, float k, float m){
+  float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
+  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? mix(a, iceTap(stkB,ub,k), m) : a;
+}
 uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* 0..1: do GRASSES exist and form a sward here yet. Vegetation as a whole is
    already gated by uVeg, which the climate table drives correctly -- 0.00 before
@@ -387,15 +401,15 @@ vec2 decFold(vec4 t){ return (vec2(t.r*255.0*256.0+t.g*255.0, t.b*255.0*256.0+t.
 /* Bilinear on decoded values. Returns phi, psi and their gradients in uv.
    sel picks the stack (0 stkA, 1 stkB) and col0 the band's left column in it
    (0 for _q, 512 for _x); the 512x256 field wraps in u and clamps in v by
-   hand, and every tap lands on a texel centre of the 1024x1024 stack. */
+   hand, and every tap lands on a texel centre of the 1024x1536 stack. */
 void foldTaps(float sel, float col0, vec2 uv, out vec2 v, out vec2 dpu, out vec2 dpv){
   vec2 st=vec2(uv.x*512.0, uv.y*256.0)-0.5;
   vec2 f=fract(st), k=floor(st);
   float kx0=mod(k.x,512.0), kx1=mod(k.x+1.0,512.0);
   float ky0=clamp(k.y,0.0,255.0), ky1=clamp(k.y+1.0,0.0,255.0);
   vec2 o=vec2(col0+0.5, 768.5);
-  vec2 p00=decFold(stkTap(sel,(o+vec2(kx0,ky0))/1024.0)), p10=decFold(stkTap(sel,(o+vec2(kx1,ky0))/1024.0));
-  vec2 p01=decFold(stkTap(sel,(o+vec2(kx0,ky1))/1024.0)), p11=decFold(stkTap(sel,(o+vec2(kx1,ky1))/1024.0));
+  vec2 p00=decFold(stkTap(sel,(o+vec2(kx0,ky0))/vec2(1024.0,1536.0))), p10=decFold(stkTap(sel,(o+vec2(kx1,ky0))/vec2(1024.0,1536.0)));
+  vec2 p01=decFold(stkTap(sel,(o+vec2(kx0,ky1))/vec2(1024.0,1536.0))), p11=decFold(stkTap(sel,(o+vec2(kx1,ky1))/vec2(1024.0,1536.0)));
   v=mix(mix(p00,p10,f.x),mix(p01,p11,f.x),f.y);
   dpu=mix(p10-p00,p11-p01,f.y);   // change per texel in u
   dpv=mix(p01-p00,p11-p10,f.x);   // change per texel in v
@@ -572,6 +586,18 @@ vec2 uvFromDir(vec3 d){
   float lon=atan(d.z, d.x);
   return vec2(lon/(2.0*PI)+0.5, 0.5 - lat/PI);
 }
+/* Nearest cell on a jittered lattice: x distance to its centre, y how much
+   farther the second centre is (0 on the border between two), z its own number. */
+vec3 iceCell(vec3 p){
+  vec3 i=floor(p), f=p-i; float a=9.0,b=9.0,id=0.0;
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
+    vec3 g=vec3(float(x),float(y),float(z)), c=i+g;
+    vec3 h=fract(c*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yxz+33.33); h=fract((h.xxy+h.yxx)*h.zyx);
+    float d=length(g+h-f);
+    if(d<a){ b=a; a=d; id=fract(h.x*7.13+h.y*3.7); } else if(d<b) b=d;
+  }
+  return vec3(a,b-a,id);
+}
 float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
 /* One step of iteratively-reweighted least squares: how much a sample counts,
    given how far it sits from the plain mean. Smooth in its argument -- which is
@@ -745,10 +771,10 @@ void trTap(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
   vec2 i0=floor(f), t=f-i0;
   float x0=mod(i0.x,1024.0), x1=mod(i0.x+1.0,1024.0);
   float y0=clamp(i0.y,0.0,511.0), y1=clamp(i0.y+1.0,0.0,511.0);
-  vec4 a=255.0*vec4(texture2D(stk,vec2((x0+0.5)/1024.0,(y0+0.5)/1024.0)).a,
-                    texture2D(stk,vec2((x1+0.5)/1024.0,(y0+0.5)/1024.0)).a,
-                    texture2D(stk,vec2((x0+0.5)/1024.0,(y1+0.5)/1024.0)).a,
-                    texture2D(stk,vec2((x1+0.5)/1024.0,(y1+0.5)/1024.0)).a);
+  vec4 a=255.0*vec4(texture2D(stk,vec2((x0+0.5)/1024.0,(y0+0.5)/1536.0)).a,
+                    texture2D(stk,vec2((x1+0.5)/1024.0,(y0+0.5)/1536.0)).a,
+                    texture2D(stk,vec2((x0+0.5)/1024.0,(y1+0.5)/1536.0)).a,
+                    texture2D(stk,vec2((x1+0.5)/1024.0,(y1+0.5)/1536.0)).a);
   vec4 v=step(1.5,a);
   vec4 sv=((a-2.0)/253.0*2.0-1.0)*250.0;                 // trench_field.S_KM
   vec4 w=vec4((1.0-t.x)*(1.0-t.y), t.x*(1.0-t.y), (1.0-t.x)*t.y, t.x*t.y)*v;
@@ -1634,6 +1660,9 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
+  /* The slope outside a modelled shelf took the ramp's bright top and ringed
+     every flooded continent with light (3.28). */
+  t*=1.0-0.64*uEpoch.z*smoothstep(-3200.0,-700.0,zc);
   /* 0.220 + 1.200, a 6.45x linear span, up from 2.29x (iteration 136).
      Widening this alone was a bad trade -- it bought depth contrast by pushing
      the >250 km variance share off the reference. Paired with dropping the age
@@ -1852,7 +1881,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      reason: these are floor colours, and you only see the floor where light
      gets back off it. Without that gate the sequence fires on any peak that
      happens to reach the right depth, wherever it is. */
-  c=mix(c, vec3(0.125,0.305,0.455), smoothstep(-1500.0,-260.0,zc)*0.26);
+  c=mix(c, vec3(0.125,0.305,0.455), smoothstep(-1500.0,-260.0,zc)*0.26*(1.0-uEpoch.z));
   c=mix(c, vec3(0.285,0.550,0.690), smoothstep(-320.0,-90.0,zsb)*0.60*sqrt(botRet)*sE);
   if(uShore.x<=0.0){
     c=mix(c, vec3(0.545,0.665,0.810), smoothstep(-90.0,-28.0,z)*0.65);
@@ -1917,6 +1946,44 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      version painted whole basins and came out (above). */
   { float al=abs(sin(radians(latd)));
     c*=mix(vec3(1.0),vec3(0.98,1.035,0.93),smoothstep(0.55,0.92,al)); }
+  /* A SHALLOW SEA IS A FLOOR SEEN THROUGH WATER (3.28). The bands above give a
+     flooded continent one pale blue from shore to shelf edge, with an outline
+     like a map's. What the eye gets from orbit is the depth: sand and weed a
+     few metres down, then green-blue, then the open sea's own blue well before
+     the shelf ends -- so the edge is a gradient, not a line. The model's old
+     shelves are smooth, so the depth is roughened with swells and channels a
+     few hundred km to a few tens of km across, fixed to the crust, and the
+     floor is given sand, weed and streaks of silt. Warm clear water shows a
+     pale floor; cold or muddy water shows green. Today's shelves are surveyed
+     and take a third of it. Illustrative below the resolution of the depths. */
+  {
+    float dq=max(-zsb,0.5);
+    float inW=(gShelfE>=0.0 ? mix(1.0,gShelfE,0.55) : 1.0)*(1.0-smoothstep(230.0,420.0,dq));
+    if(inW>0.003){
+      vec3 mw=matDir(sd);
+      vec3 mv=mw+0.05*(vec3(vnoise3(mw*7.0),vnoise3(mw*7.0+9.0),vnoise3(mw*7.0+21.0))-0.5);
+      float n1=seamFbm(mw,9.0,3.0), n2=fbm3(mv*34.0+7.0), n3=fbm3(mv*105.0+17.0);
+      float era=mix(0.34,1.0,uEpoch.z);
+      float warmq=smoothstep(13.0,23.0,gSeaT)*(1.0-0.75*gSeaRiv);
+      float rough=mix(0.25,1.0,uEpoch.z);
+      float dd=dq*mix(1.0,mix(0.40,1.95,smoothstep(0.25,0.75,n1)),rough)+((n2-0.5)*95.0+(n3-0.5)*40.0)*rough*smoothstep(3.0,45.0,dq);
+      vec3 qDeep=mix(vec3(0.075,0.200,0.215), vec3(0.068,0.165,0.300), uSeaTint);
+      vec3 qMid =mix(vec3(0.095,0.240,0.290), vec3(0.075,0.285,0.370), warmq);
+      vec3 qNear=mix(vec3(0.205,0.315,0.300), vec3(0.235,0.490,0.490), warmq);
+      vec3 anc=vec3(1.06,1.04,0.80);
+      qMid*=mix(anc,vec3(1.0),uSeaTint); qNear*=mix(0.84*anc,vec3(1.0),uSeaTint);
+      vec3 q=mix(qNear,qMid,smoothstep(3.0,58.0,dd));
+      q=mix(q,qDeep,smoothstep(55.0,205.0,dd));
+      float sand=smoothstep(0.55,0.72,fbm3(mv*21.0+31.0))*(1.0-smoothstep(18.0,105.0,dd));
+      q=mix(q, mix(vec3(0.330,0.385,0.330),vec3(0.420,0.610,0.560),warmq), 0.50*sand);
+      float weed=smoothstep(0.56,0.70,fbm3(mv*57.0+77.0))*(1.0-smoothstep(12.0,60.0,dd));
+      q=mix(q, q*vec3(0.52,0.66,0.66), 0.55*weed);
+      float silt=smoothstep(0.54,0.72,fbm3(mv*vec3(15.0,29.0,15.0)+51.0))*(1.0-smoothstep(8.0,85.0,dq))*(0.35+0.65*gSeaRiv);
+      q=mix(q, vec3(0.400,0.410,0.310), 0.50*silt);
+      q*=0.90+0.20*n2;
+      c=mix(c,q,inW*0.94*era);
+    }
+  }
   /* CARBONATE PLATFORMS AND REEFS (3.23). For most of the last billion years
      the flooded continents were warm, shallow and starved of mud, and built
      limestone up to the waterline: the Ordovician seas over Laurentia were a
@@ -1939,15 +2006,18 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     if(carb>0.003){
       float bk=0.74*seamFbm(mq,15.0,17.0)+0.26*seamFbm(mq,67.0,5.0);
       float bank=smoothstep(0.44,0.58,bk), sand=smoothstep(0.56,0.70,bk);
-      c=mix(c, mix(vec3(0.115,0.420,0.560),vec3(0.300,0.560,0.470),0.75*(1.0-uSeaTint)), carb*(1.0-bank)*0.35);
-      c=mix(c, mix(vec3(0.190,0.590,0.610),vec3(0.300,0.640,0.520),0.75*(1.0-uSeaTint)), carb*bank*0.68);
-      c=mix(c, vec3(0.560,0.790,0.720), carb*sand*0.52);
+      c=mix(c, mix(vec3(0.115,0.420,0.560),vec3(0.300,0.560,0.470),0.75*(1.0-uSeaTint)), carb*(1.0-bank)*0.12);
+      c=mix(c, mix(vec3(0.190,0.590,0.610),vec3(0.300,0.640,0.520),0.75*(1.0-uSeaTint)), carb*bank*0.46);
+      c=mix(c, vec3(0.560,0.770,0.700), carb*sand*0.46*(0.5+fbm3(mq*170.0+3.0)));   // sand in ripples and tails, not one flat tone (3.28)
     }
     if(gShelfE>=0.0 && uEpoch.z>0.001){
       float rw=max(4.0,1.2*gPxKm);
-      float pass=smoothstep(0.36,0.56,vnoise3(mq*150.0+3.0));
+      /* The line wavers in width and in place, and breaks into patch reefs: at
+         one width and one strength it was a pale outline (3.28). */
+      float pass=smoothstep(0.40,0.62,vnoise3(mq*150.0+3.0))*smoothstep(0.38,0.60,vnoise3(mq*41.0+13.0));
+      rw*=mix(0.6,1.7,vnoise3(mq*95.0+27.0));
       float rl=exp(-pow((gShelfK-1.1*rw)/(0.75*rw),2.0))*pass*clr*smoothstep(19.0,24.0,gSeaT)*min(1.0,9.0/rw);
-      c=mix(c, vec3(0.640,0.850,0.810), clamp(rl*uEpoch.z*0.62,0.0,0.7));
+      c=mix(c, vec3(0.640,0.850,0.810), clamp(rl*uEpoch.z*0.44,0.0,0.6));
     }
   }
 
@@ -2159,6 +2229,7 @@ void main(){
   /* G is the coast distance now (coast_edge.py, 3.20: 1..250), and the dry
      flag is its top code alone. */
   float dryb=max(smoothstep(0.985,0.998,wqa.g), smoothstep(0.985,0.998,wqb.g))*uDry;
+  if(uDry>1.5) dryb=smoothstep(0.985,0.998, uDry<2.5 ? wqa.g : wqb.g);
   /* The shelf break as a distance: warped with the crust like the lake depth,
      interpolated between the two keyframes as a distance (so the edge moves
      smoothly instead of cross-fading), thresholded at one pixel. 0 in either
@@ -4032,8 +4103,8 @@ void main(){
        desert reads as a desert.
        Reverted. The real fix is two-part and belongs in the palette itself:
        widen the spread BETWEEN biome stops, narrow the drift WITHIN each. */
-    col=mix(col, vec3(0.867,0.898,0.929), snow*0.82);
-    col=mix(col, vec3(0.965,0.976,0.988), glac);
+    col=mix(col, vec3(0.810,0.842,0.872), snow*0.82);
+    col=mix(col, vec3(0.835,0.862,0.888), glac);
     gSnowC=max(snow*0.82, glac);
   }
 
@@ -4059,6 +4130,10 @@ void main(){
      Now the noise is scaled by how CLOSE a cell is to its own threshold, so it
      frays the edge and leaves the interior alone. */
   float dT=uIceT-T;
+  float iceM=max(uIceMap.x,uIceMap.y);
+  float iceL=iceM>0.5 ? iceAt(wA(uv),wB(uv),1.0,mixf) : dT;
+  /* High ground just past a margin holds ice longer than the valley beside it. */
+  if(iceM>0.5) dT=iceL+clamp((zp-gMac)*0.0030,-1.4,1.4)*(1.0-smoothstep(2.0,5.0,abs(iceL)))*smoothstep(-4.0,-1.0,iceL);
   float nearL=exp(-(dT*dT)/(2.0*3.2*3.2));
   float landIce=0.0;
   gBareC=col;                  // the ground before any ice, for the snowball's dry valleys
@@ -4103,20 +4178,33 @@ void main(){
        extensive ice there is under a million years old. Where the air at sea
        level is mild the high ground carries valley glaciers and snow, which the
        alpine block already draws, and no sheet. */
-    iceIm-=9.0*smoothstep(5.0,11.0,T0sl)*(1.0-uSnowball);
+    iceIm-=9.0*smoothstep(5.0,11.0,T0sl)*(1.0-uSnowball)*(1.0-iceM);
     landIce=smoothstep(-0.45,0.45,iceIm);
     if(landIce>0.001){
       vec3 mdi=matDir(sdir);
       // how deep into the sheet this pixel sits: 0 at the margin, 1 well inside
       float iceDeep=smoothstep(0.35,2.6,iceIm);
       gIceDeep=iceDeep;
-      // ablation band: grey-blue old ice with melt speckle, strongest at the edge
+      /* WHAT A SHEET LOOKS LIKE (3.28). It was one white. The outer band has lost
+         its snow: old blue-grey ice, streaked with the dirt it carries and
+         pocked with melt ponds where the summer is mild. Above the snow line
+         the surface is fresh snow over firn, brightest on the domes, with broad
+         swells of tone where the wind packs or strips it and patches of bare
+         blue ice down-wind of rock. Kept under full white, so the relief and
+         the light still have room above it. */
       float melt=vnoise3(mdi*310.0+77.0);
-      vec3 ablC=mix(vec3(0.678,0.753,0.804), vec3(0.769,0.831,0.871), melt);
-      // dry interior snow, faintly textured by wind (sastrugi-scale grain)
+      float streak=fbm3(mdi*vec3(150.0,34.0,150.0)+23.0);
+      vec3 ablC=mix(vec3(0.500,0.600,0.670), vec3(0.665,0.735,0.785), 0.55*melt+0.45*streak);
+      ablC=mix(ablC, vec3(0.470,0.480,0.470), 0.42*smoothstep(0.54,0.72,streak)*(1.0-iceDeep));
+      float pondL=smoothstep(0.66,0.76,vnoise3(mdi*420.0+7.0))*(1.0-smoothstep(1.2,3.0,iceIm))*smoothstep(-16.0,-4.0,T)*(1.0-smoothstep(1.5,4.0,gPxKm));
+      ablC=mix(ablC, vec3(0.160,0.420,0.580), 0.65*pondL);
+      float swell=fbm3(mdi*13.0+53.0), pack=fbm3(mdi*46.0+17.0);
       float sast=(vnoise3(mdi*520.0+91.0)-0.5)*0.5+(fbm3(mdi*130.0+53.0)-0.5);
-      vec3 dryC=vec3(0.914,0.945,0.969)*(1.0+sast*0.045);
-      vec3 iceCol=mix(ablC, dryC, iceDeep);
+      vec3 dryC=mix(vec3(0.630,0.695,0.755), vec3(0.790,0.815,0.838), clamp(0.55+1.7*(swell-0.5)+0.9*(pack-0.5),0.0,1.0));
+      dryC*=1.0+sast*0.045;
+      float blueB=smoothstep(0.60,0.74,pack+0.25*smoothstep(0.15,0.5,rugC))*(1.0-smoothstep(3.0,9.0,iceIm));
+      dryC=mix(dryC, vec3(0.540,0.665,0.760), 0.50*blueB);
+      vec3 iceCol=mix(ablC, dryC, smoothstep(0.10,1.0,iceDeep+0.7*(pack-0.5)));
       // bed relief ghosts through the thin margin and whispers in the interior
       float lum=clamp(dot(col,vec3(0.36,0.40,0.24))*1.35,0.0,1.0);
       float showBed=mix(0.42,0.10,iceDeep);
@@ -4132,9 +4220,18 @@ void main(){
          now follows how far past the threshold the ground really is, so
          near-threshold margins read as thin broken snow over visible
          terrain and only genuinely cold interiors read as sheet. */
-      float iceAlpha=landIce*(0.30+0.70*smoothstep(0.15,2.4,iceIm));
+      float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 0.72+0.28*smoothstep(0.1,1.2,iceIm), iceM);
       col=mix(col, iceCol, iceAlpha);
       gIceA=iceAlpha;
+    }
+    /* THE GROUND IN FRONT OF THE ICE (3.28): outwash and moraine, grey-brown and
+       bare, for a hundred km or so past the margin, thinning into tundra. The
+       ice used to end against whatever forest or desert stood there. */
+    float fore=iceM*(1.0-uSnowball)*(1.0-landIce)*smoothstep(-3.6,-0.4,iceIm)*(1.0-smoothstep(4.0,9.0,T0sl));
+    if(fore>0.002){
+      vec3 mdf=matDir(sdir);
+      vec3 till=mix(vec3(0.300,0.285,0.250), vec3(0.440,0.415,0.370), fbm3(mdf*60.0+5.0));
+      col=mix(col, till, fore*(0.45+0.45*vnoise3(mdf*140.0+9.0)));
     }
   }else{
     /* Sea ice is PACK ice, and it forms MORE readily than an ice sheet, not
@@ -4165,15 +4262,60 @@ void main(){
        margin lace that survived every gradient, palette and exaggeration fix
        because it was never any of them. */
     float shelf=smoothstep(-1000.0,-120.0,(gZSm>-9000.0)?gZSm:z);
-    float thr=mix(uSeaT, uIceT, shelf);
-    float dS=thr-T;
+    float dS;
+    if(iceM>0.5){
+      float iceS=iceAt(wA(uv),wB(uv),0.0,mixf);
+      dS=mix(iceS, max(iceL, iceS-3.0), shelf);
+    } else dS=mix(uSeaT, uIceT, shelf)-T;
     float nearS=exp(-(dS*dS)/(2.0*3.2*3.2));
-    /* The pack's edge wanders and breaks into floes (3.23): it was one parallel
-       of latitude drawn soft, a ruled line round the whole planet. */
-    float sa=clamp((dS+(lobe*2.7+((packn-0.5)*4.0+(fbm3(sdir*47.0+5.0)-0.5)*3.2)*(1.0-shelf))*nearS)/3.6,0.0,1.0);
-    vec3 shelfCol=mix(vec3(0.812,0.878,0.910)*(0.94+0.10*packn),
-                      vec3(0.898,0.929,0.953), shelf);
-    col=mix(col, shelfCol, sa);
+    /* THE PACK IS MADE OF PIECES (3.28). It was a soft grey ramp along a
+       parallel. The map gives the edge its shape; this gives the ice its make.
+       At the margin the swell has broken it and the wind draws it out in
+       tongues and streamers of small floes; inside, the pack closes up and is
+       crossed by long bending leads, dark where they are new and grey where
+       they have skinned over, between plates that differ in age and so in
+       tone. Every pattern finer than two pixels gives way to its mean, so the
+       pack does not sparkle from far off. */
+    float fringe=(fbm3(sdir*19.0+31.7)-0.5)*6.0+(fbm3(sdir*64.0+5.0)-0.5)*3.6;
+    float dSn=dS+fringe*nearS;
+    float sa=0.0;
+    vec3 shelfCol=vec3(0.80,0.84,0.88);
+    if(dSn>-2.6){
+      float farS=smoothstep(8.0,24.0,gPxKm);
+      float nearF=1.0-smoothstep(2.0,7.0,gPxKm);
+      vec3 qw=sdir+0.030*(vec3(vnoise3(sdir*17.0),vnoise3(sdir*17.0+9.0),vnoise3(sdir*17.0+19.0))-0.5)
+                  +0.006*(vec3(vnoise3(sdir*85.0),vnoise3(sdir*85.0+9.0),vnoise3(sdir*85.0+19.0))-0.5);
+      float conc=smoothstep(-1.8,4.2,dSn);                  // share of the sea under ice
+      float fil=0.5+1.75*(0.55*fbm3(qw*vec3(52.0,74.0,52.0))+0.45*fbm3(qw*170.0+3.0)-0.5);
+      float tongue=smoothstep(-0.03,0.13, 1.16*conc+0.02-fil);
+      vec3 c1=iceCell(qw*128.0);                            // floes ~50 km
+      vec3 c2=nearF>0.01 ? iceCell(qw*430.0) : vec3(0.5,0.4,0.5);   // ~15 km, close up
+      float shut=0.30*smoothstep(0.40,0.62,vnoise3(sdir*140.0+7.0));   // borders frozen together
+      float gapW=mix(0.30,0.05,smoothstep(0.30,0.95,conc));
+      float floe=smoothstep(gapW*0.4,gapW*1.25+0.04,c1.y+shut);
+      float bits=smoothstep(gapW*0.4,gapW*1.25+0.05,c2.y+shut);
+      float cut=mix(floe, min(mix(1.0,floe,0.7),bits), nearF);
+      cut=mix(cut, 1.0-0.45*(1.0-conc), farS);
+      float solid=smoothstep(3.2,7.0,dSn);
+      float l1=abs(vnoise3(qw*21.0+4.0)*0.72+vnoise3(qw*58.0+14.0)*0.28-0.5);
+      float l2=abs(vnoise3(qw*63.0+24.0)*0.70+vnoise3(qw*160.0+34.0)*0.30-0.5);
+      float wL=0.0026+0.00055*gPxKm;
+      float leads=max((1.0-smoothstep(wL,wL*2.6,l1))*smoothstep(0.50,0.66,vnoise3(sdir*13.0+3.0)),
+                      0.7*(1.0-smoothstep(wL*1.5,wL*4.0,l2))*smoothstep(0.48,0.64,vnoise3(sdir*26.0+13.0)))*(1.0-0.7*farS)*(1.0-0.92*uSnowball);
+      sa=tongue*mix(cut, 1.0-0.78*leads, solid);
+      sa*=smoothstep(-2.3,-1.0,dSn);
+      float gnd=shelf*smoothstep(0.0,2.0,iceL);
+      vec3 mdg=matDir(sdir);
+      float gT=clamp(0.55+1.7*(fbm3(mdg*13.0+53.0)-0.5)+0.9*(fbm3(mdg*46.0+17.0)-0.5),0.0,1.0);   // the same snow as the land block's
+      // grounded ice is a sheet, not a raft
+      sa=mix(sa, smoothstep(-0.6,0.6,dSn), gnd);
+      float tone=0.50+1.5*(fbm3(qw*24.0+31.7)-0.5)+0.36*(c1.z-0.5)*(1.0-farS)+0.7*(fbm3(qw*96.0+9.0)-0.5);
+      shelfCol=mix(vec3(0.480,0.560,0.630), vec3(0.770,0.808,0.838), smoothstep(0.05,0.95,tone+0.16*solid));
+      shelfCol=mix(shelfCol, mix(vec3(0.630,0.695,0.755),vec3(0.790,0.815,0.838),gT), gnd);
+      // new ice skins over the leads and between the floes
+      col=mix(col, vec3(0.200,0.300,0.385), 0.50*conc*(1.0-shelf));
+    }
+    col=mix(col, shelfCol, clamp(sa,0.0,1.0)*0.97);
     // ...and it FLOATS only where the water is too deep to ground on. Antarctica's
     // below-sea-level bedrock is ice ON ground and keeps its relief.
     floatIce=sa*(1.0-shelf);
@@ -4218,7 +4360,7 @@ void main(){
     vec3 blueI=mix(vec3(0.335,0.465,0.555), vec3(0.545,0.645,0.700), clamp(0.5+0.55*flow+(fbm3(sdir*11.0+6.0)-0.5)*1.4,0.0,1.0));
     // refrozen cracks: pale straight-ish seams across the flow
     float ck=abs(vnoise3(sdir*42.0+vec3(fbm3(sdir*9.0)*3.0))-0.5);
-    blueI=mix(blueI, vec3(0.690,0.750,0.780), (1.0-smoothstep(0.006,0.024,ck))*0.42*smoothstep(0.50,0.66,vnoise3(sdir*31.0+17.0)));   // in broken lengths, never a closed loop
+    blueI=mix(blueI, vec3(0.640,0.710,0.750), (1.0-smoothstep(0.004,0.016,ck))*0.24*smoothstep(0.50,0.66,vnoise3(sdir*31.0+17.0)));   // in broken lengths, never a closed loop
     // dust and ash, combed by the same flow and thickest nearest the equator
     float ash=smoothstep(0.46,0.70,fbm3(vec3(sdir.x,sdir.y*2.6,sdir.z)*3.9+21.0+2.0*wq0)+0.10*flow)*(1.0-smoothstep(4.0,24.0,al+0.5*wob));
     blueI=mix(blueI, vec3(0.400,0.368,0.325), ash*0.70);
@@ -5692,7 +5834,13 @@ void main(){
      function stays continuous where a wall turns back into the sun. */
   vec3 Ld=normalize(vec3(Lh, 0.63));
   float hsL = hs + uShadeK.x*(min(dot(nrm, Ld), 0.0) - min(dot(nrmS, Ld), 0.0));
-  float shade = z<wl ? clamp(0.70+0.62*hs, 0.0, 1.34)
+  /* THE SEA'S SHADOWS HAVE A SOFT FLOOR (3.28). A facet turned past the sun
+     clipped at hs = 0 and then went through the 2x expansion below: a hard
+     dark dash at half the tone of the floor round it, in swarms off Ireland,
+     Norway and Cyprus. Small slopes keep their response, steep ones level off. */
+  float hsQ = (hs-0.63)/0.42;
+  float hsSea = 0.63+0.42*hsQ/sqrt(1.0+hsQ*hsQ);
+  float shade = z<wl ? clamp(0.70+0.62*hsSea, 0.0, 1.34)
                      : clamp(0.63+0.74*hsL, 0.0, 1.24);
   /* Bare rock has no canopy to scatter light between the faces, so an alpine
      slope is lit hard and shadowed hard where a forested one is not. Widening
@@ -5799,7 +5947,7 @@ void main(){
       + vec3((r1-r2)*0.50,(r2-r1)*0.50,0.0));
     float spec=pow(clamp(dot(wn,Ls),0.0,1.0),42.0);
     float glint=pow(clamp(dot(wn,Ls),0.0,1.0),160.0);   // hard sun glitter
-    float openw=1.0-smoothstep(-120.0,-8.0,z);
+    float openw=(1.0-smoothstep(-120.0,-8.0,z))*(1.0-sa_g);   // ice does not glitter (3.28)
     col+=vec3(0.55,0.68,0.78)*spec*0.26*openw;
     col+=vec3(0.90,0.95,1.00)*glint*0.35*openw;
     /* And damp the surface's own brightness texture over the abyss. r1 runs at
@@ -6083,8 +6231,8 @@ void main(){
      continents through it. Last of all, after the salt: until 3.23 a drained
      basin was painted over the light, and shone on the night side. */
   if(uSchem<0.5 && uMapProj<0.5)
-    col=sunAndAir(col,normalize(vVN),normalize(-vVP),
-                  z<wl ? 1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))) : 0.0);
+    { gSeaP=sdir; col=sunAndAir(col,normalize(vVN),normalize(-vVP),
+                  z<wl ? (1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))))*(1.0-0.9*sa_g) : 0.0); }
   /* The sheet's alpha is the OCEAN MASK of this keyframe -- 0.5 water, 1 land
      -- which is what lets the lite material keep the coastline sharp between
      two sheets: it takes the interpolated height's own verdict and blends only

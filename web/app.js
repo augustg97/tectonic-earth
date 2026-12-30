@@ -31,7 +31,7 @@ const state={
   gtilt:0, head:0, spin:1, mapLon:0
 };
 let DATA={};   // timeline, boundaries, plates, hotspots, labels
-let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], TCI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
+let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], ICI=[], TCI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
 let WOLD=null, WOLD_TEX=null;         // present-day lakes minus the Holocene ones
 const MOTDATA=new Map();      // keyframe -> decoded motion pixels (CPU side)
 /* UNIFIED IMAGE+TEXTURE RESIDENCY (crash fix, 2026-07-30 evening).
@@ -67,7 +67,7 @@ const TEX_BUDGET=((navigator.deviceMemory||8)<8?360:950)*1048576;
    FIELD_KINDS order put m/w/d/o ahead of v/p, so at playback speed the
    decode budget was spent before the motion model ever got a slot --
    measured 33-48% of playback frames with uWarp or uMat dark. */
-const KIND_PRIORITY=['e','r','v','p','w','d','o','m','t','f','q','x'];
+const KIND_PRIORITY=['e','r','v','p','i','w','d','o','m','t','f','q','x'];
 const _bmPending=new Map();   // kind+i -> in-flight decode promise
 /* Textures bound to the material in the last couple of frames are PINNED
    against eviction. Without this, a fast slider scrub floods the cache with
@@ -131,7 +131,7 @@ function _cacheTouch(e){e.u=++texClock;}
 function _cacheEvict(keepKey){
   const guard=new Set(keepKey?[keepKey]:[]);
   if(DATA.timeline){const f=frameAt(state.age);
-    for(const k of ['e','r','v','p']){guard.add(k+f.i);guard.add(k+f.j);}
+    for(const k of ['e','r','v','p','i']){guard.add(k+f.i);guard.add(k+f.j);}
     guard.add('s'+f.i);guard.add('s'+f.j);}
   while(_texBytes>TEX_BUDGET&&TEXCACHE.size>1){
     let victim=null,best=Infinity;
@@ -194,7 +194,7 @@ function ensureBitmap(kind,i,force){
 }
 function fieldImage(kind,i){
   if(_BITMAPS){const e=TEXCACHE.get(kind+i);return(e&&e.bm)||null;}
-  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
+  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
 }
 function getTex(kind,i){
   const key=kind+i;
@@ -204,7 +204,7 @@ function getTex(kind,i){
     if(!e||!e.bm)return null;             // not decoded into the window yet
     src=e.bm;
   }else{
-    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
+    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
     if(!src)return null;
     if(!e){e={bm:null,t:null,u:0,b:(src.width*src.height*8)||2097152};
       TEXCACHE.set(key,e);_texBytes+=e.b;}
@@ -249,8 +249,8 @@ function getTex(kind,i){
    one keyframe of the pair lacks to the other, which is the per-field fallback
    the separate samplers had. Terrain shader: 20 units -> 16; check_shader.py
    counts them. */
-const STK_W=1024, STK_H=1024, STK_BYTES=STK_W*STK_H*4;
-const STK_BANDS={f:[[0,0]], t:[[0,512],[512,512]], q:[[0,768]], x:[[512,768]]};
+const STK_W=1024, STK_H=1536, STK_BYTES=STK_W*STK_H*4;
+const STK_BANDS={f:[[0,0]], t:[[0,512],[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024],[512,1024]]};   // _i, the ice map (3.28): 512x512, sea below land, twice across
 let _stkZero=null; const _stkPos=new THREE.Vector2();
 function stackEntry(i){
   const key='s'+i; let e=TEXCACHE.get(key);
@@ -297,6 +297,7 @@ function bindStacks(u,SA,SB){
   u.uFoldOn.value=has('q')?1.0:0.0;
   u.uDrainOn.value=(has('x')&&!_sq.has('nodrain'))?1.0:0.0;
   u.uStkSel.value.set(hA.has('t')?0:1, hA.has('f')?0:1, hA.has('q')?0:1, hA.has('x')?0:1);
+  u.uIceMap.value.set(hA.has('i')?1:0, hB.has('i')?1:0);
   if(u.uTrench)u.uTrench.value.set(hA.has('f')?1:0, hB.has('f')?1:0, u.uTrench.value.z);
   u.uStkSelB.value.set(hB.has('q')?1:0, hB.has('x')?1:0);
 }
@@ -357,13 +358,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261229-2320';
-const FIELD_V='20261229-327';   // bumped: ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261230-0319';
+const FIELD_V='20261230-328';   // bumped: ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261229-327';
+const IMAGERY_V='20261230-328';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -442,7 +443,7 @@ async function loadAll(){
    So the only genuinely new requirement is that the frames around the CURRENT
    age be there, which is what ensureFrames and the prefetch pump below do. */
 const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
-                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['t',()=>TCI],['f',()=>FRI],
+                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
 const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
@@ -999,7 +1000,7 @@ function initGL(){
   orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
   mat=new THREE.ShaderMaterial({uniforms:{
     elevA:{value:null},elevB:{value:null},rainA:{value:null},rainB:{value:null},
-    motA:{value:null},waterA:{value:null},waterB:{value:null},
+    uIceMap:{value:new THREE.Vector2(0,0)},waterA:{value:null},waterB:{value:null},
     surfA:{value:null},surfB:{value:null},
     oceanA:{value:null},oceanB:{value:null},
     dispA:{value:null},uWarp:{value:0},
@@ -1135,7 +1136,7 @@ function initGL(){
   const smat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.FrontSide,extensions:{derivatives:true},
     uniforms:{...cmat.uniforms, uShadow:{value:1}},vertexShader:CVERT,fragmentShader:CFRAG});
   cloudShadow=new THREE.Mesh(clouds.geometry,smat);
-  cloudShadow.renderOrder=1; cloudShadow.rotation.y=0.003; cloudShadow.scale.setScalar(SHADOW_RATIO);
+  cloudShadow.renderOrder=1; cloudShadow.rotation.y=-0.007;   /* 45 km down-sun of the cloud, so a storm stands off the sea (3.28) */ cloudShadow.scale.setScalar(SHADOW_RATIO);
   cloudShadow.layers.set(CLOUD_LAYER);
   globe.add(cloudShadow);
   const mmat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.FrontSide,extensions:{derivatives:true},
@@ -3289,8 +3290,8 @@ const _surface={mode:'stale',req:[-1,-1],shown:[-1,-1],preview:false,refining:fa
    sheet. A kind the keyframe lacks (a 404) is not waited on; the small-field
    stack, the motion field and the noise of detail still refine behind. */
 function coreKinds(f){
-  const out=[['e',f.i],['r',f.i],['w',f.i],['d',f.i],['o',f.i],['p',f.i]];
-  if(f.j!==f.i)out.push(['e',f.j],['r',f.j],['w',f.j],['d',f.j],['o',f.j],['v',f.i]);
+  const out=[['e',f.i],['r',f.i],['w',f.i],['d',f.i],['o',f.i],['p',f.i],['i',f.i]];
+  if(f.j!==f.i)out.push(['i',f.j],['e',f.j],['r',f.j],['w',f.j],['d',f.j],['o',f.j],['v',f.i]);
   return out;
 }
 function coreResident(f){
@@ -3415,7 +3416,6 @@ function bindTextures(){
     } else mat.uniforms.uMat.value=0.0;
     const S=stackFill(bi,gT);                       // _t _f _q _x: one texture, a still
     bindStacks(mat.uniforms,S,S);
-    const ms=gT('m'); if(ms)mat.uniforms.motA.value=ms;
     mat.uniforms.mixf.value=0.0;
     bindClimate(f);
     if(es){_bound.eA=_bound.eB=bi;} if(rs){_bound.rA=_bound.rB=bi;}
@@ -3518,7 +3518,8 @@ function bindClimate(f,ageOv,dryOv){
   /* The Messinian lasted 5.97-5.33 Ma: 640 kyr, an eighth of one keyframe gap.
      Gate it to a two-frame window around 5 Ma rather than let a 5 Myr keyframe
      imply the Mediterranean spent ten million years as a desert. */
-  mat.uniforms.uDry.value=(dryOv!==undefined)?dryOv:((age>=4.4&&age<=6.6)?1.0:0.0);
+  const dryNow=(DATA.timeline[f.i].age===0&&age<2.5)?2:(DATA.timeline[f.j].age===0&&age>-2.5)?3:0;   // today's dry depressions, Qattara and the Danakil (3.28)
+  mat.uniforms.uDry.value=dryNow||((dryOv!==undefined)?dryOv:((age>=4.4&&age<=6.6)?1.0:0.0));
   const A=DATA.timeline[f.i], B=DATA.timeline[f.j], t=f.t;
   const L=(k)=>A[k]+(B[k]-A[k])*t;
   mat.uniforms.uTemp.value=L('temp');
@@ -3560,7 +3561,6 @@ function bindClimate(f,ageOv,dryOv){
      L2=(n,a,b)=>+(_sq.get(n)??(a+(b-a)*t));
    U.uHsK.value.x=L2('hsC',220,150); U.uHsK.value.y=L2('hsF',0.8,0.25);
    U.uShadeK.value.x=L2('shF',0.3,0.42); U.uEroK.value.x=L2('ero',1,1.7);}
-  const mtex=bindTex('m',f.i); if(mtex)mat.uniforms.motA.value=mtex;
   mat.uniforms.uBounds.value=0;   // boundaries are drawn as lines, not shaded
   mat.uniforms.uMapProj.value=state.view==='map'?1:0;
 }
@@ -3627,7 +3627,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20261229-327';
+const SHEET_V='20261230-328';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 function _shippedSheet(i){
@@ -3775,7 +3775,6 @@ function bindStill(i){
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
   const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
-  const ms=T('m'); if(ms)u.motA.value=ms;
   u.mixf.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
@@ -3947,7 +3946,7 @@ let _groundQuad=null;
 function groundSig(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
-             u.dispA,u.plateA,u.motA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
+             u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.rot,state.tilt,state.zoom,state.gtilt,state.head,state.view,state.mapLon,state.shade,
           renderer.getPixelRatio(),innerWidth,innerHeight,globe.material===liteMat?'L':'T',tex,
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,

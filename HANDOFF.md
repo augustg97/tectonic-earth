@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,7 +10,7 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.21 this round (Cimmeria), §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.23 this round (ice, water, sun, cloud), §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
@@ -21,7 +21,16 @@ Paste this whole file as the first message of a new session.
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: ground where the source has none (3.27, 2026-12-29)
+## The latest round: ice, shallow water, sun and cloud (3.28, 2026-12-30)
+
+README §5.23, traps 7.97-7.98. Items 1-3 and the accuracy list of the second planet review (https://claude.ai/artifact/RfbCBTTG6oTnfVuPvXP3T5). Next: rivers and lake shores, clouds by climate, sharper mountains and coasts, the 1000-480 Ma sea floor, polar forests and the far future.
+
+- New: `build/ice_field.py` and the `_i` field (all 251), `build/present_ice.json`, `build/dry_basins.py`, `build/tibet.py`. To move an ice sheet: `CENTRES`. To change how much ice there is: `LAND_ICE`, `SEA_ICE`.
+- Changed: `_e _d _x _w _f` at 15-40 Ma (Tibet), `phan_0000_w` and `_wold`, the climate table at 628-662 Ma, both sheet sets, the preview.
+- `ice_audit` passes at 25 of 25, so its baseline is 0 now (it allowed one).
+- **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it, and no frame was timed on a real GPU. The terrain shader gained the ice cells and shallow floor; the sheets carry both, so only the sharpen at rest pays for them.
+
+## The round before: ground where the source has none (3.27, 2026-12-29)
 
 README §5.22, traps 7.95-7.96.
 
@@ -31,7 +40,7 @@ README §5.22, traps 7.95-7.96.
 - Changed at those ages: `_e _d _x _w _f` (and `_r` at the four borrowed ages), both sheet sets, the preview, labels and life cards. `_t _q _m _o _v _p` are as shipped.
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
-## The round before: Cimmeria's own ground (3.26, 2026-12-29)
+## Before that: Cimmeria's own ground (3.26, 2026-12-29)
 
 README §5.21, trap 7.94.
 

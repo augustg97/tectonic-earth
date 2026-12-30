@@ -93,6 +93,7 @@ void main(){
     // the sheet's own alpha says water; a frozen sea is water that shows white
     float sea=(1.0-smoothstep(0.55,0.90,ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf)))
              *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
+    { float lo_=uv.x*2.0*PI-PI, la_=0.5*PI-uv.y*PI; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   }
   gl_FragColor=vec4(col,1.0);

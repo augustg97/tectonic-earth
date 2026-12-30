@@ -89,11 +89,22 @@ CLIMATE = [
     # The narrow tropical refugia the record requires -- leads of thin ice, open
     # water, and cryoconite meltwater ponds on the ablating equatorial ice --
     # are drawn in the shader, gated on `snowball` in the manifest.
-    (628,  -0.30, 62,    62,   0.00, 0.46),  # thawed; cap carbonates worldwide
+    # THE THAWS ARE WARM (3.28). A snowball ends because carbon dioxide has built
+    # up under the ice, and the sky does not clear when the ice goes: the frames
+    # just after each freeze were 9-10 C and icy, interpolated from the freeze
+    # itself. After the Sturtian the models give a super-greenhouse, 48 C or more
+    # at the start, falling below 27 C within the ~10 Myr before the next freeze
+    # (PMC10456883). After the Marinoan the newer estimate is milder: the sea
+    # surface near 20 C within centuries and 25-30 C at most (Ramme et al. 2024,
+    # PMC11053170). So 660 is hot, 655 mild, 635 and 630 warm, none with ice.
+    (628,   0.10, None,  None, 0.00, 0.46),  # thawed; cap carbonates worldwide
+    (635,   0.45, None,  None, 0.00, 0.46),  # the Marinoan ended 635.5
     (637,  -4.20, 12,    12,   0.00, 0.45),  # Marinoan snowball (ends 635.5)
     (648,  -4.60,  4,     4,   0.00, 0.45),  # Marinoan, deepest
     (653,  -1.20, 38,    38,   0.00, 0.46),  # Marinoan onset (~650; poorly constrained)
-    (659,  -0.35, 60,    60,   0.00, 0.50),  # non-glacial interlude
+    (654,   0.05, None,  None, 0.00, 0.48),  # non-glacial interlude, cooling
+    (660,   0.95, None,  None, 0.00, 0.52),  # post-Sturtian super-greenhouse, waning
+    (662,  -4.20, 12,    12,   0.00, 0.46),
     (665,  -4.40, 10,    10,   0.00, 0.45),  # Sturtian (ends 661.7)
     (690,  -6.00,  1,     1,   0.00, 0.45),  # Sturtian, deepest: ice AT the equator
     (700,  -5.80,  2,     2,   0.00, 0.45),  # Sturtian core, still global
@@ -283,11 +294,14 @@ SYSTEM = [
     # while silicate weathering is shut down under the ice, so each freeze
     # ends with an enormous carbon spike and a super-greenhouse thaw. That is
     # what deposits the cap carbonates found worldwide on top of the tillites.
-    (628,    18.0,  3000,    2.2),  # post-Marinoan greenhouse, CO2 crashing
+    (628,    19.0,  4000,    2.2),  # weathering has drawn most of it down
+    (635,    25.0, 12000,    2.0),  # post-Marinoan greenhouse, just after the thaw
     (637,   -19.0, 55000,    1.8),  # Marinoan, CO2 at its escape threshold
     (648,   -21.0, 30000,    1.6),
     (653,     8.0,  6000,    1.6),
-    (659,    15.0,  3000,    1.6),  # non-glacial interlude
+    (654,    18.5,  3500,    1.6),  # non-glacial interlude, cooling toward the Marinoan
+    (660,    35.0, 20000,    1.4),  # post-Sturtian super-greenhouse, already past its peak
+    (662,   -19.0, 50000,    1.3),
     (665,   -20.0, 50000,    1.2),  # Sturtian, about to break
     (690,   -23.0, 20000,    1.0),  # Sturtian, deepest
     (712,   -19.0, 10000,    1.0),

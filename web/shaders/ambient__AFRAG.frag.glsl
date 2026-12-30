@@ -23,6 +23,7 @@ void main(){
   vec3 col=mix(cA.rgb,cB.rgb,mixf);
   float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,mixf)))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
-  col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
+  { float lo_=vUv.x*6.28318531-3.14159265, la_=1.57079633-vUv.y*3.14159265; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
+    col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   gl_FragColor=vec4(col,1.0);
 }
