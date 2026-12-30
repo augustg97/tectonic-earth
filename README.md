@@ -1792,6 +1792,10 @@ The carving works tile by tile, and a tile's rim lets water out. A river that wa
 
 `groundKey()` holds `uDisp`, the exaggeration of the heights, which follows the zoom. It is right for the ground cache, which is a picture from one camera. The carved tiles used the same key and were emptied at every step of the wheel; at rest everything looked fine, so no still picture could show it. Anything meant to outlive a view needs its own key (`pyrKey`), and a test that moves: ask `APP.pyramid()` for its coverage during a drag and a zoom.
 
+### 7.105 A picture that reads itself is not drawn
+
+The ground window's first layer (the world sheets) is drawn with the sheet shader, and that shader also *samples* the window. While the window was the target and still bound as a texture, the card refused the draw (a feedback loop) and said so only in the console: the old picture stayed, and the tiles were laid over it. Zoomed in, the window changes size with nearly every view and a new target hid it. Zoomed out the size is always the same, so a turning globe kept every earlier view's tiles, repeated in rows along the direction of the drag (August, 3.32). `_baseMat` has its own empty `tile`. A `uTileOn` of 0 does not help, since a bound sampler counts whether it is read or not. A coverage number (`APP.pyramid().fine`) cannot see this either: look at a picture taken in the middle of a fast drag, with the clouds off.
+
 ## 8. Sources
 
 | role | source |
