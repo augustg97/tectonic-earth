@@ -358,13 +358,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-0603';
+const DATA_V='20261230-0916';
 const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261230-329';
+const IMAGERY_V='20261230-330';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -985,6 +985,27 @@ function loadCloudImage(){
     })
     .finally(()=>{_cloudPending=false;});
 }
+/* THE STORMS (3.30): the atlas the cloud shader draws its hurricanes from
+   (build/storm_atlas.py; web/imagery/storms.json says what each cell is).
+   Asked for once the cloud image is in, at the same lowest priority; until it
+   lands there are no storms, and then they fade in. A failure leaves them out. */
+let _stormTex=null,_stormJob=null;
+function loadStorms(){
+  if(_stormTex||_stormJob||!_cloudTex||!_BITMAPS)return;
+  _stormJob=Promise.all([
+      fetch('imagery/storms.json?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error('storms.json '+r.status);return r.json();}),
+      LOADER.get('imagery/storms.webp?v='+IMAGERY_V,1,null)
+        .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))])
+    .then(([meta,bm])=>{
+      const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace;
+      t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true;
+      const u=clouds.material.uniforms;
+      meta.storms.slice(0,16).forEach((s,i)=>u.uStormP.value[i].set(s.half_width_deg*Math.PI/180,s.turn,0,0));
+      _stormTex=t; u.uStorms.value=t; u.uStormN.value.set(Math.min(16,meta.storms.length),0);
+      _extraBytes+=bm.width*bm.height*4*(1+4/3);
+    })
+    .catch(()=>{});   // optional imagery: the sky is whole without it
+}
 function initGL(){
   const cv=$('#gl');
   /* preserveDrawingBuffer costs a copy of the whole frame at this resolution
@@ -1127,6 +1148,8 @@ function initGL(){
       uWeatherTime:{value:0}, uEra:{value:state.age}, uRainReady:{value:0},
       uAir:mat.uniforms.uAir,   // one light for ground and cloud
       uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0},
+      uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
+      uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
       // the weather (3.17): wind speed (0 = the 3.16 rigid drift), renewal cycle s, orographic cloud, stratocumulus
       uWind:{value:new THREE.Vector4(+(_sq.get('wind')??1),+(_sq.get('wcyc')??60),+(_sq.get('orog')??1),+(_sq.get('scu')??1))}},
@@ -4075,7 +4098,7 @@ function loop(now,force){
                  state.layers.boundaries,state.layers.vectors,state.layers.hotspots,
                  state.layers.labels,state.selPlate].join('|');
   const cloudFading=!!clouds&&TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&
-    ((loop._cloudFade||0)<1||(_cloudTex&&clouds.material.uniforms.uCloudDetailBlend.value<1));
+    ((loop._cloudFade||0)<1||(_cloudTex&&clouds.material.uniforms.uCloudDetailBlend.value<1)||(_stormTex&&clouds.material.uniforms.uStormN.value.y<1));
   const moving=state.playing||dragging||_scrubbing||_bakeJob!==null||cloudFading||
                (state.layers.rotate&&state.spin>0)||_upQ.length>0||_bmPending.size>0;
   if(idleSig!==loop._sig){loop._sig=idleSig;loop._sigAt=now;}
@@ -4223,8 +4246,9 @@ function loop(now,force){
      (uRainReady says whether the rain matches), so it stays once any pair is
      bound, and leaves as smoothly as it arrives when it does go. */
   const cloudsWanted=TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&_bound.eA>=0;
-  if(cloudsWanted)loadCloudImage();
+  if(cloudsWanted){loadCloudImage();loadStorms();}
   const cu=clouds.material.uniforms;
+  if(_stormTex&&cu.uStormN.value.y<1)cu.uStormN.value.y=Math.min(1,cu.uStormN.value.y+Math.min(rawMs,100)/2500);
   /* THE DECK WAITS FOR ITS PICTURE (3.23). Until the image lands the shader has
      only its broad bodies, which drew the opening view under smooth white slabs.
      So the first fade starts when the image is here, already blended in, or
@@ -4931,7 +4955,7 @@ function buildLegend(){
                 return {globe:clouds.visible,shadow:cloudShadow.visible,map:mapClouds.visible,
                         fade:+(loop._cloudFade||0).toFixed(3),uCloud:+cu.uCloud.value.toFixed(3),
                         animated:TectonicPolicy.weatherActive(state,document.hidden)&&_surface.mode==='full',
-                        time:+cu.uWeatherTime.value.toFixed(2),image:!!_cloudTex,blend:+cu.uCloudDetailBlend.value.toFixed(3),
+                        time:+cu.uWeatherTime.value.toFixed(2),image:!!_cloudTex,storms:cu.uStormN.value.x*(cu.uStormN.value.y>0),blend:+cu.uCloudDetailBlend.value.toFixed(3),
                         rainReady:cu.uRainReady.value,era:cu.uEra.value,mapCloud:+mapClouds.material.uniforms.uCloud.value.toFixed(3),
                         ground:_ground?{active:!!_ground.active,full:_ground.full,strips:_ground.strips}:null,
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},

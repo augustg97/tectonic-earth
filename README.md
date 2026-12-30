@@ -794,7 +794,7 @@ Items 4 to 8 of the second planet review ("in your proposed order").
 
 **Rivers are lines with a width** (`build/river_field.py`, the alpha of `_d`). The drainage raster drawn directly gave threads a pixel wide and lost the Indus. Each keyframe's ground is now filled from the sea inward and its runoff (rain less Budyko evaporation) routed to a discharge; cells above 12 km3 a year become lines in four sizes, with a delta where a big one meets low ground. One byte a texel: `63*size + distance to the nearest line`, 0.45 km a step. The shader solves each cell's four corners for the side of the line they lie on (`rivAt`), and the corner codes are FITTED by coordinate descent so that this solve gives the lines back (a missed line at 0 Ma: 2% of the length, from 10 to 15%). Today is surveyed (Natural Earth, public domain, `present_rivers.json`). Drawn: water by its silt (brown from high wet ground, dark from the north, green in a desert), a wet belt that widens on a delta plain, and valleys cut where a river crosses a range. Rivers and their mouths before today are the model's. The old thread overlay in `app.js` is gone.
 
-**Clouds follow the climate** (`CFRAG`). Storm belts and the dry highs shift poleward in a warm world and equatorward in a cold one (`bandLat`), stratocumulus decks break up in a hothouse (Schneider et al. 2019), a snowball has thin flat zonal cloud, warm open seas can hold a few cyclones.
+**Clouds follow the climate** (`CFRAG`). Storm belts and the dry highs shift poleward in a warm world and equatorward in a cold one (`bandLat`), stratocumulus decks break up in a hothouse (Schneider et al. 2019), a snowball has thin flat zonal cloud, warm open seas can hold a few cyclones (their look is §5.25).
 
 **The close tile** (`app.js`, "THE CLOSE TILE"). At rest, close up, the terrain shader also draws the view and a margin round it into a texture, a strip a frame; when the globe moves, `LFRAG` draws from it, so the ground stays sharp in motion. `?tile=0` turns it off; `APP.tile()` reports it.
 
@@ -811,6 +811,12 @@ Items 4 to 8 of the second planet review ("in your proposed order").
 **Canyons on the continental slope** lost most of their shadow in the shader. Cut off by the prominence gate, the darkest strokes stood alone in the open Mediterranean and round every bank of the Cretaceous as black dashes.
 
 **Order.** `warm_rain.py` after `rain_soften.py`; `map_seams.py` after `ground.py`; `old_floor.py` after `map_seams.py`, `flat_plates.py` after both; `future_ground.py` last on the future's keyframes, after `rebuild_future.py`; each edits the shipped fields once (a second run is a no-op, two at the same time are not: trap 7.99); `rederive_fields.py`; `river_field.py`, which must follow anything that writes `_d`; `ice_field.py`; manifest, labels, sheets, preview.
+
+### 5.25 Storms that were real (3.30, 2026-12-30)
+
+The cyclones of 3.29 were a formula, two smooth arms and a round eye at three sizes, and read as one stamp. Now every storm is cut from a satellite scan. `build/storm_atlas.py` reads sixteen tropical cyclones from NOAA's public GOES archive (`--fetch`, range requests, about 10 s a storm, crops kept in `build/cache/storms`), lays each north up on a plane centred on its eye and writes `web/imagery/storms.webp` (4 x 4 cells of 512; R cover from the 0.86 um band, G cloud-top height from 10.3 um) with `storms.json` (name, scan, true width, hash). They were picked to differ: compact Dorian, giant Epsilon, Kirk with its tail, sheared Paulette, Kevin falling apart, Rina before it had a shape.
+
+`storms()` in `CFRAG` keeps up to five alive over the era's deep water. Each takes its own cell (ids alive together never share one), heading, size, stretch and bend, is mirrored south of the equator, turns faster at its heart than at its rim, forms from its thickest cloud and comes apart from the edges in. Inside its outline the storm replaces the borrowed weather. It fades in after `loadStorms()` lands; without the atlas there are no storms. `APP.weather().storms` reports the cells loaded.
 
 ## 6. Build and deploy
 
@@ -893,6 +899,7 @@ python warm_rain.py                        # rain for warm poles and the future'
 python map_seams.py                        # the date line and the poles, into the shipped _e, once, after ground.py (build/map_seams.json; 3.29); --part k/n then --join
 python old_floor.py                        # the deep sea of 180-1000 Ma, into the shipped _e, once (3.29); --part k/n then --join, --check
 python flat_plates.py                      # drowned blocks the source left at one depth, 25-1000 Ma, into the shipped _e, once (3.29); --part k/n then --join, --check
+python storm_atlas.py                      # web/imagery/storms.webp and .json from the cached GOES crops; --fetch reads the crops first (3.30)
 python future_ground.py                    # coasts, swells and lowlands of the 50 future keyframes, into the shipped _e, once (3.29)
 python river_field.py --part 0/3           # the rivers, into the alpha of every _d; after rederive_fields.py, which writes _d without them (~8 s each; 3.29)
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
@@ -1734,6 +1741,9 @@ The daylight pass multiplies the terrain's colour by about 1.2 in linear light a
 
 `_d` carries the rivers in its alpha since 3.29. WebGL reads the four channels as they are (`premultiplyAlpha:'none'`), but `drawImage` into a 2D canvas multiplies RGB by alpha and `getImageData` divides again: where alpha is 0, on the river itself, the drainage reads 0. Nothing in `app.js` reads `_d` through a canvas now. Do not add it back.
 
+### 7.101 A sine hash of a large number is a different number on every machine
+`fract(sin(n*12.9898)*43758.5)` with n in the hundreds loses its last bits to 32-bit rounding, and the 43758 multiplies them into a new value. Two graphics cards, or the shader and a script that copies it, then place a storm on different oceans. `shash` in `CFRAG` uses plain arithmetic on a small number; use it for anything that must agree outside one frame on one card.
+
 ## 8. Sources
 
 | role | source |
@@ -1749,6 +1759,7 @@ The daylight pass multiplies the terrain's colour by about 1.2 in linear light a
 | Impacts | Impact Earth database (Osinski et al.) and Schmieder & Kring (2020) |
 | Intervals | ICS chart v2024/12 |
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
+| Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Illustrations | PhyloPic — CC0, Public Domain Mark or CC-BY only; contributors credited individually |
 | Software | pyGPlates / GPlates; three.js + GLSL |
 

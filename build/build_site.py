@@ -257,6 +257,11 @@ if os.path.isdir(isrc):
         raise SystemExit("build_site: web/imagery/%s does not match nasa-clouds.json "
                          "(sha256 %s, %d bytes); the credit describes other bytes."
                          % (_prov["asset"], _h[:12], os.path.getsize(_jpg)))
+    # the storm atlas carries NOAA's credit the same way
+    _sp = json.load(open(os.path.join(isrc, "storms.json")))
+    _sb = open(os.path.join(isrc, _sp["asset"]), "rb").read()
+    if _hl.sha256(_sb).hexdigest() != _sp["sha256"]:
+        raise SystemExit("build_site: web/imagery/storms.webp does not match storms.json; run storm_atlas.py")
     if os.environ.get("SKIP_AUDIT") != "1":
         _pc = subprocess.run([sys.executable, os.path.join(_here, "build_timeline_preview.py"), "--check"])
         if _pc.returncode == 1:

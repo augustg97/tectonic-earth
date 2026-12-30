@@ -7039,38 +7039,69 @@ float elevAtUv(vec2 q){
   if(mixf>0.00001){float b=texture2D(elevB,q).r*2.0-1.0;h=mix(h,sign(b)*b*b*8000.0,mixf);}
   return h;
 }
-/* TROPICAL CYCLONES (3.29). Up to four at a time over warm open sea, 9 to 26
-   degrees from the equator: one or so today, more in a hothouse, none on a
-   frozen ocean. Each forms, drifts west and poleward and dies on its own
-   clock, and only where the era has deep water under it. The cloud is the same
-   borrowed field, wound about the centre by the storm's own turning, then
-   filled in along two rain bands around a solid shield with an eye. Returns
-   the swirled position (xy), the shield (z) and the eye (w). */
-vec4 cyclones(float lon,float lat,float t){
-  vec4 o=vec4(lon,lat,0.0,1.0);
-  float chance=mix(0.34,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
-  if(chance<0.02||abs(lat)>0.66)return o;
-  for(int k=0;k<4;k++){
-    float fk=float(k), s=t/110.0+fk*0.27+uEra*0.021, c=floor(s), life=s-c, id=c*4.0+fk;
-    if(whash(id*1.37+2.1)>chance)continue;
-    float hs=whash(id*2.9+5.3)<0.62?1.0:-1.0;
-    float la=hs*radians(9.0+9.0*whash(id*4.1+1.7)+9.0*life*life);
-    float lo=6.2831853*whash(id*3.3+0.4)-0.42*life+0.20*life*life;
-    vec2 d=vec2(mod(lon-lo+PI,2.0*PI)-PI,lat-la); d.x*=cos(la);
-    float R=degrees(length(d)), size=2.6+2.2*whash(id*5.7+3.0)+0.8*gHot;
-    if(R>size*3.0)continue;
+/* STORMS (3.30). The first cyclones (3.29) were one formula: two smooth arms
+   and a round eye, only scaled, so every storm was the same stamp. Each is now
+   one of the storms in the atlas (build/storm_atlas.py, web/imagery/
+   storms.json): R its cloud density, G the height of its tops, one storm a
+   cell. uStormP holds, per cell, the half width in radians, the sense of turn
+   it was recorded with (1 north of the equator, -1 south) and its strength.
+   A storm gets its own cell, heading, size and tilt, forms ragged, turns
+   faster near its heart than at its rim, spreads as it ages and comes apart
+   from the edges in. It lives only over the era's deep water. Neighbouring
+   storms never share a cell: ids alive together lie within a few of each
+   other, and the stride visits every cell before it repeats.
+   Returns density, tops, and the share of the ordinary sky it replaces. */
+uniform sampler2D uStorms;
+uniform vec4 uStormP[16];
+uniform vec2 uStormN;    // x storms in the atlas (0 until it has loaded), y fade in
+/* whash takes the sine of a number in the hundreds, whose last bits the
+   graphics card rounds as it likes: two machines would hold different storms.
+   This one is plain arithmetic on a small number and agrees everywhere. */
+float shash(float n){float p=fract(n*0.1031);p*=p+33.33;p*=p+p;return fract(p);}
+vec3 storms(vec3 p,float px,float t){
+  vec3 o=vec3(0.0);
+  float chance=mix(0.40,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
+  if(uStormN.x<0.5||chance<0.02||abs(p.y)>0.80)return o;
+  for(int k=0;k<5;k++){
+    float fk=float(k), s=t/130.0+fk*0.217+uEra*0.021, c=floor(s), life=s-c, id=c*5.0+fk;
+    if(shash(id*1.37+2.1)>chance)continue;
+    float hs=shash(id*2.9+5.3)<0.62?1.0:-1.0;
+    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8))*life*life);
+    float lo=6.2831853*shash(id*3.3+0.4)-0.42*life+(0.12+0.20*shash(id*7.7+2.9))*life*life;
+    vec3 C=sphere(lo,la);
+    float cd=dot(p,C);
+    if(cd<0.94)continue;
+    int cell=int(mod(id*5.0+0.5,uStormN.x));
+    vec4 P=uStormP[cell];
+    float E=P.x*(0.78+0.50*shash(id*5.7+3.0))*(0.80+0.25*smoothstep(0.0,0.7,life))*(1.0+0.15*gHot);
+    vec3 e=vec3(-sin(lo),0.0,cos(lo)), n=cross(e,C);
+    if(n.y<0.0)n=-n;
+    vec2 d=vec2(dot(p,e),dot(p,n))/E;
+    float r=length(d);
+    if(r>1.0)continue;
     vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
-    float wet=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
-    float str=wet*smoothstep(0.0,0.22,life)*(1.0-smoothstep(0.78,1.0,life));
+    float sea=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
+    float str=sea*smoothstep(0.0,0.28,life)*(1.0-smoothstep(0.72,1.0,life))*uStormN.y;
     if(str<0.02)continue;
-    float x=R/size, wind=hs*str*3.4*exp(-x*1.15)*(1.0-smoothstep(2.2,3.0,x));
-    float cs=cos(wind),sn=sin(wind);
-    vec2 d0=d; d=vec2(cs*d.x+sn*d.y,-sn*d.x+cs*d.y);
-    o.xy+=vec2((d.x-d0.x)/cos(la),d.y-d0.y);
-    float th=atan(d.y,d.x)*hs+0.9*wnoise(vec3(d*28.0,id)).w;
-    float band=0.5+0.5*cos(2.0*th+1.2*log(max(x,0.02))*3.0);
-    o.z=max(o.z,str*(exp(-x*x*3.2)+0.80*exp(-x*x*0.75)*smoothstep(0.30,0.85,band)));
-    o.w=min(o.w,mix(1.0,smoothstep(0.050,0.115,x),smoothstep(0.35,0.8,str)));
+    // its own outline: a slow bend of the whole storm, and a stretch along one axis
+    vec4 nb=wnoise(vec3(d*1.6,id*3.7)), nf=wnoise(vec3(d*6.0,id*1.9+4.0));
+    d+=0.055*(vec2(nb.w,nb.x*0.35)-vec2(0.5,0.0))*smoothstep(0.10,0.6,r);
+    float ax=3.14159*shash(id*6.7+1.3), st=1.0+0.34*(shash(id*8.3+4.1)-0.5)+0.10*life;
+    vec2 u=vec2(cos(ax),sin(ax)); d=u*dot(d,u)/st+vec2(-u.y,u.x)*dot(d,vec2(-u.y,u.x))*st;
+    // north of the equator a storm turns against the clock; the heart leads the rim
+    float an=6.2831853*shash(id*9.1+6.2)+hs*(2.2*life+0.9*(life-0.5)*exp(-3.5*r));
+    d=vec2(cos(an)*d.x+sin(an)*d.y,-sin(an)*d.x+cos(an)*d.y);
+    if(hs*P.y<0.0)d.x=-d.x;
+    if(max(abs(d.x),abs(d.y))>0.985)continue;
+    vec2 cxy=vec2(mod(float(cell),4.0),3.0-floor(float(cell)*0.25+0.001));
+    vec4 tx=textureLod(uStorms,(cxy+0.5+0.5*d)*0.25,max(0.0,log2(px/E*256.0)));
+    float fray=0.6*nb.w+0.4*nf.w;
+    float edge=1.0-smoothstep(0.58,0.96,r+0.42*(fray-0.5));
+    float gone=(1.0-str)*0.85;                         // a weak storm keeps only its thickest cloud
+    float den=tx.r*smoothstep(gone-0.10,gone+0.22,tx.r+0.30*(fray-0.5)*step(0.01,gone))*edge;
+    o.x=1.0-(1.0-o.x)*(1.0-den);
+    o.y=max(o.y,tx.g*edge*mix(0.5,1.0,str));
+    o.z=max(o.z,edge*smoothstep(0.05,0.55,str));
   }
   return o;
 }
@@ -7157,8 +7188,8 @@ void main(){
     gain*=1.0+uWind.z*0.95*smoothstep(0.4,5.0,up);  // windward: lifted air thickens what is there
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
-  vec4 cy=uWind.x>0.0&&uCloudDetailBlend>0.5 ? cyclones(lon,lat,t) : vec4(lon,lat,0.0,1.0);
-  lo0=max(min(lo0,0.85)-0.30*cy.z,0.0);
+  vec3 sp=sphere(lon,lat);
+  vec3 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec3(0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
     if(uCloudDetailBlend>=1.0)cloud=satelliteWeather(lon,lat,gain,lo0);
@@ -7167,13 +7198,14 @@ void main(){
       if(uCloudDetailBlend>0.001)cloud=mix(cloud,satelliteWeather(lon,lat,gain,lo0),uCloudDetailBlend);
     }
   } else {
-    if(uCloudDetailBlend>=1.0)cloud=flowWeather(cy.x,cy.y,t,gain,lo0,W);
+    if(uCloudDetailBlend>=1.0)cloud=flowWeather(lon,lat,t,gain,lo0,W);
     else{
       cloud=fallbackWeather(lon,lat,gain);
-      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(cy.x,cy.y,t,gain,lo0,W),uCloudDetailBlend);
+      if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(lon,lat,t,gain,lo0,W),uCloudDetailBlend);
     }
   }
-  cloud.x=(cloud.x+3.2*cy.z*cy.z*(0.7+0.6*smoothstep(0.2,0.8,cloud.y)))*cy.w; cloud.y=max(cloud.y,0.85*cy.z)*mix(0.35,1.0,cy.w);
+  // a storm owns its sky: the borrowed weather gives way to it, then the two join
+  cloud.x=cloud.x*(1.0-0.92*cy.z)+4.6*pow(cy.x,1.2); cloud.y=max(cloud.y*(1.0-0.92*cy.z),cy.y);
   /* ...and the ranges hold cloud of their own: a cap over the windward crest
      and a belt along the slope, as thick as the air is wet -- the cloud
      forest on the Andes' Amazon flank, the caps on the Cascades and the

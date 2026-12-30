@@ -2,6 +2,22 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.30",
+   "date": "30 December 2026",
+   "title": "Real hurricanes",
+   "summary": "Hurricanes and tropical storms are now real ones, seen by satellite, and they differ in size and shape as storms do.",
+   "sections": [
+    {
+     "name": "Sky",
+     "items": [
+      "Storms are drawn from satellite pictures of sixteen real tropical cyclones, from small tight hurricanes to giants with long tails and ragged storms with no eye.",
+      "Each storm has its own size, tilt and shape. It forms, turns, drifts toward the pole and falls apart.",
+      "Before, every storm was the same drawn spiral."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.29",
    "date": "30 December 2026",
    "title": "Rivers, polar forests and a moving future",
