@@ -772,6 +772,22 @@ All of the noise is a function of the crust's present-day position, so a bay at 
 
 **Order.** It edits the shipped fields and runs LAST, after relief: its test for "no detail" would take ground that is waiting for its relief for a placeholder. `epeiric.carve()` does not call it. `ground.py`, `rederive_fields.py --ages`, labels, life cards, sheets, preview. `web/ground.json` remembers what is done; `ground.py --check` says what a rebuild has undone. The marks `inland_seas.py` and `cimmeria.py` keep of the files they wrote move along with it, so neither runs a second time on top.
 
+### 5.23 Ice, shallow water, sun and cloud (3.28)
+
+The user, of the second planet review: "great. let's implement all these changes, in your proposed order." This is its items 1 to 3 and its accuracy list. Items 4 to 8 follow.
+
+**Ice has a map** (`build/ice_field.py`, the new `_i` field). The margin was a temperature test, and temperature is a function of latitude, so every sheet and every pack ended on a parallel (0.6 to 2.2 degrees of wander at any age). Each keyframe now carries two signed fields, land and sea, in "degrees past freezing" with the edge at zero. On land: height, distance inland and cold, plus the ice centres the record names, each at its present-day address and carried by the plates (`CENTRES`: Gamburtsev, the Paraná, the Congo, Hoggar and so on), plus crust-fixed lobes. At sea: cold, the boundary currents, enclosure, noise. Both are shifted by one number until the area is the record's (`LAND_ICE`, `SEA_ICE`). Today's land ice is the surveyed outline (Natural Earth, public domain, `present_ice.json`). A snowball keeps the thermal test. **The areas are the claim; the outlines before today are reconstructions in the style of real sheets.**
+
+The shader draws dry snow, blue ice, melt ponds and a dirty ablation belt on land with till in front of it, and pack ice as tongues and floes with leads. Ice colours stay under about 0.84, because the live daylight pass brightens them (trap 7.98).
+
+**Shallow seas have a floor** you can see through the water: sand, weed and silt by depth and distance from shore, attenuated by the water's clarity. Strength follows the era (`uEpoch.z`).
+
+**The sun's reflection** is a rough one: narrow where the sea is calm, broad and broken where a wind noise says it is not, with nothing on ice. **Clouds** have relief from their own thickness and cast a displaced shadow.
+
+**Accuracy.** After each Snowball the table no longer keeps ice: a super-greenhouse after the Sturtian (660-655 Ma), a shorter and milder one after the Marinoan (635-628 Ma). Qattara, the Danakil, Turfan, the Chotts and Death Valley are dry (`dry_basins.py`: the `_w` dry flag, read for today alone through `uDry` 2 and 3). Tibet from 40 to 15 Ma was a table at 7300-8000 m in the source; `tibet.py` draws a 4 to 5 km plateau with ranges and a front (published heights, generated relief). Facets of the sea floor turned from the sun no longer clip to half tone.
+
+**Order.** `tibet.py` after any rebuild of an `_e` there, then `rederive_fields.py --ages 15,20,25,30,35,40`; `dry_basins.py` after anything that writes `phan_0000_w`; `ice_field.py` after the climate table, an `_e` or the plate fields change, then `refresh_manifest.py`. `ice_audit.py` reads the maps.
+
 ## 6. Build and deploy
 
 ```bash
@@ -804,7 +820,7 @@ python audit_all.py --quick   # skip the pyGPlates ones (~2 min)
 | `audit_label_plate` | 0 | a plate-tracked label whose coordinate is on a different continent from the one its text names — or, since 3.7, from the home crust the biota registry gives it (`biota.LABEL_HOME`), which needs no text: six palaeo-frame labels on modern land were riding the wrong continent |
 | `build_site` fetch targets | refuses | every file the pages fetch by name, every script tag, and every per-keyframe field the app derives from the timeline (2,258 names), unless the entry declares it absent (`timeline[i].no`) |
 | `climate_audit` | 1 (an INFO check that PASSES) | the GMST/CO₂/O₂ table against PhanDA and Krause |
-| `ice_audit` | 0 of 23 outside range | drawn ice area against the literature, per keyframe |
+| `ice_audit` | 0 of 25 outside range | drawn ice area against the literature, per keyframe |
 | `regression_gate` | 0 true regressions | a feature the frame switch made worse |
 
 The baselines are not all zero and should not be — two label windows are genuine open disagreements about when Gondwana and Kazakhstania become identifiable. The rule is that **none of them may move backwards**; when one legitimately improves, tighten the baseline in the same commit, so the ratchet turns one way only. `SKIP_AUDIT=1` overrides, deliberately awkwardly.
@@ -845,6 +861,9 @@ python build_orogen_atlas.py               # the sixteen atlas patches (~1 h) an
 python emulate_fold.py 0 44 58 26 36 z.png  # draw the atlas at (φ, ψ) over a window, no browser
 python inland_seas.py                      # floods the six inland seas into the shipped _e and _r, once (web/inland_seas.json remembers; 3.25), needs no data/; the full build calls it itself. Then rederive_fields.py --ages ..., inland_seas.py --settle OLD_FIELDS
 python cimmeria.py                         # Cimmeria's ground, 245-180 Ma, into the shipped _e and _r, once (web/cimmeria.json remembers; 3.26, §5.21). Then rederive_fields.py --ages ..., cimmeria.py --settle OLD_FIELDS
+python tibet.py                            # Tibet as a plateau, 15-40 Ma, once per file (web/tibet.json)
+python ice_field.py --part 0/3             # the ice maps _i (shares run in parallel); then refresh_manifest.py
+python dry_basins.py                       # today's dry ground below sea level, into phan_0000_w
 python ground.py                           # coasts, shelves and plains the source left blank, 150-1000 Ma, into the shipped _e, once and last (web/ground.json remembers; 3.27, §5.22). Then rederive_fields.py --ages ...
 python bake_sheets.py                      # world sheets for all 251 (needs a GPU; §5.9)
 python bake_sheets.py --width 2048         # the lean set the ambient build runs on, into web/sheets2048 (the folder follows the width since 3.20, §7.79)
@@ -1668,6 +1687,14 @@ The first borrowed 200 Ma had two Mongol-Okhotsk trenches: 210 and 195 Ma each h
 ### 7.96 Relief that straddles a threshold draws the threshold
 
 The shader and the derived fields cut the sea at fixed depths: -180 m is the shelf break, 0 the coast. Gentle relief on a floor that lies near one of them turns into a hard outline round every hollow, and it only shows close up, where the sheet hands over to the live globe. After changing any floor, look at one age at zoom 1.5 as well as at the sheets (3.27: 40 closed outlines at 340 Ma had become 268).
+
+### 7.97 A sampler that looks free may only be unread
+
+`check_shader.py` counts texture units a shader READS. `motA` was declared and bound but no longer read, so it did not count, and giving its unit a new field made 17. The terrain shader has none to spare: a small field goes into the packed stack (`_t _f _q _x _i`, now 1024x1536), and every read of the stack is in units of its height.
+
+### 7.98 White in the shader is not white on screen
+
+The daylight pass multiplies the terrain's colour by about 1.2 in linear light and then compresses it. Snow written at 0.93 clipped, and all the texture drawn into the ice was lost in it. Keep ice and snow at or below 0.84 and put the texture below that.
 
 ## 8. Sources
 

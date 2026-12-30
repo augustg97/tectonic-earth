@@ -69,10 +69,9 @@ CHECKS = [
           "the GMST/CO2/O2 table against PhanDA and Krause. One INFO finding is "
           "the faint-young-Sun check PASSING and is expected"),
     Check("ice extent", os.path.join(HERE, "ice_audit.py"),
-          r"^(\d+) of \d+ checked keyframes fall outside", "gt", 1,
-          "drawn ice area against the literature range, per keyframe. The one "
-          "allowed finding is 570 Ma, and it is a KNOWN LIMIT of choosing one "
-          "reference frame, not a defect: see README section 9"),
+          r"^(\d+) of \d+ checked keyframes fall outside", "gt", 0,
+          "drawn ice area against the literature range, per keyframe, read off the "
+          "shipped ice maps (ice_field.py) since 3.28"),
     Check("label duplicates", os.path.join(HERE, "audit_label_dupes.py"),
           r"overlapping windows\): (\d+) of", "gt", 0,
           "two labels for one feature at one moment. features.py grows by "

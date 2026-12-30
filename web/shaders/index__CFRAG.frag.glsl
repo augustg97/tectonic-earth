@@ -417,14 +417,19 @@ void main(){
   float sd=dot(nn,SUN_V);
   float lit=uCloudMap>0.5?1.0:airTerm(sd);
   float face=uCloudMap>0.5?1.0:smoothstep(-0.05,0.18,vN.z);
-  if(uShadow>0.5){gl_FragColor=vec4(0.012,0.025,0.045,(1.0-exp(-cloud.x*0.30))*0.26*uCloud*face*lit);return;}
+  if(uShadow>0.5){gl_FragColor=vec4(0.012,0.025,0.045,(1.0-exp(-cloud.x*0.60))*0.50*uCloud*lit*(uCloudMap>0.5?1.0:smoothstep(0.12,0.40,vN.z)));return;}
   // A smooth height proxy gives billows relief; use the geographic footprint
   // to keep it stable between the globe, Map and different pixel densities.
   vec3 geo=sphere(lon,lat);
   float footprint=max(length(dFdx(geo))+length(dFdy(geo)),0.0001);
   float relief=min(18.0,0.025/footprint);
-  vec3 bumpN=normalize(vec3(-dFdx(cloud.y)*relief,-dFdy(cloud.y)*relief,1.0));
-  float shade=0.70+0.30*max(dot(bumpN,SUN_V),0.0);
+  /* THE TOPS HAVE A SUNLIT SIDE (3.28). The height proxy alone is a blurred
+     field, so a storm drew as one flat white. The cloud's own optical depth
+     carries its towers and rifts: a slope toward the sun is bright, the far
+     side falls into grey, and a thin edge is greyer than a thick core. */
+  float cq=1.0-exp(-0.55*cloud.x);
+  vec3 bumpN=normalize(vec3(-(dFdx(cq)*0.9+dFdx(cloud.y))*relief,-(dFdy(cq)*0.9+dFdy(cloud.y))*relief,1.0));
+  float shade=mix(0.72,0.86,cq)+0.46*(max(dot(bumpN,normalize(SUN_V+vec3(0.35,0.45,-0.35))),0.0)-0.45);
   float rim=0.08*pow(1.0-max(bumpN.z,0.0),3.0);
   vec3 daylight=vec3(0.95,0.975,1.0)*(shade+rim);
   vec3 linear=daylight;

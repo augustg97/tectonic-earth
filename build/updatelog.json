@@ -2,6 +2,40 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.28",
+   "date": "30 December 2026",
+   "title": "Real ice, clear shallows",
+   "summary": "Ice sheets and sea ice have natural edges and texture at every age. Shallow seas show their sandy floors. The sun glints off the water, and clouds have depth and cast shadows.",
+   "sections": [
+    {
+     "name": "Ice",
+     "items": [
+      "Ice sheets grow from separate centres and end in lobes. Before, all ice stopped at one line of latitude.",
+      "300 million years ago, Gondwana carries several ice sheets, as the glacial deposits show.",
+      "Today's ice uses surveyed outlines: Greenland, Iceland, Svalbard, Patagonia and Antarctica have their own shapes.",
+      "Sea ice breaks into floes with dark cracks of open water."
+     ]
+    },
+    {
+     "name": "Water, sun and sky",
+     "items": [
+      "Shallow seas show depth, sand and weed on the bottom, and broken reefs.",
+      "The sun's reflection spreads and breaks up with the wind.",
+      "Clouds have lit and shaded sides and cast shadows on the ground.",
+      "Dark dashes on the sea floor near Ireland, Norway and Cyprus are softened."
+     ]
+    },
+    {
+     "name": "Corrections",
+     "items": [
+      "The world is hot right after each Snowball Earth. It had stayed cold.",
+      "The Qattara Depression, the Danakil, Death Valley and other dry ground below sea level are no longer drawn as lakes.",
+      "From 40 to 15 million years ago Tibet is a plateau 4 to 5 kilometres high with mountain ranges. The source map had a flat table at 8 kilometres, ringed with snow."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.27",
    "date": "29 December 2026",
    "title": "Coasts with a character",

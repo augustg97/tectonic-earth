@@ -62,6 +62,8 @@ TARGETS = {
     445: (0.05, 0.16, "Hirnantian: Gondwana sheet, ~100 m of sea-level fall"),
     460: (0.00, 0.03, "Ordovician warm"),
     570: (0.02, 0.10, "late Ediacaran cool interval"),
+    630: (0.00, 0.01, "after the Marinoan: a short, moderate greenhouse, no ice"),
+    655: (0.00, 0.01, "after the Sturtian: super-greenhouse, no ice"),
     637: (0.55, 1.00, "Marinoan snowball"),
     665: (0.55, 1.00, "Sturtian snowball"),
     690: (0.70, 1.00, "Sturtian deepest -- ice reaching the tropics"),
@@ -113,6 +115,20 @@ def _snowball(age):
         for r in json.load(open(os.path.join(FIELDS, "manifest.json"))):
             _SNOW[int(r["age"])] = float(r.get("snowball", 0.0))
     return _SNOW.get(int(round(age / 5.0) * 5), 0.0)
+
+
+def ice_map(age, H, W):
+    """The keyframe's shipped ice map (ice_field.py, 3.28): signed land and sea
+    fields, "degrees past freezing", or None where there is no file."""
+    tag = "fut" if age < 0 else ("pre" if age > 540 else "phan")
+    a = _field("%s_%04d_i.webp" % (tag, abs(int(age))))
+    if a is None:
+        return None
+    from scipy.ndimage import zoom
+    a = (a * 255.0 - 128.0) / 10.0
+    h, w = a.shape
+    up = lambda t: zoom(t, (H / t.shape[0], W / t.shape[1]), order=1, mode="grid-wrap", grid_mode=True)
+    return up(a[:h // 2]), up(a[h // 2:])
 
 
 def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
@@ -195,6 +211,18 @@ def ice_masks(z, rf, age, iceT, seaT, lobe=0.0):
     dS = sea_thr - T
     nearS = np.exp(-(dS * dS) / (2.0 * MARGIN_W * MARGIN_W))
     sea_ice = np.clip((dS + lobe * nearS * 1.6) / SEA_RAMP, 0, 1) * (~land)
+
+    m = ice_map(age, H, W)              # 3.28: the margin is a map; the test above is the fallback
+    if m is not None:
+        F, S = m
+        # Antarctica ships as bedrock, a third of it below the sea: a sheet stands on that too
+        if -70 <= age <= 45:
+            from scipy.ndimage import gaussian_filter
+            land = land | ((lat < -66) & (gaussian_filter(z, H / 360.0, mode=("nearest", "wrap")) > -1000))
+        land_ice = np.clip(F / 0.5 + 0.5, 0, 1) * land
+        q = np.clip((z + 1000.0) / 880.0, 0, 1)
+        q = q * q * (3 - 2 * q)
+        sea_ice = np.clip((S * (1 - q) + np.maximum(F, S - 3.0) * q) / 0.5 + 0.5, 0, 1) * (~land)
 
     def _ss(a, b, x):
         t = np.clip((x - a) / (b - a), 0, 1)

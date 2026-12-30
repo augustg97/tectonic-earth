@@ -31,7 +31,7 @@ def r(x, n=2):
 #: (app.js FIELD_KINDS, less e/r/m which the manifest names): lake depth,
 #: surface process, ocean structure, displacement, plate id, tectonic fabric,
 #: foreland, fold coordinates, drainage coordinates.
-FIELD_SIBLINGS = "wdovptfqx"
+FIELD_SIBLINGS = "wdovptfqxi"
 
 
 # ---------- timeline (merge manifests) ----------

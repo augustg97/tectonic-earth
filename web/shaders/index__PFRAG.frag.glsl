@@ -46,6 +46,7 @@ void main(){
   }
   if(uSchem<0.5 && uMapProj<0.5){
     float sea=smoothstep(0.02,0.14,col.b-max(col.r,col.g))*(1.0-smoothstep(0.42,0.62,col.r));
+    { float lo_=uv.x*2.0*PI-PI, la_=0.5*PI-uv.y*PI; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   }
   gl_FragColor=vec4(col,1.0);
