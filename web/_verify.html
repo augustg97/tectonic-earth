@@ -664,7 +664,7 @@ const W = () => document.getElementById('app').contentWindow;
       `    .applyMatrix4(globe.matrixWorld).project(APP.gl.cam);` +
       `  ndc=[+v.x.toFixed(2),+v.y.toFixed(2),+v.z.toFixed(3)]; }` +
       ` let found=0; APP.gl.scene.traverse(function(o){if(ch&&o===overlay.rivers.children[0])found=1;});` +
-      ` const sg=RIVDATA.get(curFrame().i)||[]; let nn=0, ss=0;` +
+      ` const sg=[]; let nn=0, ss=0;` +
       ` for(const g of sg){ if(g[1]>0)nn++; else ss++; }` +
       ` const c2=APP.gl.renderer.domElement; let pass=0,occl=0,horiz=0,off=0;` +
       ` for(const g of sg){ let on=true; const pts=[];` +

@@ -2,6 +2,7 @@ precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
+uniform sampler2D tile; uniform vec4 uTile; uniform float uTileOn;   // the close tile (3.29): the ground in view at the screen's resolution; its window u, v, du, dv
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
@@ -83,6 +84,12 @@ void main(){
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
   float wA=(1.0-mixf)*mA, wB=mixf*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
+  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
+  if(uTileOn>0.5){
+    vec2 tq=vec2(uv.x-uTile.x,(uv.y-uTile.y)/uTile.w); tq.x=(tq.x-floor(tq.x))/uTile.z;
+    float in_=smoothstep(0.0,0.04,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)));
+    if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
+  }
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
     vec3 sc=(land<0.5)?vec3(0.16,0.28,0.40):vec3(0.86,0.83,0.74);
@@ -91,7 +98,7 @@ void main(){
   }
   if(uSchem<0.5 && uMapProj<0.5){
     // the sheet's own alpha says water; a frozen sea is water that shows white
-    float sea=(1.0-smoothstep(0.55,0.90,ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf)))
+    float sea=(1.0-smoothstep(0.55,0.90,alp))
              *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
     { float lo_=uv.x*2.0*PI-PI, la_=0.5*PI-uv.y*PI; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);

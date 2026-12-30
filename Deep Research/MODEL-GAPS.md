@@ -8478,3 +8478,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Claimed:** the area under ice at each age, within published ranges (`ice_audit.py`); which centres had ice, and when; today's land ice; the height of Tibet from 40 to 15 Ma (4 to 5 km).
 - **Drawn in the style of the real thing:** the outline of every ice sheet before today, sea ice at every age including today, floes and leads, the sand and weed on shallow floors, the ranges on early Tibet.
 - **Left.** Ice maps are interpolated between keyframes 5 Myr apart, so glacial cycles do not show. The post-Snowball warmth follows two model studies (Ramme et al. 2024 for the Marinoan; PMC10456883 for the Sturtian); no temperature proxy covers either.
+
+## Rivers, polar rain, old sea floor and the future (3.29): what is claimed and what is drawn
+
+- **Claimed:** today's rivers (Natural Earth); the size order of the big rivers of an age, as far as its ground and rain are right; wet, forested polar land in warm ages (Klages et al. 2020 for Antarctica at 92-83 Ma, by extension elsewhere as the globe warms from 18 to 27 C); storm belts and dry highs that move with the climate.
+- **Drawn in the style of the real thing:** the course of every river before today, deltas, all volcanoes, trails and plateaus of the sea floor older than 180 Ma, individual cyclones, the coasts, swells and lowlands of the future, its rock colours.
+- **Left.** Published river reconstructions exist for a few basins (the Cretaceous of North America, the Eocene of Asia) and are not used. The polar rain is a correction laid on the solve; a solve that carries moisture poleward would replace it. The mend of the date line at 85-125 Ma bends a coast that the source ends at a straight line; which side is right is not known.

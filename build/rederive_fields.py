@@ -54,6 +54,8 @@ def fore(a):
 
 
 def main():
+    if [a for a in sys.argv[1:] if a.startswith("--") and a not in ("--ages", "--future")]:
+        sys.exit("--ages A,B (with a space) or --future")          # read as no --ages, it would do all 251
     """--future: only the 50 future keyframes (after rebuild_future.py, which
     writes their _t itself); the past's _t and the present-day lakes are
     left alone."""

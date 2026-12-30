@@ -358,13 +358,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-0319';
-const FIELD_V='20261230-328';   // bumped: ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261230-0603';
+const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261230-328';
+const IMAGERY_V='20261230-329';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -750,7 +750,7 @@ function frameAt(age){return TectonicPolicy.frameAt(ages(),age);}
 
 /* ================= three.js globe ================= */
 let renderer,scene,cam,orthoCam,globe,mapMesh,mat,starfield,atmo,clouds,cloudShadow,mapClouds;
-const overlay={boundaries:new THREE.Group(),derived:new THREE.Group(),vectors:new THREE.Group(),hotspots:new THREE.Group(),rivers:new THREE.Group()};
+const overlay={boundaries:new THREE.Group(),derived:new THREE.Group(),vectors:new THREE.Group(),hotspots:new THREE.Group()};
 let dragging=false,lastX=0,lastY=0;
 let lastOverlayFrame=-1,lastVecOn=null,lastHotOn=null,lastBndOn=null;
 
@@ -1061,7 +1061,8 @@ function initGL(){
     sheetA:{value:null},sheetB:{value:null},
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
-    uSheetPx:{value:new THREE.Vector2(0,0)}},
+    uSheetPx:{value:new THREE.Vector2(0,0)},
+    tile:{value:null},uTile:{value:new THREE.Vector4(0,0,1,1)},uTileOn:{value:0}},   // the close tile (3.29)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
     uPreview:{value:null},uFrames:{value:new THREE.Vector2(0,0)},mixf:{value:0},
@@ -1145,7 +1146,7 @@ function initGL(){
   mapClouds.renderOrder=2; mapClouds.visible=false; mapClouds.layers.set(CLOUD_LAYER); scene.add(mapClouds);
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
-  cv.addEventListener('webglcontextlost',()=>{if(_ground){_ground.rt.dispose();_ground=null;}
+  cv.addEventListener('webglcontextlost',()=>{if(_tile){_tile.rt.dispose();_tile=null;} if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -1155,7 +1156,7 @@ function initGL(){
   sg.setAttribute('position',new THREE.BufferAttribute(pos,3));
   starfield=new THREE.Points(sg,new THREE.PointsMaterial({color:0x9fb0c8,size:.09,sizeAttenuation:true,transparent:true,opacity:.55}));
   scene.add(starfield);
-  globe.add(overlay.boundaries);globe.add(overlay.derived);globe.add(overlay.vectors);globe.add(overlay.hotspots);globe.add(overlay.rivers);
+  globe.add(overlay.boundaries);globe.add(overlay.derived);globe.add(overlay.vectors);globe.add(overlay.hotspots);
   resize();
   /* PINCH. The old code tracked one pointer, so a second finger was invisible
      to the app and the browser handled the gesture instead. Every active
@@ -1314,183 +1315,9 @@ function buildDerivedBounds(){
     flush();
   }
 }
-/* RIVERS AS GEOMETRY (iterations 22-24). The reference draws major rivers
-   as fine dark threads at every zoom; per-pixel texture sampling cannot (the
-   corridor field's p99 is 0.11 at regional footprints -- measured), so the
-   threads are LINE GEOMETRY traced at each keyframe from the drainage bitmap
-   the cache already holds: hysteresis (strong seeds grown across the weak
-   network, because log-accumulation decays upstream), components under
-   ~300 km dropped, each adjacent pair of network cells one segment. Zero
-   new data shipped; ~10 ms per crossing.
-   VERIFICATION NOTE (iteration 24): GL line primitives do NOT rasterize in
-   the --headless=new ANGLE Metal pipeline (boundaries-only control: 42 px
-   over the Mid-Atlantic Ridge), so this layer -- like every line layer --
-   verifies headlessly by the snap() compositor and by data diagnostics,
-   and visually only in a real browser. */
-const RIVDATA=new Map();
-let _rivWant=-1;
-function riverPaths(i){
-  if(RIVDATA.has(i))return RIVDATA.get(i);
-  const img=fieldImage('d',i); if(!img){ensureBitmap('d',i);return null;}
-  const RW=2048,RH=1024;                       // native: half-res fattens channels
-  const c=document.createElement('canvas');c.width=RW;c.height=RH;
-  const cx=c.getContext('2d',{willReadFrequently:true});
-  drawFieldImage(cx,img,RW,RH);
-  const px=cx.getImageData(0,0,RW,RH).data;
-  const N=RW*RH, drain=new Uint8Array(N), on=new Uint8Array(N);
-  for(let k=0;k<N;k++)drain[k]=px[k*4];
-  /* Components by hysteresis: strong seeds grown across the weak network,
-     because log-accumulation decays upstream and one threshold cannot hold
-     a river together. */
-  const lab=new Int32Array(N), stack=new Int32Array(N);
-  let nl=0; const comp=[];
-  for(let s=0;s<N;s++){
-    if(drain[s]<=109||lab[s])continue;
-    nl++; let top=0; stack[top++]=s; lab[s]=nl; const cells=[];
-    while(top){
-      const q=stack[--top]; cells.push(q);
-      const qx=q%RW, qy=(q/RW)|0;
-      for(let dy=-1;dy<=1;dy++){
-        const ny=qy+dy; if(ny<0||ny>=RH)continue;
-        for(let dx=-1;dx<=1;dx++){
-          if(!dx&&!dy)continue;
-          const nk=ny*RW+((qx+dx+RW)%RW);
-          if(!lab[nk]&&drain[nk]>55){lab[nk]=nl;stack[top++]=nk;}
-        }
-      }
-    }
-    if(cells.length>=40)comp.push(cells);   // ~300 km of channel, at native res
-  }
-  /* THIN THE NETWORK TO ONE CELL (iteration 26). The drainage field's
-     channels are several cells wide at EVERY resolution -- it is a smoothed,
-     meander-warped log-accumulation, not a crisp D8 network -- so drawing
-     its cells directly gives combs and ladders whatever the threshold
-     (measured: 88-90% of channel cells have three or more channel
-     neighbours). Zhang-Suen thinning erodes the blob to its medial axis
-     while preserving connectivity: what remains is one cell wide, which is
-     what a river is. Iterating over the network's own cells rather than the
-     grid keeps this at a few milliseconds. */
-  let live=[];
-  for(const cells of comp)for(const q of cells){on[q]=1;live.push(q);}
-  const at=(x,y)=>(y<0||y>=RH)?0:on[y*RW+((x%RW)+RW)%RW];
-  for(let pass=0;pass<14;pass++){
-    let removed=0;
-    for(let step=0;step<2;step++){
-      const kill=[];
-      for(const q of live){
-        if(!on[q])continue;
-        const x=q%RW, y=(q/RW)|0;
-        const p2=at(x,y-1),p3=at(x+1,y-1),p4=at(x+1,y),p5=at(x+1,y+1),
-              p6=at(x,y+1),p7=at(x-1,y+1),p8=at(x-1,y),p9=at(x-1,y-1);
-        const B=p2+p3+p4+p5+p6+p7+p8+p9;
-        if(B<2||B>6)continue;
-        const seq=[p2,p3,p4,p5,p6,p7,p8,p9,p2];
-        let A=0; for(let k=0;k<8;k++)if(!seq[k]&&seq[k+1])A++;
-        if(A!==1)continue;
-        if(step===0){ if(p2*p4*p6||p4*p6*p8)continue; }
-        else        { if(p2*p4*p8||p2*p6*p8)continue; }
-        kill.push(q);
-      }
-      for(const q of kill){on[q]=0;removed++;}
-    }
-    live=live.filter(q=>on[q]);
-    if(!removed)break;
-  }
-  /* ONE EDGE PER CELL, DOWNSTREAM: flow accumulation grows downstream, so
-     the highest-drainage neighbour is the one this cell drains into. A tree,
-     never a mesh. Then strip headwater tips, since a river begins where flow
-     has gathered rather than at every hillslope pixel. */
-  const best=new Int32Array(N).fill(-1), indeg=new Uint16Array(N);
-  for(const q of live){
-    const qx=q%RW, qy=(q/RW)|0;
-    let bk=-1,bv=drain[q];
-    for(let dy=-1;dy<=1;dy++){
-      const ny=qy+dy; if(ny<0||ny>=RH)continue;
-      for(let dx=-1;dx<=1;dx++){
-        if(!dx&&!dy)continue;
-        const nk=ny*RW+((qx+dx+RW)%RW);
-        if(on[nk]&&drain[nk]>bv){bv=drain[nk];bk=nk;}
-      }
-    }
-    best[q]=bk;
-  }
-  for(const q of live)if(best[q]>=0)indeg[best[q]]++;
-  const dead=[];
-  for(const q of live)if(!indeg[q])dead.push(q);
-  for(const q of dead){on[q]=0;if(best[q]>=0)indeg[best[q]]--;}
-  const segs=[];
-  const lonf=x=>(x+0.5)/RW*360-180, latf=y=>90-(y+0.5)/RH*180;
-  /* A RIVER STOPS AT A LAKE (3.20). The drainage runs on through a lake's
-     basin, so the thread was drawn across the water: a pale kinked line over
-     Superior and Victoria, plain to see once lakes were drawn dark. A segment
-     with both ends in open lake water (the lake field's own shore, 7 m:
-     code 14 of its sqrt encoding) is not drawn. If the lake field has not
-     arrived the threads are built without it and rebuilt when it has. */
-  let lake=null;
-  const wimg=fieldImage('w',i);
-  if(wimg){
-    const wc=document.createElement('canvas');wc.width=RW;wc.height=RH;
-    const wx=wc.getContext('2d',{willReadFrequently:true});
-    drawFieldImage(wx,wimg,RW,RH);
-    const wp=wx.getImageData(0,0,RW,RH).data;
-    lake=new Uint8Array(N);
-    for(let k=0;k<N;k++)lake[k]=wp[k*4]>=14?1:0;
-  } else ensureBitmap('w',i);
-  /* THREADS, NOT STEPS (3.23). One straight segment a cell kinked at 45 and 90
-     degrees every 20 km, and the network's crumbs -- three or four cells that
-     join nothing -- lay about the interiors as short black dashes, plainest on
-     bare and frozen ground. Each river is now followed from its head to the
-     water it joins as one line, rounded by the same corner-cutting the plate
-     boundaries take; a line shorter than ~200 km that joins no other is left
-     out. */
-  const seen=new Uint8Array(N), deg=new Uint16Array(N), lines=[];
-  for(const q of live){const b=best[q]; if(on[q]&&b>=0&&on[b])deg[b]++;}
-  for(const h of live){
-    if(!on[h]||deg[h]||seen[h])continue;
-    const cells=[h]; seen[h]=1; let q=h, joins=false;
-    while(best[q]>=0&&on[best[q]]){q=best[q];cells.push(q);if(seen[q]){joins=true;break;}seen[q]=1;}
-    lines.push({cells,joins});
-  }
-  for(const {cells,joins} of lines){
-    if(cells.length<(joins?5:11))continue;
-    let run=[];
-    const flush=()=>{
-      if(run.length>1){const p=chaikin(run,2);
-        for(let k=1;k<p.length;k++)if(Math.abs(p[k][0]-p[k-1][0])<180)segs.push([p[k-1][0],p[k-1][1],p[k][0],p[k][1]]);}
-      run=[];};
-    for(let k=0;k<cells.length;k++){
-      const q=cells[k];
-      run.push([lonf(q%RW),latf((q/RW)|0)]);
-      if(lake&&k+1<cells.length&&lake[q]&&lake[cells[k+1]])flush();
-    }
-    flush();
-  }
-  segs.noLake=!lake;
-  RIVDATA.set(i,segs);
-  if(RIVDATA.size>12){for(const k of RIVDATA.keys()){if(k!==i){RIVDATA.delete(k);break;}}}
-  return segs;
-}
-function buildRivers(){
-  clearGroup(overlay.rivers);
-  const fi=curFrame().i;
-  const segs=riverPaths(fi);
-  if(!segs){_rivWant=fi;return;}
-  _rivWant=-1;
-  if(!segs.length)return;
-  const ln=lineSeg(segs,0x27556b,1,1.0035);
-  /* A thread is water on the ground, so it takes the ground's light: drawn flat
-     it glowed blue across the night side (3.23). And an ice sheet hides its
-     rivers, so a snowball world draws none. */
-  const sn=DATA.timeline[fi].snowball||0;
-  ln.material.opacity=0.55*Math.max(0,1-2*sn);
-  ln.material.onBeforeCompile=sh=>{
-    sh.vertexShader=sh.vertexShader.replace('void main() {','varying float vSd; void main() { vSd=dot(normalize(normalMatrix*normalize(position)),vec3(0.5197,0.21173,0.82767));');
-    sh.fragmentShader=sh.fragmentShader.replace('void main() {','varying float vSd; void main() {')
-      .replace('#include <premultiplied_alpha_fragment>','#include <premultiplied_alpha_fragment>\n gl_FragColor.rgb*=0.10+0.90*smoothstep(-0.12,0.45,vSd);');
-  };
-  if(ln.material.opacity<0.01){ln.geometry.dispose();ln.material.dispose();return;}
-  overlay.rivers.add(ln);
-}
+/* Rivers were thin lines laid over the globe until 3.28. The ground draws them
+   now, with a width and banks, from the lines build/river_field.py puts in the
+   alpha of `_d` (index__FRAG, rivAt), so nothing here traces them. */
 function buildBoundaries(){
   clearGroup(overlay.boundaries);
   const R=1.006;
@@ -2468,7 +2295,7 @@ function openInfo(o){
 function jumpTo(age){
   state.age=Math.max(-250,Math.min(1000,age));
   state.playing=false;syncPlay();syncSlider();
-  bindTextures();buildBoundaries();buildRivers();buildHotspots();buildVectors();updateReadout();
+  bindTextures();buildBoundaries();buildHotspots();buildVectors();updateReadout();
   markSidebarCurrent();markGlaciationList();markClimateEventList();markInterchangeList();
 }
 function showInterval(i){
@@ -3627,7 +3454,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20261230-328';
+const SHEET_V='20261230-329';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 function _shippedSheet(i){
@@ -3876,6 +3703,9 @@ function useLite(f){
   if(liteMode==='on')return true;
   const texel=40030/Math.min(SHEETS.get(f.i).w,SHEETS.get(f.j).w);
   const r=footprintKm()/texel;
+  /* Closer than the sheets reach, a view that has a tile is moved on the tile
+     (3.29). At rest it keeps whichever picture it is showing. */
+  if((globe.material===liteMat||dragging||performance.now()-(loop._sigAt||0)<REFINE_MS)&&!state.playing&&tileServes())return true;
   /* EAGER ON A SLOW GPU (round 2, 2026-09-07). Once the governor has had to
      step the render scale down -- or the quality is pinned below Full --
      the sheets engage from a quarter of a texel per pixel instead of half:
@@ -3943,16 +3773,22 @@ function refineWanted(){
 let _ground=null;   // {rt,w,h,samples,sig,row,full,strips,at}
 const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
-function groundSig(){
+/* What the ground IS, whatever the camera does: the tile below lives as long
+   as this does, the ground cache as long as this and the camera hold still. */
+function contentSig(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.rot,state.tilt,state.zoom,state.gtilt,state.head,state.view,state.mapLon,state.shade,
-          renderer.getPixelRatio(),innerWidth,innerHeight,globe.material===liteMat?'L':'T',tex,
+  return [state.age,state.shade,tex,
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
-          u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x,
+          u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
+}
+function groundSig(){
+  const u=mat.uniforms;
+  return [contentSig(),state.rot,state.tilt,state.zoom,state.gtilt,state.head,state.view,state.mapLon,
+          renderer.getPixelRatio(),innerWidth,innerHeight,globe.material===liteMat?'L':'T',_tile&&_tile.ready?_tile.n:0,
           lastOverlayFrame,state.layers.boundaries,state.layers.vectors,state.layers.hotspots,state.selPlate,
           u.uAir.value.x,u.uAir.value.y,u.uAir.value.z,u.uAir.value.w].join('|');
 }
@@ -3974,11 +3810,109 @@ function _groundTarget(W,H){
   _ground={rt,w:W,h:H,samples,sig:'',row:0,fine:0,full:0,strips:0,at:0};
   return _ground;
 }
+/* ================= THE CLOSE TILE (3.29) =================
+   While the globe turns it is drawn from the world sheets, 9.8 km a texel, so
+   coasts stepped in squares and ranges went soft until it stopped; and closer
+   in, where the sheets are too coarse to use, every frame of a drag ran the
+   whole terrain shader. A finer sheet for every age would be a gigabyte. The
+   detail is already being drawn, though: so once a view has settled, the live
+   shader draws the ground around it, half as wide again as the screen, into one
+   equirect tile at the screen's own resolution, a strip a frame. The sheet
+   material reads the tile wherever it has one, so the next drag or zoom moves
+   a picture as sharp as the still one, at a few texture reads a pixel. The
+   tile holds until the age or anything else that colours the ground changes.
+   Not near the poles, where an equirect window is a ring; not at whole-globe
+   zoom, where the sheets already hold all a pixel can show. ?tile=0 is off. */
+const TILE_ON=_sq.get('tile')!=='0', TILE_MARGIN=1.5, TILE_REST_MS=700;
+const TILE_MAX_PX=((navigator.deviceMemory||8)<8?4:11)*1048576;
+let _tile=null, _tileCount=0, _tileBusy=false;       // {rt,w,h,win:{u,v,du,dv},km,sig,row,strips,ready,n}
+const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
+/* The part of the planet in view: centre and extent in sheet coordinates. */
+function viewWindow(){
+  if(state.view!=='globe'||!cam)return null;
+  const at=(x,y)=>{
+    _to.setFromMatrixPosition(cam.matrixWorld); _tv.set(x,y,0.5).unproject(cam).sub(_to).normalize();
+    const b=_to.dot(_tv), q=b*b-_to.lengthSq()+1; if(q<0)return null;
+    _tv.multiplyScalar(-b-Math.sqrt(q)).add(_to); globe.worldToLocal(_tv).normalize();
+    return [Math.atan2(_tv.z,-_tv.x)/(2*Math.PI),Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5];
+  };
+  const c=at(0,0); if(!c)return null;
+  let l=0,r=0,b=c[1],t=c[1];
+  for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+    const p=at(i/4,j/4); if(!p)continue;
+    let d=p[0]-c[0]; d-=Math.round(d); l=Math.min(l,d); r=Math.max(r,d); b=Math.min(b,p[1]); t=Math.max(t,p[1]);
+  }
+  return {u:c[0]+l,du:r-l,v:b,dv:t-b,cu:c[0],cv:c[1]};
+}
+/* How much of the view w a tile covers, 0..1 along its worst side. */
+function tileCovers(w,t){
+  let a=w.u-t.win.u; a-=Math.floor(a+0.5*(1-t.win.du)); // the view's left edge, from the tile's
+  const x=Math.min(a+w.du,t.win.du)-Math.max(a,0), y=Math.min(w.v+w.dv,t.win.v+t.win.dv)-Math.max(w.v,t.win.v);
+  return Math.max(0,Math.min(x/Math.max(w.du,1e-6),y/Math.max(w.dv,1e-6)));
+}
+function tileLive(){return !!_tile&&_tile.ready&&_tile.sig===contentSig();}
+/* May the sheet material draw this view closer in than the sheets alone allow? */
+function tileServes(){
+  if(!TILE_ON||!tileLive()||footprintKm()*2.5<_tile.km)return false;
+  const w=viewWindow(); return !!w&&tileCovers(w,_tile)>0.86;
+}
+function tileTarget(w){
+  const px=footprintKm(), cl=Math.cos((w.cv-0.5)*Math.PI);
+  if(w.v<0.035||w.v+w.dv>0.965||cl<0.12)return null;
+  const du=Math.min(1,w.du*TILE_MARGIN), v0=Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
+  const W=du*40030*cl, H=(v1-v0)*20015, cap=Math.min(4096,renderer.capabilities.maxTextureSize);
+  const km=Math.max(px*0.95,W/cap,H/cap,Math.sqrt(W*H/TILE_MAX_PX));
+  if(km>0.62*SHEET_TEXEL_KM)return null;      // the sheets are nearly as good
+  return {u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
+}
+/* A strip of the tile, if this view wants one. Runs after the frame is drawn. */
+function pumpTile(){
+  _tileBusy=false;
+  if(!TILE_ON||liteMode!=='auto'||state.quality==='full'||state.view!=='globe'||state.playing||dragging||_scrubbing||_bakeJob!==null||
+     (state.layers.rotate&&state.spin>0)||_surface.mode!=='full'||globe.material===previewMat||state.shade==='schem'||
+     performance.now()-(loop._sigAt||0)<TILE_REST_MS)return;
+  if(refineWanted()&&!(_ground&&_ground.active&&_ground.fine>=REFINE_STRIPS))return;   // the picture on screen first
+  const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return;
+  const sig=contentSig(), w=viewWindow(); if(!w)return;
+  let t=_tile;
+  if(t&&t.sig===sig&&t.ready&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5)return;
+  if(!(t&&!t.ready&&t.sig===sig&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5&&t.km>footprintKm()*0.5)){
+    const g=tileTarget(w); if(!g)return;
+    if(!t||t.w!==g.W||t.h!==g.H){
+      if(t)t.rt.dispose();
+      const rt=new THREE.WebGLRenderTarget(g.W,g.H,{depthBuffer:false,stencilBuffer:false}), x=rt.texture;
+      x.minFilter=THREE.LinearMipmapLinearFilter; x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
+      t={rt,w:g.W,h:g.H};
+    }
+    const scr=renderer.domElement.width*renderer.domElement.height;
+    Object.assign(t,{win:{u:g.u,v:g.v,du:g.du,dv:g.dv},km:g.km,sig,row:0,strips:Math.max(8,Math.ceil(g.W*g.H/Math.max(scr/28,40000))),ready:false,n:++_tileCount});
+    _tile=t;
+  }
+  _tileStrip(t); _tileBusy=!t.ready; if(_tileBusy)_refineBusy=true;
+}
+function _tileStrip(t){
+  const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value], rt=t.rt, W=t.win;
+  u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
+  const kids=[globe,atmo,starfield,clouds,mapClouds,mapMesh], vis=kids.map(o=>o.visible);
+  for(const o of kids)o.visible=false; mapMesh.visible=true;
+  const pm=mapMesh.material, ps=mapMesh.scale.clone(), pp=mapMesh.position.clone(); mapMesh.material=mat; mapMesh.scale.set(1,1,1);
+  orthoCam.left=W.u-0.5;orthoCam.right=W.u+W.du-0.5;orthoCam.bottom=W.v-0.5;orthoCam.top=W.v+W.dv-0.5;orthoCam.updateProjectionMatrix();
+  orthoCam.layers.enableAll();
+  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips), prev=renderer.getRenderTarget(), ac=renderer.autoClear;
+  rt.scissorTest=true; rt.scissor.set(0,y0,t.w,y1-y0); rt.viewport.set(0,0,t.w,t.h);
+  renderer.setRenderTarget(rt); renderer.autoClear=false; renderer.clear();
+  const wraps=[-1,0,1].filter(k=>W.u<k+1&&W.u+W.du>k);      // the window may cross the date line
+  wraps.forEach((k,i)=>{rt.texture.generateMipmaps=(t.row===t.strips-1&&i===wraps.length-1); mapMesh.position.set(k,0,0); renderer.render(scene,orthoCam);});
+  rt.scissorTest=false; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
+  u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
+  if(++t.row>=t.strips)t.ready=true;
+}
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
 function drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
-  const cacheable=GROUND_ON&&(weather||fine)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
+  const cacheable=GROUND_ON&&(weather||fine||_tileBusy)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
                   !(state.layers.rotate&&state.spin>0)&&globe.material!==previewMat;
   const W=renderer.domElement.width,H=renderer.domElement.height;
   const g=cacheable?_groundTarget(W,H):null;
@@ -4003,6 +3937,8 @@ function drawScene(camera,weather){
     renderer.setRenderTarget(rt); renderer.render(scene,camera);
     rt.scissorTest=false; globe.material=liteMat; mapMesh.material=liteMat;
     g.fine++; g.strips++; _refineBusy=g.fine<REFINE_STRIPS;
+  }else if(!weather){
+    // only the close tile is being drawn: the picture stands
   }else{
     // one strip of sixteen a frame: the sheen keeps moving, no frame pays for the planet
     const y0=Math.floor(g.row*H/GROUND_STRIPS), y1=Math.floor((g.row+1)*H/GROUND_STRIPS);
@@ -4217,11 +4153,6 @@ function loop(now,force){
     }
   }
   // state.spin scales the auto-rotate (the ambient view is its own page since 2026-09-08).
-  if(_rivWant>=0&&fieldImage('d',_rivWant))buildRivers();
-  else if(_rivWant<0&&DATA.timeline){   // threads built before the lake field arrived: rebuild once it has
-    const fi=curFrame().i, rs=RIVDATA.get(fi);
-    if(rs&&rs.noLake&&fieldImage('w',fi)){RIVDATA.delete(fi);buildRivers();}
-  }
   if(state.layers.rotate&&!dragging)state.rot+=dtT*0.05*state.spin;
   updateExtinction();   // show/update the mass-extinction card as time scrubs past an event
   updateContextCards(); // and the interval / supercontinent / glaciation cards
@@ -4248,6 +4179,8 @@ function loop(now,force){
     const sa=SHEETS.get(f.i), sb=SHEETS.get(f.j);
     liteMat.uniforms.sheetA.value=sa.tex; liteMat.uniforms.sheetB.value=sb.tex;
     { const sw=_sq.get('bicubic')==='0'?0:Math.min(sa.w||SHEET_W, sb.w||SHEET_W); liteMat.uniforms.uSheetPx.value.set(sw, sw/2); }   // ?bicubic=0: plain bilinear (A/B)
+    { const on=tileLive()&&!state.playing; liteMat.uniforms.uTileOn.value=on?1:0;
+      if(on){liteMat.uniforms.tile.value=_tile.rt.texture; const w=_tile.win; liteMat.uniforms.uTile.value.set(w.u,w.v,w.du,w.dv);} }
     sa.u=++_sheetClock; sb.u=++_sheetClock; _liteFrames++;
   }
   // overlays visibility & fade
@@ -4395,7 +4328,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    drawScene(cam,weatherMoving);
+    drawScene(cam,weatherMoving); pumpTile();
   }else{
     layoutMap();
     drawScene(orthoCam,weatherMoving);
@@ -4738,7 +4671,7 @@ function buildLegend(){
 (async function(){
   initGL();
   await loadAll();
-  ensureLabels();buildBoundaries();buildRivers();buildHotspots();buildVectors();buildMarkers();buildLegend();buildGmstChart();
+  ensureLabels();buildBoundaries();buildHotspots();buildVectors();buildMarkers();buildLegend();buildGmstChart();
   buildEraList();buildScList();buildExtinctionList();buildGlaciationList();buildClimateEventList();buildInterchangeList();markSidebarCurrent();
   /* A handle on the internals. Everything here is derived — label positions
      ride baked tracks, feature coordinates are back-advected —
@@ -4857,39 +4790,6 @@ function buildLegend(){
                 if (opts && opts.labels) {
                   const topY = c.height - y0 - h;
                   const fi = curFrame().i;
-                  /* LINE-LAYER COMPOSITOR (iteration 24): GL lines never
-                     rasterize in the headless pipeline, so the capture
-                     strokes the river segments itself with the same camera
-                     -- placement and density verify headlessly; the real
-                     rasterization is a real browser's job. */
-                  const rsegs = RIVDATA.get(fi);
-                  if (rsegs && rsegs.length) {
-                    ctx.strokeStyle = 'rgba(31,74,94,0.62)'; ctx.lineWidth = 1;
-                    ctx.beginPath();
-                    for (const sg of rsegs) {
-                      let on = true; const pts = [];
-                      for (const [lo, la] of [[sg[0], sg[1]], [sg[2], sg[3]]]) {
-                        const lp = ll2v(lo, la, 1.004);
-                        const wp = lp.clone().applyMatrix4(globe.matrixWorld);
-                        /* Near-side test by DISTANCE, not by normal: the
-                           normal-based horizon test rejected every segment
-                           (census: 3539 occl, 0 pass) while the same
-                           positions provably paint at the right pixels --
-                           a point on the near hemisphere is simply closer
-                           to the camera than the globe's centre is. */
-                        if (wp.distanceTo(cam.position) > cam.position.length()) { on = false; break; }
-                        const v = wp.project(cam);
-                        pts.push([(v.x * 0.5 + 0.5) * c.width - x0,
-                                  (1 - (v.y * 0.5 + 0.5)) * c.height - topY]);
-                      }
-                      if (on && pts.length === 2 &&
-                          Math.abs(pts[0][0] - pts[1][0]) < 60) {
-                        ctx.moveTo(pts[0][0], pts[0][1]);
-                        ctx.lineTo(pts[1][0], pts[1][1]);
-                      }
-                    }
-                    ctx.stroke();
-                  }
                   ctx.font = '600 13px system-ui, sans-serif';
                   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
                   ctx.lineJoin = 'round';
@@ -5036,6 +4936,7 @@ function buildLegend(){
                         ground:_ground?{active:!!_ground.active,full:_ground.full,strips:_ground.strips}:null,
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},
                         extraMB:Math.round(_extraBytes/1048576)};},
+              tile(){return _tile?{ready:_tile.ready,live:tileLive(),serves:tileServes(),w:_tile.w,h:_tile.h,km:_tile.km,win:_tile.win,row:_tile.row,strips:_tile.strips,n:_tileCount}:null;},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,

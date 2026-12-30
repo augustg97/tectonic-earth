@@ -133,11 +133,14 @@ CLIMATE = [
     # story. Vegetation therefore falls to ~0.48, aridity climbs, and the ice
     # caps are gone by the supercontinent stage. Solar luminosity is applied
     # explicitly in system_at() below, across the whole record.
-    (-30,  -0.05,  80,   72,   0.80, 0.55),  # +30: solar +0.3%; biosphere intact, interiors first drying
-    (-70,   0.15, None, None,  0.70, 0.62),  # +70: Mediterranean gone; deserts widening, ice caps gone
-    (-120,  0.35, None, None,  0.60, 0.70),  # +120: Atlantic closing; hot arid interior forming
-    (-170,  0.50, None, None,  0.53, 0.76),  # +170: near-assembled; mammal habitability collapsing
-    (-250,  0.60, None, None,  0.48, 0.82),  # +250: Pangaea Proxima; complex life to refugia
+    # veg raised in 3.29: CO2 in this table stays above today's, so nothing here
+    # starves a plant; what thins them is heat and drought, and those are drawn
+    # from temperature and rain already.
+    (-30,  -0.05,  80,   72,   0.95, 0.55),  # +30: solar +0.3%; biosphere intact, interiors first drying
+    (-70,   0.15, None, None,  0.88, 0.62),  # +70: Mediterranean gone; deserts widening, ice caps gone
+    (-120,  0.35, None, None,  0.80, 0.70),  # +120: Atlantic closing; hot arid interior forming
+    (-170,  0.50, None, None,  0.72, 0.76),  # +170: near-assembled; mammal habitability collapsing
+    (-250,  0.60, None, None,  0.60, 0.82),  # +250: Pangaea Proxima; complex life to refugia
 ]
 
 
