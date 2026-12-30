@@ -17,7 +17,7 @@
    node (build/carve_test.js). README 5.26. */
 (function(root){
 'use strict';
-const CORE=256, PAD=32, N=CORE+2*PAD, ROWS=16, LEVELS=4;
+const CORE=256, PAD=32, N=CORE+2*PAD, ROWS=16, LEVELS=3;
 const D2R=Math.PI/180, KMV=20015.09, KMU=40030.17;      // half and whole way round
 /* Level 1 has 16 rows of tiles pole to pole (a cell is 4.9 km), each level
    after it twice as many. A band's tiles are as wide as they are tall at the
@@ -96,7 +96,7 @@ const RIV=1500;                       // water that makes a river, in km2 of wel
    mapped river is handed down to the finer tiles: the Rio Grande is a small
    river through dry country and was lost when only the great ones were. */
 const carries=s=>3200*Math.pow(7,Math.max(s,0));
-const P={K:[0.030,0.030,0.030,0.030], m:0.5, it:[24,9,7,6], noise:[1.2,1.5,1.7,1.9], lift:0.10, up:0.05, creep:0.16};
+const P={K:[0.030,0.030,0.030], m:0.5, it:[24,9,7], noise:[1.2,1.5,1.7], lift:0.10, up:0.05, creep:0.16};
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
    relief there is to cut, noise. par: {out of the parent, level, row, col}.
