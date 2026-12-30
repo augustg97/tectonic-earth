@@ -85,6 +85,19 @@ let _frameNo=0; const _boundAt=new Map();
    screen (pinned above), resident spans still bind live, and the target
    decodes the moment the drag settles. */
 let _scrubN=0,_scrubbing=false;
+/* The view glides (3.32): a wheel step eases to its new height, and a globe let
+   go while turning runs on a moment. Anything else that moves the camera ends it. */
+const _glide={zoom:null,z:0,on:false,vx:0,vy:0,at:0,r:0,t:0}, _calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function glide(dt){
+  if(_glide.zoom!==null){
+    if(state.zoom!==_glide.z)_glide.zoom=null;
+    else{ const d=_glide.zoom-state.zoom; state.zoom=_calm||Math.abs(d)<0.0004?_glide.zoom:state.zoom+d*(1-Math.exp(-dt*13)); _glide.z=state.zoom; if(state.zoom===_glide.zoom)_glide.zoom=null; }
+  }
+  if(_glide.on){
+    if(dragging||state.rot!==_glide.r||state.tilt!==_glide.t||Math.hypot(_glide.vx,_glide.vy)<0.004){_glide.on=false;return;}
+    state.rot+=_glide.vx*dt; state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+_glide.vy*dt)); const k=Math.exp(-dt*4.2); _glide.vx*=k; _glide.vy*=k; _glide.r=state.rot; _glide.t=state.tilt;
+  }
+}
 let _lastBoundE=-1;   // which elevation keyframe is on screen (diagnostics + scrub stepping)
 function nearestResidentE(target){
   let bi=-1,bd=1e9;
@@ -1194,7 +1207,7 @@ function initGL(){
   cv.addEventListener('pointerdown',e=>{
     ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size>=2){dragging=false;pinchD=0;state.dragMoved=true;return;}
-    dragging=true;lastX=e.clientX;lastY=e.clientY;
+    dragging=true;lastX=e.clientX;lastY=e.clientY; _glide.vx=_glide.vy=0; _glide.at=performance.now(); _glide.on=false;
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
     state.dragMoved=false;});
   const endPtr=e=>{ptrs.delete(e.pointerId);
@@ -1248,9 +1261,10 @@ function initGL(){
     const zs=.006*Math.max(.06,(state.zoom-.95)/2.10);
     state.rot+=wx*zs;
     state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+wy*zs));
+    { const t=performance.now(), d=Math.max(4,t-_glide.at)/1000, k=Math.min(1,d/0.05); _glide.vx+=(wx*zs/d-_glide.vx)*k; _glide.vy+=(wy*zs/d-_glide.vy)*k; _glide.at=t; }
     lastX=e.clientX;lastY=e.clientY;});
   cv.addEventListener('pointerup',e=>{const solo=ptrs.size<=1;endPtr(e);
-    if(solo){dragging=false;if(!state.dragMoved)pickGlobe(e);}});
+    if(solo){dragging=false;if(!state.dragMoved)pickGlobe(e); else if(!_calm&&performance.now()-_glide.at<70&&Math.hypot(_glide.vx,_glide.vy)>0.02){_glide.on=true;_glide.r=state.rot;_glide.t=state.tilt;}}});
   // Safari's own gesture events fire even with touch-action set, and they are
   // what scale the page on iOS. Refuse them explicitly.
   for(const g of ['gesturestart','gesturechange','gestureend'])
@@ -1258,8 +1272,8 @@ function initGL(){
   // The wheel step scales the same way: a fixed step near the surface used
   // to leap past whole zoom levels of visible span.
   cv.addEventListener('wheel',e=>{e.preventDefault();
-    const ws=.0016*Math.max(.12,(state.zoom-.95)/2.10);
-    state.zoom=Math.max(1.35,Math.min(5,state.zoom+e.deltaY*ws));},{passive:false});
+    const ws=.0016*Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10);
+    _glide.zoom=Math.max(1.35,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
 }
 
 function lineSeg(list,color,width,rBase){
@@ -3921,7 +3935,7 @@ function pyrIn(L,v,b,g){
   return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
 /* The finest level the picture can show, and how finely a tile of it is drawn. */
-function pyrLevel(px){const q=_bigGpu?1:0.72; return px>4.9*q?1:px>2.45*q?2:3;}
+function pyrLevel(px){const q=_bigGpu?1:0.72; return px>4.3*q?1:px>2.2*q?2:3;}
 function pyrRes(L,px){return L===3&&px<1.3?2:1;}
 function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
 function pyrClear(lost){
@@ -4006,10 +4020,25 @@ function _flat(m,rt,x,y,w,h){          // one quad of material m over a part of 
   _flatQuad.material=m; rt.scissorTest=false; rt.viewport.set(x,y,w,h); renderer.setRenderTarget(rt); renderer.render(_flatScene,_flatCam);
 }
 const FLAT_VERT='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
+const _pyrF=[];            // every picture is drawn in floats and copied: one kind of target is one shader pipeline to build, and each takes the card two seconds
+function _pyrCopy(tex){
+  if(!_copyMat)_copyMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
+    fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'});
+  _copyMat.uniforms.tex.value=tex;
+}
+/* Have the terrain shader built off to the side before the first tile wants it. */
+function pyrWarm(){
+  if(!TILE_ON||_pyr.warm!==undefined||!renderer.capabilities.isWebGL2||!renderer.compileAsync){_pyr.warm=1;return;}
+  _pyr.warm=0; const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
+  one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
+  renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warm=1;_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose();});
+  renderer.setRenderTarget(prev);
+}
 function _pyrDraw(t,res){
   const T=TectonicCarve, n=T.N, S=n*res, win=T.tileWin(t.L,t.r,t.c), u=mat.uniforms, prev=renderer.getRenderTarget(), ac=renderer.autoClear; let cost=S*S;
   renderer.autoClear=false;
   let img=null; { const i=_pyr.spare.findIndex(x=>x.width===S); if(i>=0)img=_pyr.spare.splice(i,1)[0]; }
+  if(!_pyrF[res]){ _pyrF[res]=new THREE.WebGLRenderTarget(S,S,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}); }
   if(!img){ img=new THREE.WebGLRenderTarget(S,S,{depthBuffer:false,stencilBuffer:false}); const x=img.texture;
     x.minFilter=THREE.LinearMipmapLinearFilter; x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
   if(t.px){
@@ -4017,15 +4046,14 @@ function _pyrDraw(t,res){
       _pyrScratch=new THREE.WebGLRenderTarget(n,4*n,{depthBuffer:false,stencilBuffer:false}); const x=_pyrScratch.texture;
       x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
       _pyrTex=new THREE.DataTexture(t.px,n,3*n,THREE.RGBAFormat); _pyrTex.minFilter=_pyrTex.magFilter=THREE.NearestFilter;
-      _copyMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:_pyrTex}},vertexShader:FLAT_VERT,
-        fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=vec4(texture2D(tex,vUv).rgb,1.0);}'});
     }
-    _pyrTex.image.data=t.px; _pyrTex.needsUpdate=true; _flat(_copyMat,_pyrScratch,0,0,n,3*n);
+    _pyrTex.image.data=t.px; _pyrTex.needsUpdate=true; _pyrCopy(_pyrTex); _flat(_copyMat,_pyrScratch,0,0,n,3*n);
     _groundPlane(_pyrScratch,win,n,n); cost+=2*n*n;
     const keep=[u.uAtlas.value,u.uAtlasOn.value]; u.uAtlas.value=_pyrScratch.texture; u.uAtlasOn.value=0; u.uCarveOn.value=1; u.uCarveWin.value.set(win.u,win.v,win.du,win.dv);
-    drawWindow(img,win,null,true);
+    drawWindow(_pyrF[res],win,null,false);
     [u.uAtlas.value,u.uAtlasOn.value]=keep; u.uCarveOn.value=0;
-  }else drawWindow(img,win,null,true);
+  }else drawWindow(_pyrF[res],win,null,false);
+  _pyrCopy(_pyrF[res].texture); img.texture.generateMipmaps=true; _flat(_copyMat,img,0,0,S,S);
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
   const had=!!t.img; _pyrDrop(t); t.img=img; t.res=res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
   if(!had){t.a=0;t.born=performance.now();} _pyr.dirty=true;
@@ -4040,6 +4068,7 @@ function _pyrTrim(){
 /* After a frame: gather what the workers and the card have finished, and hand out the next work. */
 function pumpPyramid(rawMs){
   _pyr.busy=false;
+  if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
   if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full'||globe.material!==liteMat)return;
   const v=_pyr.view; if(!v)return;
   if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
@@ -4331,7 +4360,7 @@ function loop(now,force){
                  state.layers.labels,state.selPlate].join('|');
   const cloudFading=!!clouds&&TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&
     ((loop._cloudFade||0)<1||(_cloudTex&&clouds.material.uniforms.uCloudDetailBlend.value<1)||(_stormTex&&clouds.material.uniforms.uStormN.value.y<1));
-  const moving=state.playing||dragging||_scrubbing||_bakeJob!==null||cloudFading||
+  const moving=state.playing||dragging||_glide.on||_glide.zoom!==null||_scrubbing||_bakeJob!==null||cloudFading||
                (state.layers.rotate&&state.spin>0)||_pyr.busy||_upQ.length>0||_bmPending.size>0;
   if(idleSig!==loop._sig){loop._sig=idleSig;loop._sigAt=now;}
   const idle=!force&&!moving&&(now-loop._sigAt)>1000;
@@ -4408,6 +4437,7 @@ function loop(now,force){
     }
   }
   // state.spin scales the auto-rotate (the ambient view is its own page since 2026-09-08).
+  if(!(force&&!_glide.on&&_glide.zoom===null))glide(dt);
   if(state.layers.rotate&&!dragging)state.rot+=dtT*0.05*state.spin;
   updateExtinction();   // show/update the mass-extinction card as time scrubs past an event
   updateContextCards(); // and the interval / supercontinent / glaciation cards
@@ -5196,7 +5226,7 @@ function buildLegend(){
                     const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
                     if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
                 return {on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,MB:Math.round(_pyr.bytes/1048576),
-                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),win:_pyr.win?[_pyr.win.W,_pyr.win.H,+_pyr.win.km.toFixed(2)]:null};},
+                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_pyr.win?[_pyr.win.W,_pyr.win.H,+_pyr.win.km.toFixed(2)]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,
