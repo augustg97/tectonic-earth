@@ -6192,11 +6192,11 @@ void main(){
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
-    col*=1.0+k*(0.16*high-0.20*low*(1.0-0.6*bare));
+    col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
     col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
     col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
     float rock=smoothstep(0.10,0.42,sl)*smoothstep(-20.0,90.0,tp);
-    col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.30), k*rock*0.38*(1.0-0.5*step(0.0,-T)));
+    col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.15), k*rock*mix(0.38,0.22,bare)*(1.0-0.5*step(0.0,-T)));
   }
 
   /* RIVERS WITH A WIDTH (3.29). Three things, from the outside in.

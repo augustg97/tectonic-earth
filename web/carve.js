@@ -110,7 +110,11 @@ function carve(level,row,col,inp,par,opt){
     zt[i]=zi; lr[i]=Math.max(rel,0);
     if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;       // a lake keeps its level and passes its water on
     run[i]=cellA*wx[(i/N)|0]*(0.05+1.6*Math.max(rain,0));
-    K[i]=o.K[L]*(1.35-0.7*inp[i*4+1]);
+    /* Dry mountains are as cut up as wet ones: the rain is rare, but nothing
+       holds the slope when it comes. So the cutting falls off with the rain
+       much more slowly than the water does. */
+    const rw=0.05+1.6*Math.max(rain,0);
+    K[i]=o.K[L]*(1.35-0.7*inp[i*4+1])*Math.sqrt(Math.max(rw,0.34+0.75*rw)/rw);
   }
   // the starting surface: the parent's ground, or the map's own, roughened
   let pz=null;
