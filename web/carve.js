@@ -128,17 +128,17 @@ function carve(level,row,col,inp,par,opt){
     const rd=inp[half+i*4], rs=inp[half+i*4+1];
     if(!pz&&rd<26){ const g=1-rd/26, h=Math.max(0,1-rd/8); z[i]-=Math.min((14+16*rs)*g*g+(16+18*rs)*h,0.7*zt[i]); }
   }
-  let corr=null; const fed=new Uint8Array(NN);
+  let corr=null, known=null; const fed=new Uint8Array(NN);
   // the rim drains out, and what the parent sends in across it comes in
   for(let x=0;x<N;x++){ for(const i of [x,(N-1)*N+x,x*N,x*N+N-1])fix[i]=fix[i]||2; }
   if(par){ const px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2, M=N/2;
     /* The rivers the parent found are the same rivers here: their cells are a
        trough in this tile's routing too, so no river changes its mind between
        two sizes of tile, or between two tiles side by side. */
-    corr=new Uint8Array(NN);
+    corr=new Uint8Array(NN); known=F();
     for(let y=Math.max(0,py-1);y<py+M+1&&y<N;y++)for(let x=Math.max(0,px-1);x<px+M+1&&x<N;x++){ const i=y*N+x, r=par.rec[i]; if(par.A[i]<2*RIV||r===i)continue;
       const ax=(x-px)*2+0.5, ay=(y-py)*2+0.5, bx=((r%N)-px)*2+0.5, by=(((r/N)|0)-py)*2+0.5;
-      for(let k=0;k<=4;k++){ const X=Math.round(ax+(bx-ax)*k/4), Y=Math.round(ay+(by-ay)*k/4); if(X>=0&&Y>=0&&X<N&&Y<N)corr[Y*N+X]=1; } }
+      for(let k=0;k<=4;k++){ const X=Math.round(ax+(bx-ax)*k/4), Y=Math.round(ay+(by-ay)*k/4); if(X>=0&&Y>=0&&X<N&&Y<N){corr[Y*N+X]=1;if(par.A[i]>known[Y*N+X])known[Y*N+X]=par.A[i];} } }
     const inside=(x,y)=>x>=px&&x<px+M&&y>=py&&y<py+M;
     for(let k=0;k<M;k++)for(const [x,y] of [[px+k,py-1],[px+k,py+M],[px-1,py+k],[px+M,py+k]]){
       if(x<0||y<0||x>=N||y>=N)continue; const i=y*N+x, r=par.rec[i], rx=r%N, ry=(r/N)|0;
@@ -154,7 +154,7 @@ function carve(level,row,col,inp,par,opt){
        routing, each connected river leaves by the sea or by its lowest end at
        the rim, and its other ends bring water in instead of letting it out. */
     const lab=new Int32Array(NN), st=new Int32Array(NN), rd=i=>inp[half+i*4]; let nl=0;
-    corr=new Uint8Array(NN); for(let i=0;i<NN;i++) if(rd(i)<0.75*km&&fix[i]!==1)corr[i]=1;
+    corr=new Uint8Array(NN); known=F(); for(let i=0;i<NN;i++) if(rd(i)<0.75*km&&fix[i]!==1){corr[i]=1; if(inp[half+i*4+1]>0.5)known[i]=500*Math.pow(7,inp[half+i*4+1]);}
     for(let i0=0;i0<NN;i0++){ if(!corr[i0]||lab[i0])continue; let h=0,sea=false; lab[i0]=++nl; st[h++]=i0; const ends=[];
       for(let q=0;q<h;q++){ const i=st[q], x=i%N; if(fix[i]===2)ends.push(i);
         for(let k=0;k<8;k++){ const j=i+OFF[k]; if(j<0||j>=NN)continue; const jx=j%N; if(jx-x>1||x-jx>1)continue; if(fix[j]===1)sea=true; if(corr[j]&&!lab[j]){lab[j]=nl;st[h++]=j;} } }
@@ -164,10 +164,12 @@ function carve(level,row,col,inp,par,opt){
     }
   }
   // the long shape the uplift holds the land to
+  // a known river carries at least what it is known to carry, also where it leaves this tile for a while and comes back
+  const gather=()=>{ area(S.rec,S.order,n,run,A); if(known)for(let i=0;i<NN;i++)if(known[i]>A[i])A[i]=known[i]; };
   const R=par?6:9, base=F(); for(let i=0;i<NN;i++)base[i]=z[i]; blur(base,R,t1,ltz);
   const its=o.it[L]; let n=0;
   for(let it=0;it<its;it++){
-    n=route(z,fix,wx,S,corr); area(S.rec,S.order,n,run,A);
+    n=route(z,fix,wx,S,corr); gather();
     const last=it===its-1;
     blur(z,R,t1,lo);
     for(let i=0;i<NN;i++){ if(fix[i]||hold[i])continue;
@@ -182,7 +184,7 @@ function carve(level,row,col,inp,par,opt){
     const c=o.creep; t1.set(z);
     for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){ const i=y*N+x; if(fix[i]||hold[i])continue; z[i]=t1[i]+c*(0.25*(t1[i-1]+t1[i+1]+t1[i-N]+t1[i+N])-t1[i]); }
   }
-  n=route(z,fix,wx,S,corr); area(S.rec,S.order,n,run,A);
+  n=route(z,fix,wx,S,corr); gather();
   const d=F(); for(let i=0;i<NN;i++)d[i]=fix[i]===1?0:z[i]-zt[i];
   return {level,row,col,z,zt,d,A,rec:S.rec,order:S.order,n,fix,hold,fz:S.fz,wx,km,inp};
 }

@@ -3314,7 +3314,9 @@ void main(){
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
-      float hz=zc-wl; hz=z<wl?min(hz,-1.0):max(hz,1.0);     // sea where the picture has sea; a dry basin below its level is land
+      float hz=zc-wl;                                          // sea where the picture has sea
+      if(wl<-100.0) hz=max(zc,0.0)+clamp((zc-wl)/-wl,0.0,1.0);     // a dry basin below the sea's level: heights stay the map's own, and its floor drains to its deepest place
+      hz=z<wl?min(hz,-1.0):max(hz,0.5);
       gl_FragColor=vec4(hz, gHard, Rf, wc*wc*LAKE_DMAX); return;
     }
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
@@ -4669,6 +4671,8 @@ void main(){
     float qBl=1.25*0.0156863*sqrt(Z_RANGE*max(zc,1.0));
     float below=clamp((ring-zc-qBl)/85.0,0.0,1.0);   // how far into a local low
     float supply=clamp((Rf-0.10)/0.60,0.0,1.0);      // rainfall available to run off
+    // Where the ground is carved, wet ground lies beside its rivers; the 10 km field's lows are broad straight troughs.
+    supply*=mix(1.0, smoothstep(9.0,2.5,gCv1.r*16.0)*smoothstep(22.0,4.0,gCv1.b*gCv1.b*600.0), gCv);
     float warm=clamp((T+2.0)/6.0,0.0,1.0);           // liquid water, not frozen
     float flatf=1.0-smoothstep(0.05,0.24,slope);     // valley floors and plains
     float hn=fbm3(sdir*118.0+3.0);

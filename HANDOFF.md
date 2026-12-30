@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,22 +10,31 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.25 this round (storms), §5.24 the round before (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.26 this round (carved ground), §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.101 is this round's; 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.102–7.103 are this round's; 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: storms that were real (3.30, 2026-12-30)
+## The latest round: land carved by water (3.31, 2026-12-30)
+
+README §5.26, traps 7.102-7.103. Items 1-2 of the third review, the road to Google Earth's realism (https://claude.ai/artifact/3e1bDATv7ne5rwpFyXFH26). August approved all nine in order: 3.32 is real satellite ground, natural colour and light, lakes and coasts; 3.33 is deserts, plant cover, closer zoom, the sea floor.
+
+- New: `web/carve.js` (the carving, in workers), `build/carve_test.js` (its checks), `pumpCarve` and friends in `app.js`, `carveAt()` and the `uCarveIn` pass in `FRAG`. `APP.carve()`, `?carve=0`.
+- Bump `CARVE_V` in `app.js` with every change to `carve.js`: the workers fetch it by that stamp.
+- No field or sheet changed. The far view is as it was, so the drawn gullies of §5.10 are still in the sheets.
+- **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: storms that were real (3.30, 2026-12-30)
 
 README §5.25, trap 7.101. The formula cyclones of 3.29 are gone. `build/storm_atlas.py` cuts sixteen real ones from NOAA's GOES archive into `web/imagery/storms.webp`; `storms()` in `CFRAG` draws them. No sheet or field changed.
 
-## The round before: rivers, polar forests, the old sea floor, the future (3.29, 2026-12-30)
+## Before that: rivers, polar forests, the old sea floor, the future (3.29, 2026-12-30)
 
 README §5.24, traps 7.99-7.100. Items 4-8 of the second planet review, which is now all built.
 
@@ -35,7 +44,7 @@ README §5.24, traps 7.99-7.100. Items 4-8 of the second planet review, which is
 - Changed: every field but `_t _q _m _o _v _p`, the future's `veg` in `climate.py`, both sheet sets, the preview.
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it, and no frame was timed on a real GPU. Look there first at the close tile: it draws the full shader in strips, one a frame, about 100 of them after each stop.
 
-## The round before: ice, shallow water, sun and cloud (3.28, 2026-12-30)
+## Before that: ice, shallow water, sun and cloud (3.28, 2026-12-30)
 
 README §5.23, traps 7.97-7.98. Items 1-3 and the accuracy list of the second planet review (https://claude.ai/artifact/RfbCBTTG6oTnfVuPvXP3T5).
 
