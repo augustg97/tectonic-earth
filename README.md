@@ -854,6 +854,28 @@ The maps hold height every 10 km. Up to 3.30 the shader filled the gap with draw
 
 `?tile=0` goes back to the live shader at every rest. `APP.pyramid()` reports: `fine` is the share of the view covered at the wanted level, `any` at any level.
 
+### 5.28 The timeline in motion, and coasts, snowballs, deserts and the sea floor (3.33, 2026-12-30)
+
+**Why.** Close ground belongs to one age, so the moment the age changed it was thrown away and came back seconds after time stood still. A drag, whose ages go by faster than their pictures load, was drawn from thumbnails 256 texels wide. And the world sheets still wore the look of 3.29.
+
+**In motion** (`app.js`, "THE TIMELINE IN MOTION"). While the age changes the sheet material draws the globe (`timeMoving()`), from three things:
+
+- *The world sheets*, where the pair's are here.
+- *The small sheets*, `sheets1024/`, the same pictures a quarter as wide (`build/build_minis.py`, about 60 KB each). Fetched in the background from 1.5 s after the opening, nearest age first; a small machine or one that asks to save data keeps to the 20 ages either side. `choosePicture()` takes the pair's own pictures, or the nearest one held within three keyframes. A full sheet takes over from its small one in a quarter of a second.
+- *The carried ground.* `ageStep()` runs before anything of a new age is bound. It draws the last finished close view less the world sheet under it into a texture (`uWinDraw` 2), and `LFRAG` adds that difference back where its plates have taken it. A plate's slot number means nothing from one keyframe to the next, so `web/platetrack.json` (`build/build_platetracks.py`) says which slot each one was; `_crustTurn()` follows the chain and turns the crust with `platerot.json`. It counts in full for 6 Myr, falls to 0.6 by 45 and is gone by 600; land that has turned to sea takes none. The slot raster of an age a drag passes over comes from `web/slots.bin` (`build/build_slotpack.py`, all 251 at 512 x 256 in 666 KB).
+
+In playback `pumpRoll()` cuts and draws the ground for a keyframe the clock has yet to reach, a few tiles a frame, and it takes over from the last in 1.4 s. The clouds stay up in a fast drag, at under half strength while the land under them is another age's.
+
+`APP.motion()` reports the picture in use, the weights and what is held. `?carry=0`, `?roll=0`, `?nominis` turn the parts off; `?minibase=` and `?slotbase=` read them from elsewhere, as `?fieldbase=` does the fields.
+
+**Every look change needs a sheet bake.** Whatever moves is drawn from the shipped sheets, so a change to `FRAG` without a bake shows the old world each time the slider moves: trap 7.106.
+
+**Today's coast is the survey** (`build/present_coast.py`): Natural Earth's 1:10m land, minor islands and 200 m line, for `_e` and G and B of `_w` at 0 Ma. The present-day source map had 114,000 cells of shallow sea as dry ground.
+
+**Older coasts** wander by 60 km, 25 and 9 with the crust, ragged on some stretches and plain on others (`shoreZ`, faded in from 1.5 to 6 Ma). Small shallow hollows below zero with no way out are no longer sea (`coast_edge.py`, `_pools`). The shelf edge is crisp on a real slope and soft where the floor only sinks (`shelf_edge.py`, `gShelfS`).
+
+**Land.** Rock, plain and dune tones are keyed to a relief measure whose threshold wanders with the crust (`rugT`), sand seas have dune fields and smooth sheet, forests have bays and tongues, dykes run in swarms. Snowball dry valleys have rock of their own. **Sea floor.** Long low swells lead and the abyssal hills are a fine tooth on them; knolls are round and of many sizes.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1796,6 +1818,14 @@ The carving works tile by tile, and a tile's rim lets water out. A river that wa
 
 The ground window's first layer (the world sheets) is drawn with the sheet shader, and that shader also *samples* the window. While the window was the target and still bound as a texture, the card refused the draw (a feedback loop) and said so only in the console: the old picture stayed, and the tiles were laid over it. Zoomed in, the window changes size with nearly every view and a new target hid it. Zoomed out the size is always the same, so a turning globe kept every earlier view's tiles, repeated in rows along the direction of the drag (August, 3.32). `_baseMat` has its own empty `tile`. A `uTileOn` of 0 does not help, since a bound sampler counts whether it is read or not. A coverage number (`APP.pyramid().fine`) cannot see this either: look at a picture taken in the middle of a fast drag, with the clouds off.
 
+### 7.106 The moving globe is drawn from last bake's pictures
+
+A change to `FRAG` shows at once on a still globe and not at all on a moving one, which reads the shipped sheets. 3.31 and 3.32 changed the look and shipped the sheets of 3.29, and every move of the slider flashed the old planet. A release that changes the look bakes the sheets, then `build_minis.py`, then `build_timeline_preview.py`, and bumps `SHEET_V` and `IMAGERY_V` (`app.js`, `ambient.html`).
+
+### 7.107 A plate's slot changes at every keyframe
+
+Slot 16 at 25 Ma is slot 17 at 20. Anything that follows crust from one keyframe to another has to go through `web/platetrack.json`; taking the same number at both puts Africa's ground on whatever plate stands there. Run `build_platetracks.py` and `build_slotpack.py` after any rebuild of the `_p` rasters.
+
 ## 8. Sources
 
 | role | source |
@@ -1813,6 +1843,7 @@ The ground window's first layer (the world sheets) is drawn with the sheet shade
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
+| Today's coastline and shelf | Natural Earth 1:10m land, minor islands and 200 m isobath; public domain; rasterised in `build/present_coast.png` and `present_shelf.png` |
 | Illustrations | PhyloPic — CC0, Public Domain Mark or CC-BY only; contributors credited individually |
 | Software | pyGPlates / GPlates; three.js + GLSL |
 
