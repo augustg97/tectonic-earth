@@ -796,6 +796,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
     <li><b>Intervals</b> — boundary ages follow the ICS chart v2024/12. Several differ from figures still in wide circulation: base Ordovician is 486.85 Ma, base Cretaceous 143.1 Ma.</li>
     <li><b>Life &amp; biomes</b> — biome names are chosen to suit their period rather than the present: there is no grassland before the Cenozoic, and before land plants the terrestrial world is microbial crust and bare regolith.</li>
     <li><b>Clouds</b> — NASA <i>Blue Marble: Clouds</i> (NASA/Goddard Space Flight Center, image by Reto Stöckli), a multi-day composite of visible and polar thermal-infrared imagery published 11 February 2002, reduced to a 4096&nbsp;×&nbsp;2048 cloud-density field. It is one moving composite with small bounded deformation, its opacity broadly adapted to each era's modelled land rainfall and shown only while time is paused: satellite-derived visual structure with illustrative climate adaptation, not reconstructed weather for any date and not a forecast. Provenance and reuse guidance travel with the image in <code>imagery/nasa-clouds.json</code>. The hurricanes are sixteen real tropical cyclones of 2018 to 2024 seen by NOAA's GOES satellites, turned, resized and set down over the warm seas of each age; <code>imagery/storms.json</code> names each one.</li>
+    <li><b>Ground seen close up</b> — thirty-six pieces of today's land seen from space, laid over the crust by climate, rock and plant cover. They lend the ground its real texture and colour at every age; they are not pictures of those ages. Contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC&nbsp;BY&nbsp;4.0</a> and changed: cut, evened in tone and blended.</li>
     <li><b>Illustrations</b> — most are silhouettes from <a href="https://www.phylopic.org/" target="_blank" rel="noopener">PhyloPic</a>, traced by their contributors from skeletal reconstructions and life restorations, used under CC0, Public Domain Mark or CC-BY and credited individually in the About page. A silhouette is one artist's reading of an incomplete fossil, not a photograph. Where PhyloPic has nothing to trace — an assemblage like a reef, a sedimentary structure like a stromatolite — the drawing is schematic.</li>
   </ul>
   <p class="note">Pre-540 Ma and future frames are authored reconstructions (real cratons rotated into supercontinent fits) and are illustrative rather than exact. Deep-time positions carry real uncertainty; treat this as a visualization of the published record, not a precise map.</p>
@@ -1466,12 +1467,12 @@ uniform float uShow;
    uCarveKm is the cell size, which sets the finest noise the cells can hold. */
 uniform float uCarveIn, uCarveKm;
 /* The carved ground over the view, in place of the orogen atlas on the same
-   texture unit (there are sixteen): three planes stacked, plane 0 lowest.
+   texture unit (there are sixteen): four planes stacked, plane 0 lowest; the fourth is the real ground (3.32).
    uCarveWin is its window in sheet coordinates. gCv is how far it covers this pixel. */
 uniform float uCarveOn;
 uniform vec4 uCarveWin;
 uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
-float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0);
+float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5);
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
    enters the shading normal at (?eroN=), z the share of the sub-grid octaves
@@ -2014,15 +2015,23 @@ void carveAt(vec2 uv){
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
   if(t.x<0.0||t.x>1.0||t.y<0.0||t.y>1.0) return;
   vec2 rim=min(t,1.0-t);
-  t.y=clamp(t.y,0.002,0.998)/3.0;
+  t.y=clamp(t.y,0.002,0.998)/4.0;
   vec4 a=texture2D(uAtlas,t);
   gCv=a.a*smoothstep(0.0,0.03,min(rim.x,rim.y)); if(gCv<0.004) return;
-  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/3.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/3.0)).rgb;
+  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)).rgb;
+  gCvG=texture2D(uAtlas,t+vec2(0.0,3.0/4.0)).rgb;
 }
 /* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
 vec2 carveRiv(vec2 uv){
-  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/3.0;
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/4.0;
   vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
+}
+float cvS(float c, float m);
+/* How far the carving lowered or raised the ground at uv, metres. */
+float carveH(vec2 uv){
+  vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
+  if(t.x<0.0||t.x>1.0||t.y<0.002||t.y>0.998) return 0.0;
+  vec4 c=texture2D(uAtlas,vec2(t.x,t.y/4.0)); return cvS(c.b,1500.0)*c.a;
 }
 float cvS(float c, float m){ float q=(c*255.0-127.5)/127.5; q=abs(q)<0.006?0.0:q; return sign(q)*q*q*m; }
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
@@ -2060,6 +2069,27 @@ float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453)
 float rwt(float t, float m){ float d=(t-m)*(1.0/900.0); return 1.0/(1.0+d*d); }
 uniform sampler2D uNz;
 /*@vnoise*/
+/* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
+   ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
+   pieces themselves are laid by GRFRAG, once per view. README 5.27. */
+uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
+float gRugG=0.0;           // how rugged the country is, from main()
+const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
+/* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
+void groundKinds(vec3 c, float T, float h, out float w[6]){
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVeg*smoothstep(0.10,0.55,h);
+  float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
+  w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
+}
+/* The satellite's mean colour for this mixture, to the power GEXP. */
+vec3 groundMean(vec3 c, float T, float h){
+  float w[6]; groundKinds(c,T,h,w);
+  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
+  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
+  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+}
 float fbm3(vec3 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*vnoise3(p); p*=2.07; a*=0.5; } return s; }
 /* Band-limited fractal for the abyssal fabric. Marine geophysics describes sea
    floor roughness with a von Karman model -- a power-law spectrum, i.e. a
@@ -4710,7 +4740,7 @@ void main(){
     gSeaRiv=max(clamp((Rf-0.16)/0.55,0.0,1.0), z<wl ? 0.85*smoothstep(0.62,0.90,landRing) : 0.0);
     gSeaRing=landRing;
   }
-  if(uCarveIn>0.5){
+  if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
     vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
@@ -7431,6 +7461,22 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=clamp(0.90+(shade-0.90)*2.00,0.05,1.5);
+  /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
+     drawn toward what Sentinel-2 sees on ground of the same kind: always its
+     mean, and close up the pieces themselves (groundTiles, laid down once per
+     view in the carving's fourth plane). */
+  gRugG=rugC;
+  if(uCarveIn>2.5){
+    float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
+    // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
+    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
+  }
+  if(z>=wl && uSchem<0.5 && uGround.x>0.5){
+    float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
+    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
+    float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
+    col=mix(col, groundMean(cG,T,hG)*pow(cG,vec3(1.0-GEXP))*q, kG);
+  }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
 
@@ -7506,6 +7552,14 @@ void main(){
     float qa=gCv2.r*6.5, tp=cvS(gCv2.g,500.0), sl=gCv2.b*gCv2.b, k=gCv*uCarveK.w*(1.0-landIce);
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
+    /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
+       shade: the steepest line of sight to the light over the next 24 km. The
+       heights are true and the sun is drawn low, as it is for a morning pass. */
+    if(uGround.x>0.5){
+      vec2 su=normalize(Lh)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=1.7;
+      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.62; }
+      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.85*smoothstep(0.045,0.17,m));
+    }
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
     col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
@@ -7607,6 +7661,10 @@ void main(){
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95) * uTexel;
     float wenc=mix(texture2D(waterA,wA(uv+lw)).r, texture2D(waterB,wB(uv+lw)).r, mixf);
     float lakeDepth=wenc*wenc*LAKE_DMAX;
+    /* A lake fills the valleys that run into it (3.32): its shore follows the
+       carved ground, up the hollows and round the spurs. */
+    if(gCv>0.02) lakeDepth+=gCv*smoothstep(0.3,2.5,lakeDepth)*(1.0-smoothstep(14.0,30.0,lakeDepth))
+      *(clamp(-cvS(gCv2.g,500.0)*0.09,-3.5,5.0)+4.0*smoothstep(3.0,0.6,gCv1.r*16.0)*smoothstep(3.0,4.2,gCv1.g*6.5));
     // Anti-alias the shoreline in SCREEN space: fwidth gives the depth change per
     // pixel, so the waterline resolves to a clean ~1px edge at any zoom instead
     // of a stair-stepped block.
@@ -7798,6 +7856,11 @@ void main(){
     }
   }
 
+  /* THE AIR BETWEEN (3.32): a thin blue veil over the land, thicker where it is
+     low and damp. It is most of why ground seen from orbit is never as strong
+     in colour as the same ground from a plane. */
+  if(z>=wl && uSchem<0.5 && uGround.x>0.5) col=mix(col, vec3(0.480,0.560,0.660), (0.045+0.050*smoothstep(0.10,0.45,Rf))*mix(1.0,0.35,smoothstep(300.0,3500.0,zp)));
+
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
     vec3 s=(z<wl)?vec3(0.16,0.28,0.40):vec3(0.86,0.83,0.74);
@@ -7902,7 +7965,9 @@ LFRAG:`precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
 uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
-uniform sampler2D tile; uniform vec4 uTile; uniform float uTileOn;   // the close tile (3.29): the ground in view at the screen's resolution; its window u, v, du, dv
+/* The ground pyramid's window (3.32): the ground in view, seen from straight above uWinC, with uWinE and uWinN across
+   it; uWin is its corner and size in radii of the Earth. uWinDraw 1: this pass lays the sheets into it. */
+uniform sampler2D tile; uniform float uTileOn, uWinDraw; uniform vec4 uWin; uniform vec3 uWinC, uWinE, uWinN;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
    terrain shader, the sheet material, the time preview, both cloud shells, the
@@ -8043,7 +8108,12 @@ vec4 sheetTap(sampler2D t, vec2 uv, float mag){
 }
 void main(){
   vec2 uv=vUv;
-  if(uMapProj>0.5){
+  if(uWinDraw>0.5){
+    vec2 q=uWin.xy+vUv*uWin.zw; float r2=min(dot(q,q),0.9999);
+    vec3 p=uWinC*sqrt(1.0-r2)+uWinE*q.x+uWinN*q.y;
+    float l0=length(uWinC.xz)<1e-4?0.0:atan(uWinC.z,-uWinC.x), c0=cos(l0), s0=sin(l0);     // turned from the middle's own meridian, so the date line is never crossed
+    uv=vec2((l0+atan(p.z*c0+p.x*s0,-p.x*c0+p.z*s0))/(2.0*PI),asin(clamp(p.y,-1.0,1.0))/PI+0.5);
+  } else if(uMapProj>0.5){
     vec2 ll;
     if(!mollweideInv(vUv, ll)){ discard; }
     float mlon=mod(ll.x+uMapLon+PI, 2.0*PI)-PI;
@@ -8067,8 +8137,9 @@ void main(){
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
   if(uTileOn>0.5){
-    vec2 tq=vec2(uv.x-uTile.x,(uv.y-uTile.y)/uTile.w); tq.x=(tq.x-floor(tq.x))/uTile.z;
-    float in_=smoothstep(0.0,0.04,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)));
+    float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
+    vec2 tq=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;
+    float in_=smoothstep(0.0,0.03,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)))*smoothstep(0.02,0.08,dot(p,uWinC));
     if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
   }
   if(uSchem>0.001){
@@ -8077,6 +8148,7 @@ void main(){
     sc*=(0.82+0.36*lum);
     col=mix(col,sc,uSchem);
   }
+  if(uWinDraw>0.5){ gl_FragColor=vec4(col,alp); return; }
   if(uSchem<0.5 && uMapProj<0.5){
     // the sheet's own alpha says water; a frozen sea is water that shows white
     float sea=(1.0-smoothstep(0.55,0.90,alp))
@@ -8717,6 +8789,70 @@ void main(){
   }
   vec3 color=airOut(linear);
   gl_FragColor=vec4(color,alpha*uCloud*face);
+}
+`,
+GRFRAG:`/* THE REAL GROUND, LAID (3.32). uLib holds thirty-six pieces of the real world
+   256 km wide, seen by Sentinel-2 (build/ground_atlas.py): rows from the top
+   sand, hot rock, rugged dry land, cold dry land, red semi-arid land, plants.
+   The crust is strewn with points about 90 km apart, each laying down a piece
+   turned its own way, and where pieces meet the stronger one wins along a
+   ragged line. Written as the ratio to groundMean, root-coded over 3, into the
+   fourth plane of the carved view; FRAG multiplies it in. */
+precision highp float; precision highp int;
+varying vec2 vUv;
+uniform sampler2D uLib, uP0, uP1, uP2;   // the pieces; T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform float uVegG, uLod;
+float gRugG=0.0, gErg=0.0;
+const float GEXP=0.60;
+const vec3 GM[36]=vec3[36](vec3(0.703,0.595,0.483),vec3(0.719,0.571,0.440),vec3(0.553,0.357,0.265),vec3(0.575,0.519,0.441),vec3(0.544,0.471,0.392),vec3(0.651,0.522,0.428),vec3(0.546,0.465,0.392),vec3(0.520,0.451,0.384),vec3(0.582,0.501,0.423),vec3(0.707,0.615,0.509),vec3(0.486,0.431,0.381),vec3(0.603,0.524,0.452),vec3(0.567,0.510,0.447),vec3(0.515,0.476,0.419),vec3(0.469,0.425,0.379),vec3(0.519,0.461,0.405),vec3(0.511,0.457,0.409),vec3(0.557,0.492,0.429),vec3(0.495,0.440,0.376),vec3(0.581,0.531,0.464),vec3(0.523,0.464,0.392),vec3(0.491,0.425,0.365),vec3(0.385,0.332,0.274),vec3(0.426,0.374,0.320),vec3(0.556,0.437,0.348),vec3(0.399,0.308,0.236),vec3(0.530,0.441,0.366),vec3(0.442,0.369,0.300),vec3(0.534,0.420,0.340),vec3(0.473,0.402,0.341),vec3(0.208,0.264,0.217),vec3(0.220,0.276,0.237),vec3(0.262,0.284,0.235),vec3(0.274,0.265,0.235),vec3(0.400,0.358,0.308),vec3(0.306,0.282,0.234));
+float hash3(vec3 p){ p=fract(p*0.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vnoise3(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z); }
+/* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
+void groundKinds(vec3 c, float T, float h, out float w[6]){
+  float cold=smoothstep(11.0,2.0,T), rug=smoothstep(0.05,0.22,gRugG), red=smoothstep(1.55,2.15,c.r/max(c.b,0.05))*(1.0-0.7*cold), bare=1.0-uVegG*smoothstep(0.10,0.55,h);
+  float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
+  w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
+}
+/* The satellite's mean colour for this mixture, to the power GEXP. */
+vec3 groundMean(vec3 c, float T, float h){
+  float w[6]; groundKinds(c,T,h,w);
+  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
+  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
+  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
+  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+}
+vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
+  float w[6]; groundKinds(c,T,h,w);
+  vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
+  wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
+  for(int i=0;i<27;i++){
+    vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g;   // far enough that no place is left without a piece
+    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
+    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
+    float col=floor(z);
+    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
+    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+    float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.10;
+    u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
+    int ix=row*6+int(col);
+    vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
+    t*=pow(GM[ix],vec3(GEXP-1.0));
+    acc+=t*g; sum+=g;
+  }
+  return acc/sum;
+}
+void main(){
+  vec4 a=texture2D(uP0,vUv), b=texture2D(uP1,vUv), c=texture2D(uP2,vUv);
+  vec3 q=vec3(1.0);
+  if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
 `,
 CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
@@ -9619,6 +9755,19 @@ let _frameNo=0; const _boundAt=new Map();
    screen (pinned above), resident spans still bind live, and the target
    decodes the moment the drag settles. */
 let _scrubN=0,_scrubbing=false;
+/* The view glides (3.32): a wheel step eases to its new height, and a globe let
+   go while turning runs on a moment. Anything else that moves the camera ends it. */
+const _glide={zoom:null,z:0,on:false,vx:0,vy:0,at:0,r:0,t:0}, _calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function glide(dt){
+  if(_glide.zoom!==null){
+    if(state.zoom!==_glide.z)_glide.zoom=null;
+    else{ const d=_glide.zoom-state.zoom; state.zoom=_calm||Math.abs(d)<0.0004?_glide.zoom:state.zoom+d*(1-Math.exp(-dt*13)); _glide.z=state.zoom; if(state.zoom===_glide.zoom)_glide.zoom=null; }
+  }
+  if(_glide.on){
+    if(dragging||state.rot!==_glide.r||state.tilt!==_glide.t||Math.hypot(_glide.vx,_glide.vy)<0.004){_glide.on=false;return;}
+    state.rot+=_glide.vx*dt; state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+_glide.vy*dt)); const k=Math.exp(-dt*4.2); _glide.vx*=k; _glide.vy*=k; _glide.r=state.rot; _glide.t=state.tilt;
+  }
+}
 let _lastBoundE=-1;   // which elevation keyframe is on screen (diagnostics + scrub stepping)
 function nearestResidentE(target){
   let bi=-1,bd=1e9;
@@ -9892,13 +10041,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-2030';
+const DATA_V='20261230-2110';
 const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261230-330';
+const IMAGERY_V='20261230-332';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -10580,6 +10729,7 @@ function initGL(){
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
+    uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.85),+(_sq.get('grP')??0.55),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
     uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
     uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
@@ -10619,7 +10769,7 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
-    tile:{value:null},uTile:{value:new THREE.Vector4(0,0,1,1)},uTileOn:{value:0}},   // the close tile (3.29)
+    tile:{value:null},uTileOn:{value:0},uWinDraw:{value:0},uWin:{value:new THREE.Vector4(0,0,1,1)},uWinC:{value:new THREE.Vector3()},uWinE:{value:new THREE.Vector3()},uWinN:{value:new THREE.Vector3()}},   // the ground pyramid's window (3.32)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
     uPreview:{value:null},uFrames:{value:new THREE.Vector2(0,0)},mixf:{value:0},
@@ -10705,8 +10855,7 @@ function initGL(){
   mapClouds.renderOrder=2; mapClouds.visible=false; mapClouds.layers.set(CLOUD_LAYER); scene.add(mapClouds);
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
-  cv.addEventListener('webglcontextlost',()=>{if(_tile){_tile.rt.dispose();_tile=null;} if(_ground){_ground.rt.dispose();_ground=null;}
-    if(_carve.cur&&_carve.cur.rt)_carve.cur.rt.dispose(); _carve.cur=null;
+  cv.addEventListener('webglcontextlost',()=>{pyrClear(true); if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -10728,7 +10877,7 @@ function initGL(){
   cv.addEventListener('pointerdown',e=>{
     ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(ptrs.size>=2){dragging=false;pinchD=0;state.dragMoved=true;return;}
-    dragging=true;lastX=e.clientX;lastY=e.clientY;
+    dragging=true;lastX=e.clientX;lastY=e.clientY; _glide.vx=_glide.vy=0; _glide.at=performance.now(); _glide.on=false;
     try{cv.setPointerCapture(e.pointerId);}catch(_){}
     state.dragMoved=false;});
   const endPtr=e=>{ptrs.delete(e.pointerId);
@@ -10782,9 +10931,10 @@ function initGL(){
     const zs=.006*Math.max(.06,(state.zoom-.95)/2.10);
     state.rot+=wx*zs;
     state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+wy*zs));
+    { const t=performance.now(), d=Math.max(4,t-_glide.at)/1000, k=Math.min(1,d/0.05); _glide.vx+=(wx*zs/d-_glide.vx)*k; _glide.vy+=(wy*zs/d-_glide.vy)*k; _glide.at=t; }
     lastX=e.clientX;lastY=e.clientY;});
   cv.addEventListener('pointerup',e=>{const solo=ptrs.size<=1;endPtr(e);
-    if(solo){dragging=false;if(!state.dragMoved)pickGlobe(e);}});
+    if(solo){dragging=false;if(!state.dragMoved)pickGlobe(e); else if(!_calm&&performance.now()-_glide.at<70&&Math.hypot(_glide.vx,_glide.vy)>0.02){_glide.on=true;_glide.r=state.rot;_glide.t=state.tilt;}}});
   // Safari's own gesture events fire even with touch-action set, and they are
   // what scale the page on iOS. Refuse them explicitly.
   for(const g of ['gesturestart','gesturechange','gestureend'])
@@ -10792,8 +10942,8 @@ function initGL(){
   // The wheel step scales the same way: a fixed step near the surface used
   // to leap past whole zoom levels of visible span.
   cv.addEventListener('wheel',e=>{e.preventDefault();
-    const ws=.0016*Math.max(.12,(state.zoom-.95)/2.10);
-    state.zoom=Math.max(1.35,Math.min(5,state.zoom+e.deltaY*ws));},{passive:false});
+    const ws=.0016*Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10);
+    _glide.zoom=Math.max(1.35,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
 }
 
 function lineSeg(list,color,width,rBase){
@@ -13258,14 +13408,16 @@ function useLite(f){
   if(liteMode==='off'||_scrubbing)return false;
   // The quality button's "Full" pins the live terrain shader at every zoom;
   // Auto, Balanced and Perf take the sheets whenever the footprint allows.
-  if(liteMode==='auto'&&state.quality==='full')return false;
+  const pyr=pyrWanted();
+  if(liteMode==='auto'&&state.quality==='full'&&!pyr)return false;
   if(!(sheetReady(f.i)&&sheetReady(f.j)))return false;
+  /* Close in, moving or still: the sheets with the ground pyramid over them
+     (3.32). Coming from playback the live shader holds the picture until the
+     pyramid covers the view, so a pause never goes soft first. */
+  if(pyr){ if(_pyr.hold&&(dragging||_glide.on||_glide.zoom!==null||_pyr.rough===0&&_pyr.fresh===_pyr.key||footprintKm()>5))_pyr.hold=false; return !_pyr.hold; }
   if(liteMode==='on')return true;
   const texel=40030/Math.min(SHEETS.get(f.i).w,SHEETS.get(f.j).w);
   const r=footprintKm()/texel;
-  /* Closer than the sheets reach, a view that has a tile is moved on the tile
-     (3.29). At rest it keeps whichever picture it is showing. */
-  if((globe.material===liteMat||dragging||performance.now()-(loop._sigAt||0)<REFINE_MS)&&!state.playing&&tileServes())return true;
   /* EAGER ON A SLOW GPU (round 2, 2026-09-07). Once the governor has had to
      step the render scale down -- or the quality is pinned below Full --
      the sheets engage from a quarter of a texel per pixel instead of half:
@@ -13324,7 +13476,7 @@ const GROUND_STRIPS=16, GROUND_MAX_BYTES=96*1048576;
 const REFINE_ON=_sq.get('refine')!=='0', REFINE_MS=450, REFINE_STRIPS=32, REFINE_TEXELS=1.25;
 let _refineBusy=false;
 function refineWanted(){
-  if(!REFINE_ON||!GROUND_ON||globe.material!==liteMat||_surface.mode!=='full')return false;
+  if(!REFINE_ON||!GROUND_ON||pyrWanted()||globe.material!==liteMat||_surface.mode!=='full')return false;
   if(state.playing||dragging||_scrubbing||_bakeJob!==null||liteMode==='on')return false;
   if(performance.now()-(loop._sigAt||0)<REFINE_MS)return false;
   const f=curFrame(), a=SHEETS.get(f.i), b=SHEETS.get(f.j);
@@ -13335,21 +13487,21 @@ const _groundQuadCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
 let _groundQuad=null;
 /* What the ground IS, whatever the camera does: the tile below lives as long
    as this does, the ground cache as long as this and the camera hold still. */
-function contentSig(){return groundKey()+'|cv'+(CARVE_ON&&_carve?_carve.ver:0);}
+function contentSig(){return groundKey()+'|w'+(globe.material===liteMat?_pyr.n:0);}
 function groundKey(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
-             u.dispA,u.plateA,u.stkA,u.stkB,_carveKept?{value:_carveKept[0]}:u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
+             u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
-          u.mixf.value,u.uDisp.value,_carveKept?_carveKept[1]:u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
+          u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
 function groundSig(){
   const u=mat.uniforms;
   return [contentSig(),state.rot,state.tilt,state.zoom,state.gtilt,state.head,state.view,state.mapLon,
-          renderer.getPixelRatio(),innerWidth,innerHeight,globe.material===liteMat?'L':'T',_tile&&_tile.ready?_tile.n:0,
+          renderer.getPixelRatio(),innerWidth,innerHeight,globe.material===liteMat?'L':'T',
           lastOverlayFrame,state.layers.boundaries,state.layers.vectors,state.layers.hotspots,state.selPlate,
           u.uAir.value.x,u.uAir.value.y,u.uAir.value.z,u.uAir.value.w].join('|');
 }
@@ -13371,90 +13523,333 @@ function _groundTarget(W,H){
   _ground={rt,w:W,h:H,samples,sig:'',row:0,fine:0,full:0,strips:0,at:0};
   return _ground;
 }
-/* ================= THE CLOSE TILE (3.29) =================
-   While the globe turns it is drawn from the world sheets, 9.8 km a texel, so
-   coasts stepped in squares and ranges went soft until it stopped; and closer
-   in, where the sheets are too coarse to use, every frame of a drag ran the
-   whole terrain shader. A finer sheet for every age would be a gigabyte. The
-   detail is already being drawn, though: so once a view has settled, the live
-   shader draws the ground around it, half as wide again as the screen, into one
-   equirect tile at the screen's own resolution, a strip a frame. The sheet
-   material reads the tile wherever it has one, so the next drag or zoom moves
-   a picture as sharp as the still one, at a few texture reads a pixel. The
-   tile holds until the age or anything else that colours the ground changes.
-   Not near the poles, where an equirect window is a ring; not at whole-globe
-   zoom, where the sheets already hold all a pixel can show. ?tile=0 is off. */
-const TILE_ON=_sq.get('tile')!=='0', TILE_MARGIN=1.5, TILE_REST_MS=700;
-const TILE_MAX_PX=((navigator.deviceMemory||8)<8?4:11)*1048576;
-let _tile=null, _tileCount=0, _tileBusy=false;       // {rt,w,h,win:{u,v,du,dv},km,sig,row,strips,ready,n}
+/* ================= THE GROUND PYRAMID (3.32) =================
+   Close ground is kept as finished pictures, one to a tile, on the carving's
+   own lattice: level 1 tiles are 1,250 km across, each level after it half
+   that. A tile is cut by running water in a worker (carve.js), drawn once by
+   the terrain shader, and stays in the graphics card's memory. Nothing about
+   it depends on the camera, so a drag or a zoom throws nothing away.
+
+   What the globe shows close in is the WINDOW: a flat picture of the ground in
+   view, seen from straight above its middle, laid from the world sheets with
+   every finished tile over them, coarse under fine. The sheet material reads it
+   whether the view is moving or still, so the picture never changes hands. A
+   finished tile fades in over a third of a second, and the window is laid again
+   when the view nears its edge or the zoom outgrows it, which takes a few
+   milliseconds, since it only copies.
+
+   Tiles are cut and drawn while the globe moves, coarse ones first and nearest
+   the middle of the view first, with as much drawing in each frame as the
+   frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
+   leaves out the running water. */
+const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261230-331';   // bump it with carve.js
+const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
+const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
+const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
+const PYR_BYTES=(_bigGpu?480:170)*1048576, PYR_PARS=_bigGpu?110:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_FADE=320;
+const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
+            jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
-/* The part of the planet in view: centre and extent in sheet coordinates. */
-function viewWindow(){
-  if(state.view!=='globe'||!cam)return null;
-  const at=(x,y)=>{
+/* Is the ground pyramid the picture for this view? */
+function pyrWanted(){
+  return TILE_ON&&typeof TectonicCarve!=='undefined'&&liteMode==='auto'&&state.view==='globe'&&!state.playing&&!_scrubbing&&
+    state.shade!=='schem'&&renderer.capabilities.isWebGL2&&footprintKm()<PYR_FAR;
+}
+/* What the ground is, whatever the camera does. */
+function pyrKey(){
+  const u=mat.uniforms;
+  const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
+             u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
+  return [state.age,state.shade,tex,_groundTex?1:0,
+          u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
+          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
+          u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
+          u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uDetail.value,u.uEpoch.value.x].join('|');
+}
+/* The part of the planet on screen: the middle C, two directions E and N across
+   it, the points a 9 x 9 grid of rays meets, and the box round them in (E, N). */
+function pyrView(){
+  if(!cam)return null;
+  const at=(x,y,o)=>{
     _to.setFromMatrixPosition(cam.matrixWorld); _tv.set(x,y,0.5).unproject(cam).sub(_to).normalize();
-    const b=_to.dot(_tv), q=b*b-_to.lengthSq()+1; if(q<0)return null;
-    _tv.multiplyScalar(-b-Math.sqrt(q)).add(_to); globe.worldToLocal(_tv).normalize();
-    return [Math.atan2(_tv.z,-_tv.x)/(2*Math.PI),Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5];
+    const b=_to.dot(_tv), q=b*b-_to.lengthSq()+1, miss=q<0;
+    _tv.multiplyScalar(-b-(miss?0:Math.sqrt(q))).add(_to); globe.worldToLocal(_tv).normalize(); o.set(_tv.x,_tv.y,_tv.z); return !miss;
   };
-  const c=at(0,0); if(!c)return null;
-  let l=0,r=0,b=c[1],t=c[1];
+  const C=new THREE.Vector3(); if(!at(0,0,C))return null;
+  const E=new THREE.Vector3(0,1,0); if(Math.abs(C.y)>0.999)E.set(1,0,0);
+  E.cross(C).normalize(); const N=new THREE.Vector3().crossVectors(C,E);
+  const v={C,E,N,pts:[],x0:0,x1:0,y0:0,y1:0,px:footprintKm()};
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
-    const p=at(i/4,j/4); if(!p)continue;
-    let d=p[0]-c[0]; d-=Math.round(d); l=Math.min(l,d); r=Math.max(r,d); b=Math.min(b,p[1]); t=Math.max(t,p[1]);
+    const p=new THREE.Vector3(), hit=at(i/4,j/4,p), x=p.dot(E), y=p.dot(N); if(p.dot(C)<0.05)continue;
+    if(hit)v.pts.push(p); v.x0=Math.min(v.x0,x); v.x1=Math.max(v.x1,x); v.y0=Math.min(v.y0,y); v.y1=Math.max(v.y1,y);
   }
-  return {u:c[0]+l,du:r-l,v:b,dv:t-b,cu:c[0],cv:c[1]};
+  return v;
 }
-/* How much of the view w a tile covers, 0..1 along its worst side. */
-function tileCovers(w,t){
-  let a=w.u-t.win.u; a-=Math.floor(a+0.5*(1-t.win.du)); // the view's left edge, from the tile's
-  const x=Math.min(a+w.du,t.win.du)-Math.max(a,0), y=Math.min(w.v+w.dv,t.win.v+t.win.dv)-Math.max(w.v,t.win.v);
-  return Math.max(0,Math.min(x/Math.max(w.du,1e-6),y/Math.max(w.dv,1e-6)));
+/* Every tile of a level with its middle and its reach, worked out once. */
+const _lattice=[];
+function pyrLattice(L){
+  if(_lattice[L])return _lattice[L];
+  const T=TectonicCarve, out=[], R=T.rows(L);
+  for(let r=0;r<R;r++){ const nc=T.cols(L,r), la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2));
+    for(let c=0;c<nc;c++){ const lo=(c+0.5)/nc*2*Math.PI;
+      out.push({L,r,c,id:L+'_'+r+'_'+c,x:-cl*Math.cos(lo),y:Math.sin(la),z:cl*Math.sin(lo),rad:1.15*Math.min(1,Math.hypot(ce*Math.PI/nc,Math.PI/R/2))}); } }
+  return _lattice[L]=out;
 }
-function tileLive(){return !!_tile&&_tile.ready&&_tile.sig===contentSig();}
-/* May the sheet material draw this view closer in than the sheets alone allow? */
-function tileServes(){
-  if(!TILE_ON||!tileLive()||footprintKm()*2.5<_tile.km)return false;
-  const w=viewWindow(); return !!w&&tileCovers(w,_tile)>0.86;
+/* The tiles of a level that touch a box round C, grown by g of its size, nearest the middle first. */
+function pyrIn(L,v,b,g){
+  const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N;
+  for(const t of pyrLattice(L)){
+    if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
+    const x=t.x*E.x+t.y*E.y+t.z*E.z, y=t.x*N.x+t.y*N.y+t.z*N.z;
+    if(x+t.rad<b.x0-mx||x-t.rad>b.x1+mx||y+t.rad<b.y0-my||y-t.rad>b.y1+my)continue;
+    out.push([x*x+y*y,t]);
+  }
+  return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
-function tileTarget(w,win){
-  const px=footprintKm(), cl=Math.cos((w.cv-0.5)*Math.PI);
-  if(w.v<0.035||w.v+w.dv>0.965||cl<0.12)return null;
-  const du=win?win.du:Math.min(1,w.du*TILE_MARGIN), v0=win?win.v:Math.max(0.01,w.v-w.dv*(TILE_MARGIN-1)/2), v1=win?win.v+win.dv:Math.min(0.99,w.v+w.dv*(1+(TILE_MARGIN-1)/2));
-  const W=du*40030*cl, H=(v1-v0)*20015, cap=Math.min(4096,renderer.capabilities.maxTextureSize);
-  const km=Math.max(px*0.95,W/cap,H/cap,Math.sqrt(W*H/TILE_MAX_PX));
-  if(km>0.62*SHEET_TEXEL_KM)return null;      // the sheets are nearly as good
-  return {u:win?win.u:w.u-(du-w.du)/2,du,v:v0,dv:v1-v0,km,W:Math.max(64,Math.round(W/km/64)*64),H:Math.max(64,Math.round(H/km/64)*64)};
+/* The finest level the picture can show, and how finely a tile of it is drawn. */
+function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:3;}
+function pyrRes(L,px){return L===3&&px<1.3?2:1;}
+function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
+function pyrClear(lost){
+  for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); }
+  _pyr.tiles.clear(); _pyr.jobs.clear(); _pyr.dirty=true; if(lost){_pyr.bytes=0;_pyr.spare.length=0;_pyr.pbos.length=0;_pyr.reads.length=0;_pyr.win=null;}
 }
-/* A strip of the tile, if this view wants one. Runs after the frame is drawn. */
-function pumpTile(){
-  _tileBusy=false;
-  if(!TILE_ON||liteMode!=='auto'||state.quality==='full'||state.view!=='globe'||state.playing||dragging||_scrubbing||_bakeJob!==null||
-     (state.layers.rotate&&state.spin>0)||_surface.mode!=='full'||globe.material===previewMat||state.shade==='schem'||
-     performance.now()-(loop._sigAt||0)<TILE_REST_MS)return;
-  if(refineWanted()&&!(_ground&&_ground.active&&_ground.fine>=REFINE_STRIPS))return;   // the picture on screen first
-  const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return;
-  if(carvePending()){_tileBusy=_refineBusy=true;return;}     // the ground is still being cut: draw it once
-  const sig=contentSig(), w=viewWindow(); if(!w)return;
-  let t=_tile;
-  if(t&&t.sig===sig&&t.ready&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5)return;
-  if(!(t&&!t.ready&&t.sig===sig&&tileCovers(w,t)>=0.999&&t.km<footprintKm()*1.5&&t.km>footprintKm()*0.5)){
-    const g=tileTarget(w,carveWindow(w)); if(!g)return;
-    if(!t||t.w!==g.W||t.h!==g.H){
-      if(t)t.rt.dispose();
-      const rt=new THREE.WebGLRenderTarget(g.W,g.H,{depthBuffer:false,stencilBuffer:false}), x=rt.texture;
-      x.minFilter=THREE.LinearMipmapLinearFilter; x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
-      t={rt,w:g.W,h:g.H};
+function _pyrWorker(){
+  const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
+  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return;
+    t.px=t.L<3&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
+  w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
+  return w;
+}
+/* ---- a tile's inputs, read back without waiting for the graphics card ---- */
+let _carveRT=null;
+function _carveDraw(win,w,h,km,k){
+  if(!_carveRT||_carveRT.width!==w||_carveRT.height!==h){
+    if(_carveRT)_carveRT.dispose();
+    _carveRT=new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false});
+  }
+  const u=mat.uniforms; u.uCarveKm.value=km; u.uCarveIn.value=k; drawWindow(_carveRT,win,null,false); u.uCarveIn.value=0;
+}
+/* The same at once, for the checks: 8 floats a cell in two planes. */
+function carveInputs(win,w,h,km){
+  const out=new Float32Array(w*h*8);
+  for(const k of [1,2]){ _carveDraw(win,w,h,km,k); renderer.readRenderTargetPixels(_carveRT,0,0,w,h,out.subarray((k-1)*w*h*4,k*w*h*4)); }
+  return out;
+}
+function _pyrRead(t){
+  const T=TectonicCarve, n=T.N, gl=renderer.getContext(), b=_pyr.pbos.pop()||gl.createBuffer(), prev=renderer.getRenderTarget();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b); if(!b.size_){gl.bufferData(gl.PIXEL_PACK_BUFFER,n*n*32,gl.STREAM_READ);b.size_=n*n*32;} gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+  for(const k of [1,2]){
+    _carveDraw(T.tileWin(t.L,t.r,t.c),n,n,T.cellKm(t.L),k); renderer.setRenderTarget(_carveRT);
+    gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b); gl.readPixels(0,0,n,n,gl.RGBA,gl.FLOAT,(k-1)*n*n*16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
+  }
+  renderer.setRenderTarget(prev);
+  _pyr.reads.push({t,b,s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}); gl.flush(); t.state=1; _pyr.flight++;
+}
+function _pyrHarvest(){
+  const T=TectonicCarve, n=T.N, gl=renderer.getContext();
+  while(_pyr.reads.length){
+    const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
+    _pyr.reads.shift(); gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
+    if(!live){_pyr.pbos.push(q.b);_pyr.flight--;continue;}
+    const inp=new Float32Array(n*n*8); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
+    let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
+    const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
+    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; continue; }      // open sea; or the parent's ground was let go meanwhile
+    let w=_pyr.pool[0]; if(_pyr.pool.length<CARVE_WORKERS&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
+    w.load++; t.state=2; const id=++_pyr.jobN; _pyr.jobs.set(id,t);
+    w.postMessage({id,level:t.L,row:t.r,col:t.c,inp,par},[inp.buffer]);
+  }
+}
+function _pyrTile(q){
+  let t=_pyr.tiles.get(q.id);
+  if(!t){t={id:q.id,L:q.L,r:q.r,c:q.c,state:0,used:0,img:null,res:0,size:0,a:0,born:0,px:null,par:null,sea:false};_pyr.tiles.set(q.id,t);}
+  return t;
+}
+/* Get a tile's ground cut, or its parent's first: 0 waiting to be cut, 1 being read, 2 in a worker, 3 done. */
+function _pyrCut(t){
+  if(t.state===1||t.state===2)return 0;
+  const T=TectonicCarve, p=T.parentOf(t.L,t.r,t.c);
+  if(p){
+    const pt=_pyrTile({id:p.join('_'),L:p[0],r:p[1],c:p[2]}); pt.used=++_pyr.clock;
+    if(!(pt.state===3&&(pt.par||pt.sea)))return _pyrCut(pt);
+    if(pt.sea){t.sea=true;t.state=3;return 1;}
+  }
+  if(_pyr.flight>=2*CARVE_WORKERS)return 0;
+  _pyrRead(t); return 2*T.N*T.N;
+}
+/* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
+function _pyrStep(q,res){
+  const t=_pyrTile(q); t.used=++_pyr.clock;
+  if(t.img&&t.res>=res)return -1;
+  if(CARVE_ON&&!_pyr.failed&&!t.sea&&!(t.state===3&&t.px))return _pyrCut(t);
+  return _pyrDraw(t,res);
+}
+/* ---- a tile's picture ---- */
+let _pyrScratch=null,_pyrTex=null,_copyMat=null,_flatScene=null,_flatQuad=null,_flatCam=null;
+function _flat(m,rt,x,y,w,h){          // one quad of material m over a part of rt
+  if(!_flatScene){_flatScene=new THREE.Scene();_flatQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),m);_flatQuad.frustumCulled=false;_flatScene.add(_flatQuad);_flatCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);}
+  _flatQuad.material=m; rt.scissorTest=false; rt.viewport.set(x,y,w,h); renderer.setRenderTarget(rt); renderer.render(_flatScene,_flatCam);
+}
+const FLAT_VERT='varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}';
+const _pyrF=[];            // every picture is drawn in floats and copied: one kind of target is one shader pipeline to build, and each takes the card two seconds
+function _pyrCopy(tex){
+  if(!_copyMat)_copyMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
+    fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);}'});
+  _copyMat.uniforms.tex.value=tex;
+}
+/* Have the terrain shader built off to the side before the first tile wants it. */
+function pyrWarm(){
+  if(!TILE_ON||_pyr.warm!==undefined||!renderer.capabilities.isWebGL2||!renderer.compileAsync){_pyr.warm=1;return;}
+  _pyr.warm=0; const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
+  one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
+  renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warm=1;_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose();});
+  renderer.setRenderTarget(prev);
+}
+function _pyrDraw(t,res){
+  const T=TectonicCarve, n=T.N, S=n*res, win=T.tileWin(t.L,t.r,t.c), u=mat.uniforms, prev=renderer.getRenderTarget(), ac=renderer.autoClear; let cost=S*S;
+  renderer.autoClear=false;
+  let img=null; { const i=_pyr.spare.findIndex(x=>x.width===S); if(i>=0)img=_pyr.spare.splice(i,1)[0]; }
+  if(!_pyrF[res]){ _pyrF[res]=new THREE.WebGLRenderTarget(S,S,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}); }
+  if(!img){ img=new THREE.WebGLRenderTarget(S,S,{depthBuffer:false,stencilBuffer:false}); const x=img.texture;
+    x.minFilter=THREE.LinearMipmapLinearFilter; x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
+  if(t.px){
+    if(!_pyrScratch){
+      _pyrScratch=new THREE.WebGLRenderTarget(n,4*n,{depthBuffer:false,stencilBuffer:false}); const x=_pyrScratch.texture;
+      x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
+      _pyrTex=new THREE.DataTexture(t.px,n,3*n,THREE.RGBAFormat); _pyrTex.minFilter=_pyrTex.magFilter=THREE.NearestFilter;
     }
-    const scr=renderer.domElement.width*renderer.domElement.height;
-    Object.assign(t,{win:{u:g.u,v:g.v,du:g.du,dv:g.dv},km:g.km,sig,row:0,strips:Math.max(8,Math.ceil(g.W*g.H/Math.max(scr/28,40000))),ready:false,n:++_tileCount});
-    _tile=t;
+    _pyrTex.image.data=t.px; _pyrTex.needsUpdate=true; _pyrCopy(_pyrTex); _flat(_copyMat,_pyrScratch,0,0,n,3*n);
+    _groundPlane(_pyrScratch,win,n,n); cost+=2*n*n;
+    const keep=[u.uAtlas.value,u.uAtlasOn.value]; u.uAtlas.value=_pyrScratch.texture; u.uAtlasOn.value=0; u.uCarveOn.value=1; u.uCarveWin.value.set(win.u,win.v,win.du,win.dv);
+    drawWindow(_pyrF[res],win,null,false);
+    [u.uAtlas.value,u.uAtlasOn.value]=keep; u.uCarveOn.value=0;
+  }else drawWindow(_pyrF[res],win,null,false);
+  _pyrCopy(_pyrF[res].texture); img.texture.generateMipmaps=true; _flat(_copyMat,img,0,0,S,S);
+  renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  const had=!!t.img; _pyrDrop(t); t.img=img; t.res=res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
+  if(!had){t.a=0;t.born=performance.now();if(t.L<3)_pyr.soft=true;} _pyr.dirty=true;
+  return cost;
+}
+function _pyrTrim(){
+  if(_pyr.bytes>PYR_BYTES){
+    for(const t of [..._pyr.tiles.values()].filter(t=>t.img&&t.used<_pyr.mark).sort((a,b)=>a.used-b.used)){ if(_pyr.bytes<PYR_BYTES*0.85)break; _pyrDrop(t); t.a=0; if(t.state===3)_pyr.tiles.delete(t.id); }
   }
-  _tileStrip(t); _tileBusy=!t.ready; if(_tileBusy)_refineBusy=true;
+  const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length>PYR_PARS+20)for(const t of ps.sort((a,b)=>(b.L-a.L)*1e9+a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
+}
+/* After a frame: gather what the workers and the card have finished, and hand out the next work. */
+function pumpPyramid(rawMs){
+  _pyr.busy=false;
+  if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
+  if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
+  const v=_pyr.view; if(!v)return;
+  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
+  _pyrHarvest();
+  const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
+  const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
+  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<3)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
+  let room=_pyr.px, left=0, n=0, first=0, rough=0;
+  for(const q of want){
+    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
+    if(k>0){room-=k; if(room<=0)break;}
+  }
+  if(n<want.length&&want[n].L<3&&n<_pyr.need)rough++;      // stopped short of them
+  _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
+  _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
+  _pyrTrim();
+}
+/* ---- the window ---- */
+let _baseMat=null,_layMat=null,_layScene=null,_layMesh=null;
+function _pyrWindowMats(){
+  _baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,uTileOn:{value:0},uWinDraw:{value:1}},
+    vertexShader:'varying vec2 vUv;varying vec3 vVN;varying vec3 vVP;void main(){vUv=uv;vVN=vec3(0.0,0.0,1.0);vVP=vec3(0.0,0.0,-1.0);gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:liteMat.fragmentShader});
+  const n=TectonicCarve.N.toFixed(1);
+  _layMat=[0,1].map(k=>new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
+    // the colour is blended by how far the tile covers; the land flag in alpha is put in whole, in a second draw
+    blendSrc:k?THREE.ZeroFactor:THREE.SrcAlphaFactor,blendDst:k?THREE.OneFactor:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:k?THREE.OneFactor:THREE.ZeroFactor,blendDstAlpha:k?THREE.ZeroFactor:THREE.OneFactor,
+    side:THREE.DoubleSide,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},a:{value:1},uWin:liteMat.uniforms.uWin,uWinC:liteMat.uniforms.uWinC,uWinE:liteMat.uniforms.uWinE,uWinN:liteMat.uniforms.uWinN},
+    vertexShader:'uniform vec4 rect,uWin;uniform vec3 uWinE,uWinN;varying vec2 vUv;void main(){vUv=uv;float lo=(rect.x+uv.x*rect.z)*6.283185307,la=(clamp(rect.y+uv.y*rect.w,0.0,1.0)-0.5)*3.141592654,c=cos(la);'+
+      'vec3 p=vec3(-c*cos(lo),sin(la),c*sin(lo));vec2 q=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;gl_Position=vec4(q*2.0-1.0,0.0,1.0);}',
+    fragmentShader:'precision highp float;uniform sampler2D tex;uniform float a;varying vec2 vUv;void main(){vec2 e=min(vUv,1.0-vUv)*'+n+';float k=a*smoothstep(3.0,31.0,min(e.x,e.y));vec4 c=texture2D(tex,vUv);'+
+      (k?'if(k<0.5)discard;gl_FragColor=c;}':'gl_FragColor=vec4(c.rgb,k);}')}));
+  _layScene=new THREE.Scene(); _layMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1,16,16),_layMat[0]); _layMesh.frustumCulled=false; _layScene.add(_layMesh);
+}
+function _layTile(w,t,a){
+  const win=TectonicCarve.tileWin(t.L,t.r,t.c); w.rt.viewport.set(0,0,w.W,w.H); renderer.setRenderTarget(w.rt);
+  for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value=a; _layMesh.material=m; renderer.render(_layScene,_flatCam); }
+}
+/* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
+function pyrWindow(){
+  const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
+  if(!pyrWanted()){_pyr.fresh='';return;}
+  { const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return; const a=SHEETS.get(f.i), b=SHEETS.get(f.j), sw=_sq.get('bicubic')==='0'?0:Math.min(a.w||SHEET_W,b.w||SHEET_W); U.sheetA.value=a.tex; U.sheetB.value=b.tex; U.uSheetPx.value.set(sw,sw/2); }
+  cam.updateMatrixWorld(); globe.updateMatrixWorld();
+  const v=pyrView(); if(!v)return; _pyr.view=v;
+  if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
+  const now=performance.now(), wk=_pyr.key+'|'+U.sheetA.value.id+','+U.sheetB.value.id+','+U.mixf.value;
+  let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.8||v.px>w.px*1.5;
+  if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
+  if(whole){
+    const m=0.2, gx=Math.max((v.x1-v.x0)*m,0.004), gy=Math.max((v.y1-v.y0)*m,0.004), x0=Math.max(-1,v.x0-gx), x1=Math.min(1,v.x1+gx), y0=Math.max(-1,v.y0-gy), y1=Math.min(1,v.y1+gy);
+    const X=(x1-x0)*6371, Y=(y1-y0)*6371, cap=Math.min(6144,renderer.capabilities.maxTextureSize), km=Math.max(v.px*0.85,X/cap,Y/cap,Math.sqrt(X*Y/PYR_WIN_PX));
+    const W=Math.ceil(X/km/64)*64, H=Math.ceil(Y/km/64)*64;
+    let rt=w&&w.rt; if(!rt||rt.width!==W||rt.height!==H){ if(rt)rt.dispose(); rt=new THREE.WebGLRenderTarget(W,H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture;
+      x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
+    w=_pyr.win={rt,W,H,C:v.C,E:v.E,N:v.N,x0,x1,y0,y1,km,px:v.px,key:wk};
+  }
+  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
+  if(whole||_pyr.dirty){
+    if(!_layMat)_pyrWindowMats();
+    const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=pyrLevel(w.px); renderer.autoClear=false;
+    let fresh=[], over=0;
+    for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
+    fresh.sort((a,b)=>a.L-b.L); let more=false; const to=t=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
+    if(!whole&&fresh.some((t,i)=>t.L<over||(i&&fresh[i-1].L<t.L)))whole=true;          // a coarse tile must go under the finer ones already there
+    const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
+    if(whole){
+      _flat(_baseMat,w.rt,0,0,w.W,w.H);
+      for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      _pyr.laid++;
+    }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
+    for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
+    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<3); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  }
+  U.tile.value=w.rt.texture; U.uTileOn.value=1;
+}
+/* The fourth plane: the real ground of 3.32, laid over the same window by the
+   terrain shader itself (uCarveIn 3 to 5), which has the pieces on the atlas's
+   unit for that one draw. Without them the plane says "no change". */
+let _groundTex=null;
+if(+(_sq.get('ground')??1)>0){
+  fetch('imagery/ground.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error('ground.webp '+r.status);return r.blob();})
+    .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})).then(bm=>{
+      const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
+      t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; _groundTex=t;
+    }).catch(e=>console.warn('ground pieces',e.message));
+}
+let _grRT=null,_grMat=null;
+function _groundPlane(rt,win,W,H){
+  const u=mat.uniforms;
+  if(!_groundTex){
+    const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha();
+    rt.scissorTest=true; rt.scissor.set(0,3*H,W,H); renderer.setRenderTarget(rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear();
+    rt.scissorTest=false; renderer.setClearColor(cc,ca); return;
+  }
+  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  if(!_grRT)_grRT=[0,1,2].map(()=>new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
+  const keep=[u.uAtlasOn.value,u.uCarveOn.value]; u.uAtlasOn.value=0; u.uCarveOn.value=0;
+  for(let k=0;k<3;k++){ u.uCarveIn.value=3+k; drawWindow(_grRT[k],win,null,false); }
+  u.uCarveIn.value=0; [u.uAtlasOn.value,u.uCarveOn.value]=keep;
+  if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uP0:{value:null},uP1:{value:null},uP2:{value:null},uVegG:{value:1},uLod:{value:0}},
+      vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
+  const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uP0.value=_grRT[0].texture; g.uP1.value=_grRT[1].texture; g.uP2.value=_grRT[2].texture;
+  g.uVegG.value=u.uVeg.value; g.uLod.value=Math.max(0,Math.log2(win.dv*20015/H/0.667));
+  _flat(_grMat,rt,0,3*H,W,H);
 }
 /* Draw the ground of an equirect window through the terrain material, flat and
-   unlit by the globe, into `rt`: the close tile's strips and the carving's
-   inputs both come from here. `scissor` is [y0,rows] or null for all of it. */
+   unlit by the globe, into `rt`: the pyramid's tiles and the carving's inputs
+   both come from here. `scissor` is [y0,rows] or null for all of it. */
 function drawWindow(rt,W,scissor,last){
   const u=mat.uniforms, keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0;
@@ -13472,158 +13867,11 @@ function drawWindow(rt,W,scissor,last){
   mapMesh.material=pm; mapMesh.scale.copy(ps); mapMesh.position.copy(pp); kids.forEach((o,i)=>{o.visible=vis[i];});
   u.uMapProj.value=keep[0]; u.uDisp.value=keep[1]; u.uTime.value=keep[2];
 }
-function _tileStrip(t){
-  const y0=Math.floor(t.row*t.h/t.strips), y1=Math.floor((t.row+1)*t.h/t.strips);
-  carveBind(true); drawWindow(t.rt,t.win,[y0,y1-y0],t.row===t.strips-1); carveBind(false);
-  if(++t.row>=t.strips)t.ready=true;
-}
-/* The carving's inputs over a window, as 8 floats a cell in two planes. */
-let _carveRT=null;
-function carveInputs(win,w,h,km){
-  if(!_carveRT||_carveRT.width!==w||_carveRT.height!==h){
-    if(_carveRT)_carveRT.dispose();
-    _carveRT=new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false});
-  }
-  const u=mat.uniforms, out=new Float32Array(w*h*8); u.uCarveKm.value=km;
-  for(const k of [1,2]){
-    u.uCarveIn.value=k; drawWindow(_carveRT,win,null,false);
-    renderer.readRenderTargetPixels(_carveRT,0,0,w,h,out.subarray((k-1)*w*h*4,k*w*h*4));
-  }
-  u.uCarveIn.value=0;
-  return out;
-}
-/* ================= CARVED GROUND (3.31) =================
-   When a close view has settled, the ground in it is cut by running water, tile
-   by tile, in workers (carve.js), and the terrain shader draws from the result:
-   ridges, side valleys, rivers in their floodplains. Coarse tiles first, each
-   handing its ground to its children. The tiles are fixed to the planet, so a
-   view gets the same valleys however it is reached. They are laid together in
-   one texture over the window the close tile covers. ?carve=0 is off. */
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_REST_MS=150, CARVE_V='20261230-331';   // bump it with carve.js
-const CARVE_WORKERS=Math.max(1,Math.min(6,(navigator.hardwareConcurrency||4)-1)), CARVE_KEEP=260, CARVE_NEAR=110;
-const _carve={ver:0,key:'',tiles:new Map(),cur:null,pool:[],jobs:new Map(),n:0,clock:0,failed:false,ms:0};
-let _carveMat=null,_carveScene=null,_carveQuad=null,_carveCam=null,_carveKept=null;
-function carveEligible(){
-  return CARVE_ON&&!_carve.failed&&state.view==='globe'&&!state.playing&&!_scrubbing&&_bakeJob===null&&
-    !(state.layers.rotate&&state.spin>0)&&_surface.mode==='full'&&globe.material!==previewMat&&state.shade!=='schem'&&
-    renderer.capabilities.isWebGL2&&footprintKm()<0.62*SHEET_TEXEL_KM;
-}
-/* The finest cells the picture can show, held to as many tiles as a machine can cut in a few seconds. */
-function carveLevel(w){const px=footprintKm(); if(px>5)return 1; return px>3.1||_carveWant(3,w,w.cu,w.cv).length>CARVE_NEAR?2:3;}
-/* The window the carved ground covers, while it covers the view. */
-function carveWindow(w){const c=_carve.cur; return carveEligible()&&c&&c.done&&c.key===_carve.key&&tileCovers(w,{win:c.win})>=0.999?c.win:null;}
-function carvePending(){const c=_carve.cur; return carveEligible()&&!!c&&!c.done;}
-/* Put the carved ground on the atlas's texture unit for one draw, and take it off again. */
-function carveBind(on){
-  const u=mat.uniforms, c=_carve.cur;
-  if(on){
-    if(_carveKept||!c||!c.shown||!c.rt||state.view!=='globe'||c.key!==groundKey())return;
-    _carveKept=[u.uAtlas.value,u.uAtlasOn.value];
-    u.uAtlas.value=c.rt.texture; u.uAtlasOn.value=0; u.uCarveOn.value=1; u.uCarveWin.value.set(c.win.u,c.win.v,c.win.du,c.win.dv);
-  }else if(_carveKept){ [u.uAtlas.value,u.uAtlasOn.value]=_carveKept; _carveKept=null; u.uCarveOn.value=0; }
-}
-function _carveDrop(t){if(t.tex)t.tex.dispose();t.tex=null;}
-function _carveClear(){for(const t of _carve.tiles.values())_carveDrop(t);_carve.tiles.clear();}
-function _carveWorker(){
-  const w=new Worker('carve.js?v='+CARVE_V); w.busy=0;
-  w.onmessage=e=>{ w.busy=0; const q=e.data, t=_carve.jobs.get(q.id); _carve.jobs.delete(q.id); if(!t||t.key!==_carve.key)return;
-    t.px=q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=2; };
-  w.onerror=e=>{ console.warn('carve worker',e&&e.message); _carve.failed=true; };
-  return w;
-}
-/* The tiles of one level that a window touches, nearest the view's centre first. */
-function _carveWant(level,win,cu,cv){
-  const C=TectonicCarve, out=[], R=C.rows(level), e=0.02, r0=Math.max(0,Math.floor(win.v*R-e)), r1=Math.min(R-1,Math.floor((win.v+win.dv)*R+e));
-  for(let r=r0;r<=r1;r++){ const nc=C.cols(level,r), c0=Math.floor(win.u*nc-e), c1=Math.min(c0+nc-1,Math.floor((win.u+win.du)*nc+e));
-    for(let c=c0;c<=c1;c++){ const du=(c+0.5)/nc-cu, dv=(r+0.5)/R-cv; out.push({level,r,c:((c%nc)+nc)%nc,q:Math.hypot(du*2*Math.cos((cv-0.5)*Math.PI),dv)}); } }
-  return out.sort((a,b)=>a.q-b.q);
-}
-/* Move one tile along: its parent, its inputs, its turn in a worker. True when it is there. */
-function _carveNeed(level,r,c,budget){
-  const id=level+'_'+r+'_'+c; let t=_carve.tiles.get(id);
-  if(!t){t={id,level,r,c,key:_carve.key,state:0,used:0,tex:null,px:null,par:null};_carve.tiles.set(id,t);}
-  t.used=++_carve.clock;
-  if(t.state===2)return true;
-  if(t.state===1)return false;
-  const p=TectonicCarve.parentOf(level,r,c); if(p&&!_carveNeed(p[0],p[1],p[2],budget))return false;
-  const w=_carve.pool.find(x=>!x.busy); if(!w||performance.now()>budget.until&&budget.n>0)return false;
-  const C=TectonicCarve, inp=carveInputs(C.tileWin(level,r,c),C.N,C.N,C.cellKm(level)); budget.n++;
-  let land=false; for(let i=0;i<inp.length/2;i+=4)if(inp[i]>0){land=true;break;}
-  if(!land&&level>1){t.state=2;t.px=null;return true;}   // open sea
-  const par=p?_carve.tiles.get(p.join('_')).par:null; if(p&&!par){t.state=2;t.px=null;return true;}
-  t.state=1; w.busy=1; const n=++_carve.n; _carve.jobs.set(n,t);
-  w.postMessage({id:n,level,row:r,col:c,inp,par},[inp.buffer]);
-  return false;
-}
-function pumpCarve(){
-  if(!carveEligible()||dragging)return;
-  if(performance.now()-(loop._sigAt||0)<CARVE_REST_MS)return;
-  const key=groundKey(), w=viewWindow(); if(!w)return;
-  if(key!==_carve.key){_carveClear();_carve.key=key;_carve.jobs.clear();}
-  const level=carveLevel(w); let c=_carve.cur;
-  if(!(c&&c.key===key&&c.level===level&&tileCovers(w,{win:c.win})>=0.999)){
-    const g=tileTarget(w); if(!g)return;
-    const rt=c&&c.rt; c=_carve.cur={key,level,win:{u:g.u,v:g.v,du:g.du,dv:g.dv},view:w,rt,shown:false,done:false,t0:performance.now()};
-    /* Coarse valleys over the view, then the fine ones, then the margin round it. */
-    c.stage=0; c.stages=[]; if(level>2)c.stages.push([2,_carveWant(2,w,w.cu,w.cv)]);
-    c.stages.push([level,_carveWant(level,w,w.cu,w.cv)],[level,_carveWant(level,c.win,w.cu,w.cv)]);
-  }
-  if(c.done)return;
-  while(_carve.pool.length<CARVE_WORKERS)_carve.pool.push(_carveWorker());
-  const budget={until:performance.now()+9,n:0}; let left=0;
-  for(const q of c.stages[c.stage][1])if(!_carveNeed(q.level,q.r,q.c,budget))left++;
-  if(!left){
-    _carveCompose(c,c.stages[c.stage][0]);
-    if(c.stage===0)c.first=performance.now()-c.t0;
-    if(++c.stage<c.stages.length){c.shown=true;_carve.ver++;} else {c.done=true;_carve.ms=performance.now()-c.t0;_carveTrim();}
-  }
-  _refineBusy=true;
-}
-function _carveTrim(){
-  if(_carve.tiles.size<=CARVE_KEEP)return;
-  for(const t of [..._carve.tiles.values()].sort((a,b)=>a.used-b.used).slice(0,_carve.tiles.size-CARVE_KEEP)){ if(t.state!==2)continue; _carveDrop(t); _carve.tiles.delete(t.id); }
-}
-/* Lay the tiles over the window, coarse under fine, each faded into the last across the cells they share. */
-function _carveCompose(c,top){
-  const C=TectonicCarve, km=C.cellKm(c.level), cl=Math.cos((c.win.v+c.win.dv/2-0.5)*Math.PI), mx=Math.min(8192,renderer.capabilities.maxTextureSize);
-  const W=Math.min(4096,mx,Math.round(c.win.du*40030*cl/km)), H=Math.min(Math.floor(mx/3),2048,Math.round(c.win.dv*20015/km));
-  if(!_carveMat){
-    _carveMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},k:{value:0}},
-      vertexShader:'uniform vec4 rect;varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4((rect.xy+uv*rect.zw)*2.0-1.0,0.0,1.0);}',
-      fragmentShader:'precision highp float;uniform sampler2D tex;uniform float k;varying vec2 vUv;const float N='+C.N+'.0;'+
-        'void main(){vec2 p=clamp(vUv*N,0.5,N-0.5);vec2 e=min(vUv,1.0-vUv)*N;float a=smoothstep(6.0,58.0,e.x)*smoothstep(6.0,58.0,e.y);'+
-        'gl_FragColor=vec4(texture2D(tex,vec2(p.x/N,(p.y+k*N)/(3.0*N))).rgb,a);}'});
-    _carveScene=new THREE.Scene(); _carveQuad=new THREE.Mesh(new THREE.PlaneGeometry(1,1),_carveMat); _carveQuad.frustumCulled=false; _carveScene.add(_carveQuad);
-    _carveCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-  }
-  if(!c.rt||c.rt.width!==W||c.rt.height!==3*H){
-    if(c.rt)c.rt.dispose();
-    c.rt=new THREE.WebGLRenderTarget(W,3*H,{depthBuffer:false,stencilBuffer:false}); const x=c.rt.texture;
-    x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace;
-  }
-  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), rt=c.rt, u=_carveMat.uniforms;
-  renderer.autoClear=false; rt.scissorTest=false; rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(rt); renderer.setClearColor(0x808080,0); renderer.clear();
-  const list=[]; for(let L=1;L<=top;L++)list.push(..._carveWant(L,c.win,0,0).sort((a,b)=>a.r-b.r||a.c-b.c));
-  for(const q of list){
-    const t=_carve.tiles.get(q.level+'_'+q.r+'_'+q.c); if(!t||t.state!==2||!t.px)continue;
-    if(!t.tex){t.tex=new THREE.DataTexture(t.px,C.N,3*C.N,THREE.RGBAFormat);t.tex.minFilter=t.tex.magFilter=THREE.LinearFilter;t.tex.needsUpdate=true;}
-    const w=C.tileWin(q.level,q.r,q.c); let x=w.u-c.win.u; x-=Math.floor(x+w.du);      // the copy that starts just left of the window or inside it
-    u.tex.value=t.tex;
-    for(let k=0;k<3;k++){
-      rt.viewport.set(0,k*H,W,H); renderer.setRenderTarget(rt); u.k.value=k;
-      for(let m=x;m<c.win.du;m+=1){u.rect.value.set(m/c.win.du,(w.v-c.win.v)/c.win.dv,w.du/c.win.du,w.dv/c.win.dv); renderer.render(_carveScene,_carveCam);}
-    }
-  }
-  rt.viewport.set(0,0,W,3*H); renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca);
-}
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
 function drawScene(camera,weather){
-  carveBind(true); try{return _drawScene(camera,weather);}finally{carveBind(false);}
-}
-function _drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
-  const cacheable=GROUND_ON&&(weather||fine||_tileBusy)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
+  const cacheable=GROUND_ON&&(weather||fine)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
                   !(state.layers.rotate&&state.spin>0)&&globe.material!==previewMat;
   const W=renderer.domElement.width,H=renderer.domElement.height;
   const g=cacheable?_groundTarget(W,H):null;
@@ -13787,8 +14035,8 @@ function loop(now,force){
                  state.layers.labels,state.selPlate].join('|');
   const cloudFading=!!clouds&&TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&
     ((loop._cloudFade||0)<1||(_cloudTex&&clouds.material.uniforms.uCloudDetailBlend.value<1)||(_stormTex&&clouds.material.uniforms.uStormN.value.y<1));
-  const moving=state.playing||dragging||_scrubbing||_bakeJob!==null||cloudFading||
-               (state.layers.rotate&&state.spin>0)||_upQ.length>0||_bmPending.size>0;
+  const moving=state.playing||dragging||_glide.on||_glide.zoom!==null||_scrubbing||_bakeJob!==null||cloudFading||
+               (state.layers.rotate&&state.spin>0)||_pyr.busy||_upQ.length>0||_bmPending.size>0;
   if(idleSig!==loop._sig){loop._sig=idleSig;loop._sigAt=now;}
   const idle=!force&&!moving&&(now-loop._sigAt)>1000;
   /* Idle draws at the sea-sheen's five a second as before; with the weather
@@ -13864,6 +14112,7 @@ function loop(now,force){
     }
   }
   // state.spin scales the auto-rotate (the ambient view is its own page since 2026-09-08).
+  if(!(force&&!_glide.on&&_glide.zoom===null))glide(dt);
   if(state.layers.rotate&&!dragging)state.rot+=dtT*0.05*state.spin;
   updateExtinction();   // show/update the mass-extinction card as time scrubs past an event
   updateContextCards(); // and the interval / supercontinent / glaciation cards
@@ -13879,6 +14128,7 @@ function loop(now,force){
      colour is the requested keyframes; the stale height can at worst turn a
      coastline pixel into a plain blend), and the preview atlas elsewhere. */
   const lite=useLite(f);
+  if((state.playing||_scrubbing)&&!lite&&footprintKm()<5)_pyr.hold=true;
   const wantMat=(f.preview&&!lite)?previewMat:(lite?liteMat:mat);
   if(globe.material!==wantMat){globe.material=wantMat;mapMesh.material=wantMat;}
   if(f.preview){
@@ -13890,8 +14140,6 @@ function loop(now,force){
     const sa=SHEETS.get(f.i), sb=SHEETS.get(f.j);
     liteMat.uniforms.sheetA.value=sa.tex; liteMat.uniforms.sheetB.value=sb.tex;
     { const sw=_sq.get('bicubic')==='0'?0:Math.min(sa.w||SHEET_W, sb.w||SHEET_W); liteMat.uniforms.uSheetPx.value.set(sw, sw/2); }   // ?bicubic=0: plain bilinear (A/B)
-    { const on=tileLive()&&!state.playing; liteMat.uniforms.uTileOn.value=on?1:0;
-      if(on){liteMat.uniforms.tile.value=_tile.rt.texture; const w=_tile.win; liteMat.uniforms.uTile.value.set(w.u,w.v,w.du,w.dv);} }
     sa.u=++_sheetClock; sb.u=++_sheetClock; _liteFrames++;
   }
   // overlays visibility & fade
@@ -14040,7 +14288,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    drawScene(cam,weatherMoving); pumpCarve(); pumpTile();
+    pyrWindow(); drawScene(cam,weatherMoving); pumpPyramid(rawMs);
   }else{
     layoutMap();
     drawScene(orthoCam,weatherMoving);
@@ -14649,9 +14897,12 @@ function buildLegend(){
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},
                         extraMB:Math.round(_extraBytes/1048576)};},
               carveInputs,
-              carve(){const c=_carve.cur; return {on:CARVE_ON,failed:_carve.failed,shown:!!c&&c.shown,done:!!c&&c.done,level:c?c.level:0,stage:c?c.stage:0,view:!!c&&c.stage>=c.stages.length-1,want:c?c.stages.map(q=>q[1].length):[],first:c?Math.round(c.first||0):0,
-                       ready:[..._carve.tiles.values()].filter(t=>t.state===2).length,ms:Math.round(_carve.ms),size:c&&c.rt?[c.rt.width,c.rt.height]:null,workers:_carve.pool.length,live:!!c&&c.key===groundKey()};},
-              tile(){return _tile?{ready:_tile.ready,live:tileLive(),serves:tileServes(),w:_tile.w,h:_tile.h,km:_tile.km,win:_tile.win,row:_tile.row,strips:_tile.strips,n:_tileCount}:null;},
+              /* The ground pyramid: what the view needs, what it has, and how the window stands. */
+              pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--)for(const t of pyrLattice(l)){ const d=p.x*t.x+p.y*t.y+p.z*t.z; if(d<Math.cos(t.rad/1.15))continue;
+                    const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
+                    if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
+                return {on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,MB:Math.round(_pyr.bytes/1048576),
+                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_pyr.win?[_pyr.win.W,_pyr.win.H,+_pyr.win.km.toFixed(2)]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,

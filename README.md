@@ -796,7 +796,7 @@ Items 4 to 8 of the second planet review ("in your proposed order").
 
 **Clouds follow the climate** (`CFRAG`). Storm belts and the dry highs shift poleward in a warm world and equatorward in a cold one (`bandLat`), stratocumulus decks break up in a hothouse (Schneider et al. 2019), a snowball has thin flat zonal cloud, warm open seas can hold a few cyclones (their look is §5.25).
 
-**The close tile** (`app.js`, "THE CLOSE TILE"). At rest, close up, the terrain shader also draws the view and a margin round it into a texture, a strip a frame; when the globe moves, `LFRAG` draws from it, so the ground stays sharp in motion. `?tile=0` turns it off; `APP.tile()` reports it.
+**The close tile** of 3.29 is replaced by the ground pyramid (§5.27).
 
 **The sea floor, 1000 to 180 Ma** (`build/old_floor.py`). Almost no crust of that age survives, and the invented floor looked it: blurred rectangles, equal round seamounts, islands like beads. The regional depth stays; swells, plateaus, volcano provinces, bent hotspot trails and a scatter with power-law heights are drawn at addresses in the crust's own frame, so they ride their plates.
 
@@ -828,13 +828,31 @@ The maps hold height every 10 km. Up to 3.30 the shader filled the gap with draw
 
 **Mapped rivers keep their course.** Their cells are a trough in the routing, at the coarsest size from the map and below that from the parent, and carry at least what they are known to carry (`known`; `carries()` turns the map's size of 0 to 3 into water, and keeps even size 0 above the 2 `RIV` a child tile needs to inherit it), also where a river leaves a tile and comes back. The shader's test for a mapped river (`mq`) starts at the same number, so change both together.
 
-**The result** is one texture of three stacked planes over the close tile's window (`_carveCompose`): slope and height change; nearest river, its water, height above it; the cell's own water, height against its surroundings, full slope. It rides on the atlas's texture unit, swapped in by `carveBind()` for the draw and out again, because the shader is at 16 samplers. `carveAt()` reads it.
+**The result** is three stacked planes a tile: slope and height change; nearest river, its water, height above it; the cell's own water, height against its surroundings, full slope. A fourth plane holds the satellite ground (§5.27). They ride on the atlas's texture unit, swapped in by `_pyrDraw()` for one draw and out again, because the shader is at 16 samplers. `carveAt()` reads them.
 
 **Dry mountains are cut as deep as wet ones.** The water falls off with the rain, the cutting much more slowly (`K`, with `rw`): the rain is rare there, and nothing holds the slope when it comes.
 
 **What is drawn from it:** the light and height (the drawn gullies step back by `1-gCv`), rivers where the water runs, floodplains as wide as the low ground beside them, side valleys (darker and greener in the wet, pale washes in the dry), rock on steep faces. Under a dry sky only a mapped river runs all year; the rest are dry beds. Before land plants a floodplain is bare sand.
 
-**Order of work** (`pumpCarve`): 150 ms after the view rests, the middle size over the view, then the fine size, then the margin, then the close tile. Up to six workers. `?carve=0` turns it off; `?cvN= ?cvH= ?cvF= ?cvS=` scale light, height, floodplains and side valleys; `APP.carve()` reports. The world sheets are not carved: from far off the picture is as it was.
+**Switches.** `?carve=0` turns it off; `?cvN= ?cvH= ?cvF= ?cvS=` scale light, height, floodplains and side valleys. When tiles are cut and how they reach the screen is §5.27.
+
+### 5.27 The ground pyramid, and real ground (3.32, 2026-12-30)
+
+**Why.** Up to 3.31 a close view was made for one camera and thrown away. The carved tiles and the close tile were kept under a key that held the height exaggeration, which changes with the zoom, so every wheel step emptied both; nothing was cut or drawn while the globe moved; and each stop began a wait of 5 to 10 s, with the coarse world sheets showing until it was over.
+
+**The pyramid** (`app.js`, "THE GROUND PYRAMID"). Close ground is kept as finished pictures on the carving's lattice, three levels. Each tile is cut once (its inputs are read back through a fence, so nothing waits on the graphics card), drawn once by the terrain shader and kept in the card's memory, up to 480 MB on a large machine and 170 MB on a small one. Its key (`pyrKey`) holds what the ground is and nothing about the camera. Keep it that way: trap 7.104.
+
+**The window.** What the globe shows below 12 km a pixel is one flat texture of the ground in view, seen from straight above its middle (an orthographic plane, so the poles and the date line are ordinary places). `pyrWindow()` lays the world sheets into it (`uWinDraw`), then every finished tile, coarse under fine, each fading in over a third of a second. It is laid again when the view nears its edge or the zoom outgrows it. `LFRAG` reads it moving and still alike, so there is no change of picture at a stop. The live terrain shader draws the globe only during playback close in, and holds the picture after a pause until the pyramid covers the view (`_pyr.hold`).
+
+**The work** (`pumpPyramid`) goes on every frame, also in a drag: coarse levels first, nearest the middle first, then a margin and the next level down once the view rests. `_pyr.px`, the pixels it may draw in a frame, follows the frame rate. Up to 14 workers. Every tile is drawn into a float target and copied, because each kind of target makes the card build the terrain shader again (1 to 2 s).
+
+**The view glides** (`glide`): a wheel step eases to its height and a globe let go while turning runs on a moment, unless the system asks for reduced motion.
+
+**Real ground.** `build/ground_atlas.py --fetch` reads thirty-six places of 256 km from the ESA WorldCover Sentinel-2 composite (2021, CC BY 4.0) into `build/cache/ground`, and the default run evens them and writes `web/imagery/ground.webp` (6 x 6 cells of 384) with `ground.json`. Rows: sand, hot rock, rugged dry land, cold dry land, red semi-arid land, plants. `GRFRAG` strews points about 90 km apart over the crust, each laying a piece picked by climate, cover, sand and ruggedness, and writes the ratio to that ground's mean colour into the fourth plane; `FRAG` multiplies it in and draws the whole palette toward the satellite's mean (`groundMean`, whose numbers must match in both shaders and the atlas's `GM`). `?ground=0` turns it off; `?grB= ?grP= ?grD=` scale it on bare ground, on plants, and the detail.
+
+**Light.** Ridges cast shadows on the carved ground (six taps toward the sun, `carveH`), and low land lies under a thin haze.
+
+`?tile=0` goes back to the live shader at every rest. `APP.pyramid()` reports: `fine` is the share of the view covered at the wanted level, `any` at any level.
 
 ## 6. Build and deploy
 
@@ -1770,6 +1788,10 @@ The carving works tile by tile, and a tile's rim lets water out. A river that wa
 
 `wl` is the water level the shader draws against, and inside a basin below the sea (Qattara, the drained Mediterranean) it is -2350. Height over the water is therefore a cliff at the basin's outline. Anything that needs slopes has to use the map's own height there, as the carving's inputs do.
 
+### 7.104 A cache key that knows the camera
+
+`groundKey()` holds `uDisp`, the exaggeration of the heights, which follows the zoom. It is right for the ground cache, which is a picture from one camera. The carved tiles used the same key and were emptied at every step of the wheel; at rest everything looked fine, so no still picture could show it. Anything meant to outlive a view needs its own key (`pyrKey`), and a test that moves: ask `APP.pyramid()` for its coverage during a drag and a zoom.
+
 ## 8. Sources
 
 | role | source |
@@ -1786,6 +1808,7 @@ The carving works tile by tile, and a tile's rim lets water out. A river that wa
 | Intervals | ICS chart v2024/12 |
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
+| Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
 | Illustrations | PhyloPic — CC0, Public Domain Mark or CC-BY only; contributors credited individually |
 | Software | pyGPlates / GPlates; three.js + GLSL |
 

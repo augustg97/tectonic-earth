@@ -265,6 +265,10 @@ if os.path.isdir(isrc):
     _sb = open(os.path.join(isrc, _sp["asset"]), "rb").read()
     if _hl.sha256(_sb).hexdigest() != _sp["sha256"]:
         raise SystemExit("build_site: web/imagery/storms.webp does not match storms.json; run storm_atlas.py")
+    _gp = json.load(open(os.path.join(isrc, "ground.json")))
+    _sb = open(os.path.join(isrc, _gp["asset"]), "rb").read()
+    if _hl.sha256(_sb).hexdigest() != _gp["sha256"]:
+        raise SystemExit("build_site: web/imagery/ground.webp does not match ground.json; run ground_atlas.py")
     if os.environ.get("SKIP_AUDIT") != "1":
         _pc = subprocess.run([sys.executable, os.path.join(_here, "build_timeline_preview.py"), "--check"])
         if _pc.returncode == 1:
