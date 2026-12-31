@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0551';
+const DATA_V='20261231-0553';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4006,8 +4006,8 @@ function _batchRun(){
   const flat8=(w,hh)=>{const r=new THREE.WebGLRenderTarget(w,hh,{depthBuffer:false,stencilBuffer:false}),x=r.texture;x.minFilter=x.magFilter=THREE.LinearFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;return r;};
   if(!_bRT){
     _bRT=new THREE.WebGLRenderTarget(4*n,4*n,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}); _bGr=flat8(4*h,4*h);
-    _cellMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:null},r:{value:new THREE.Vector4()},pad:{value:0}},vertexShader:FLAT_VERT,
-      fragmentShader:'precision highp float;uniform sampler2D tex;uniform vec4 r;uniform float pad;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,r.xy+clamp(vUv*r.zw,vec2(pad),r.zw-pad));}'});
+    _cellMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tex:{value:null},r:{value:new THREE.Vector4()},pad:{value:0},yl:{value:new THREE.Vector2(0,1)}},vertexShader:FLAT_VERT,
+      fragmentShader:'precision highp float;uniform sampler2D tex;uniform vec4 r;uniform float pad;uniform vec2 yl;varying vec2 vUv;void main(){vec2 q=vec2(vUv.x,clamp(vUv.y,yl.x,yl.y));gl_FragColor=texture2D(tex,r.xy+clamp(q*r.zw,vec2(pad),r.zw-pad));}'});
   }
   const cell=(rt,x,y,w,hh,tex,rx,ry,rs,W)=>{ _cellMat.uniforms.tex.value=tex; _cellMat.uniforms.r.value.set(rx/W,ry/W,rs/W,rs/W); _cellMat.uniforms.pad.value=0.5/W; _flat(_cellMat,rt,x,y,w,hh); };
   const keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value];
@@ -4045,10 +4045,14 @@ function _batchRun(){
   for(const q of D){
     const t=q.t, S=n*q.res; let img=null; { const i=_pyr.spare.findIndex(x=>x.width===S); if(i>=0)img=_pyr.spare.splice(i,1)[0]; }
     if(!img){ img=flat8(S,S); img.texture.minFilter=THREE.LinearMipmapLinearFilter; }
+    /* A tile at a pole reaches past it, where nothing is drawn: its last row is
+       carried on, or the smaller copies mix the black in and the pole is a dark spot (3.38). */
+    const e=0.6/S; _cellMat.uniforms.yl.value.set(Math.max(0,-q.win.v/q.win.dv+(q.win.v<0?e:0)),Math.min(1,(1-q.win.v)/q.win.dv-(q.win.v+q.win.dv>1?e:0)));
     img.texture.generateMipmaps=true; cell(img,0,0,S,S,_bRT.texture,q.at[0],q.at[1],S,4*n);
     const had=!!t.img; _pyrDrop(t); t.img=img; t.res=q.res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
     if(!had){t.a=0;t.born=now;if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
   }
+  _cellMat.uniforms.yl.value.set(0,1);
   if(R.length){ const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); R.forEach((q,i)=>_pyr.reads.push({t:q.t,b:q.b,s,last:i===R.length-1})); gl.flush(); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
