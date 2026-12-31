@@ -337,8 +337,8 @@ vec3 storms(vec3 p,float px,float t){
     float room=0.25*(4.0-deckLand(q+vec2(0.07,0.0))-deckLand(q+vec2(0.14,0.0))-deckLand(q-vec2(0.07,0.0))-deckLand(q-vec2(0.14,0.0)));
     float bell=shash(id*5.7+3.0)+shash(id*7.9+1.1)+shash(id*3.7+9.4)-1.5;      // about normal, spread 0.5
     float big=exp(0.80*bell-0.12)*mix(0.80,1.22,smoothstep(0.30,1.0,room))*spin;
-    big*=1.0+0.75*smoothstep(0.24,0.80,abs(sin(la)))*mix(0.55,1.0,gHot);
-    float E=clamp(P.x*big*mix(0.62,1.08,smoothstep(0.0,0.75,life)),0.030,0.385);
+    big*=(1.0+0.75*smoothstep(0.24,0.80,abs(sin(la)))*mix(0.55,1.0,gHot))*mix(0.85,1.0,gHot);
+    float E=clamp(P.x*big*mix(0.62,1.08,smoothstep(0.0,0.75,life)),0.030,mix(0.235,0.385,gHot));     // the widest on record, Tip in 1979, was 2,200 km across
     vec3 e=vec3(-sin(lo),0.0,cos(lo)), n=cross(e,C);
     if(n.y<0.0)n=-n;
     vec2 d=vec2(dot(p,e),dot(p,n))/E;
