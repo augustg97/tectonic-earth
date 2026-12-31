@@ -94,7 +94,7 @@ def state(a):
 def history(a):
     """What lies on top: shares of lava, limestone, red beds. What is left over is shield, shale and river mud."""
     S = state(a); t = S["s"].copy(); m = np.einsum("hwij,hwj->hwi", S["A"][S["s"]], B.P0)
-    wob = .72 + .56 * B.vn(m * 14 + 40, 901) + .24 * (B.vn(m * 41 + 40, 907) - .5)
+    wob = .66 + .68 * B.vn(m * 14 + 40, 901) + .44 * (B.vn(m * 37 + 40, 907) - .5)
     V = np.ones((H, W)); gone = np.zeros((H, W)); out = np.zeros((3, H, W)); b = a; pend = [L for L in lips() if L[1] >= a - 2.5]
     while b < min(1000, a + 720):
         dt = b - a; step = 5 if dt < 80 else 10 if dt < 200 else 20
@@ -105,7 +105,7 @@ def history(a):
             erupt = np.zeros((H, W))
             for L in pend:
                 if b - step / 2 <= L[1] < b + step / 2:
-                    d = R * np.arccos((m @ L[2]).clip(-1, 1)); erupt = np.maximum(erupt, L[4] * ss(1.12, .80, d / L[3] / wob))
+                    d = R * np.arccos((m @ L[2]).clip(-1, 1)); erupt = np.maximum(erupt, L[4] * ss(1.28, .66, d / L[3] / wob))
             z = Q["z"][y, x]; erupt = erupt * ss(-300, 0, z)
             for d, c in ((5. * erupt, (1, 0, 0)), (k * np.where(ok, Q["gain"][y, x], 0), None)):       # newest first: the lava lies on that stop's beds
                 left = np.maximum(d - gone, 0); gone = np.maximum(gone - d, 0); w = V * (1 - np.exp(-left / .16)); V = V - w

@@ -839,7 +839,7 @@ uniform sampler2D uNz;
 uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit, w whether its maps are here
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
 float gFl=0.0; vec2 gFlS=vec2(0.0);
-float gDbgT=15.0; float gRkS=0.0;           // how far the ground here wears its own rock's colour (3.44): the satellite's mean for such country stands back
+float gDbgT=15.0, gLavaK=0.0; float gRkS=0.0;           // how far the ground here wears its own rock's colour (3.44): the satellite's mean for such country stands back
 uniform vec4 uCrat[8];     // impact craters that still show at this age: where on the crust (today's address), radius in km; 0 none
 uniform float uCratF[8];   // how fresh each is
 /* One volcano to a cell at most, on the crust itself. rk where, cs the cell in km, seed; out: x how far from the middle in
@@ -4267,7 +4267,7 @@ void main(){
       vec2 ru=uvFromDir(normalize(sdir+rw-sdir*dot(rw,sdir)));
       vec4 a=uStkRock.x>0.5?rockTap(stkA,wA(ru)):rockTap(stkB,wB(ru)), l=uStkRock.x>0.5?landTap(stkA,wA(ru)):landTap(stkB,wB(ru));
       if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003){ a=mix(a,rockTap(stkB,wB(ru)),mixf); l=mix(l,landTap(stkB,wB(ru)),mixf); }
-      rkA=a; gLand=l;
+      rkA=a; gLand=l; gLavaK=smoothstep(0.45,0.85,a.r);
       float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*vnoise3(mdc*620.0+7.0), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*vnoise3(mdc*540.0+37.0), aaR=0.03+0.012*gPxKm;
       rkM.x=smoothstep(-aaR,aaR,a.r-0.10-0.75*(1.0-n0)*step(0.001,a.r));                                 // lava: a sheet with a front
       rkM.y=smoothstep(-aaR,aaR,a.g-0.05-0.95*(1.0-n1)*step(0.001,a.g))*(1.0-rkM.x);
@@ -6916,17 +6916,18 @@ void main(){
      and long straight things that say what made a country. They are drawn here as light and rock on the
      crust itself, at every age but today's, whose own are in its survey. */
   if(z>=wl && uSchem<0.5 && landIce<0.9 && gPxKm<14.0){
-    float gone=smoothstep(1.5,6.0,abs(uEpoch.x))*(1.0-landIce), va=gLand.g*gone, riA=gLand.a*gone; vec3 vm=matDir(sdir), vE=normalize(matDir(normalize(sdir-Eax*0.001))-vm), vN=normalize(cross(vm,vE)); if(dot(vN,matDir(normalize(sdir-Nax*0.001))-vm)<0.0) vN=-vN;     // Eax and Nax point west and south in this frame, whose y runs down from the north pole
+    float gone=smoothstep(1.5,6.0,abs(uEpoch.x))*(1.0-landIce), va=gLand.g*gone*(1.0-0.75*gLavaK)*mix(0.45,1.25,smoothstep(0.36,0.62,vnoise3(matDir(sdir)*34.0+77.0))),      // in fields; a flood basalt pours from cracks and builds few
+      riA=gLand.a*gone; vec3 vm=matDir(sdir), vE=normalize(matDir(normalize(sdir-Eax*0.001))-vm), vN=normalize(cross(vm,vE)); if(dot(vN,matDir(normalize(sdir-Nax*0.001))-vm)<0.0) vN=-vN;     // Eax and Nax point west and south in this frame, whose y runs down from the north pole
     vec2 sun=normalize(vec2(-Lh.x,Lh.y)); float bareV=1.0-uVeg*smoothstep(0.10,0.55,gDbgE.z);
     if(va>0.06){
       for(int k=0;k<3;k++){
         float cellK=k==0?74.0:k==1?52.0:30.0; if(cellK*0.2<1.1*gPxKm) continue;
-        vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.55:0.80)); if(v.x>2.6) continue;
+        vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.42:0.80)); if(v.x>2.6) continue;
         float b=v.y, w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25,0.78,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
         float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(0.10,0.46,cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
         /* lava that ran past the foot, in tongues */
-        float tong=1.0-smoothstep(-aa,aa,v.x-mix(0.7,2.5,smoothstep(0.42,0.72,w)*fract(v.w*7.3)));
-        float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.25+0.55*fresh)*mix(0.25,1.0,bareV));
+        float wT=0.65*vnoise3(vec3(cos(b),sin(b),v.w*31.0)*1.3+9.0)+0.35*vnoise3(vm*(6371.0/v.z)*2.6+4.0), tong=1.0-smoothstep(-aa,aa,v.x-mix(0.7,2.2,smoothstep(0.46,0.66,wT)*(0.4+0.6*fract(v.w*7.3))));
+        float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.20+0.45*fresh)*mix(0.25,1.0,bareV));
         /* the cone: steepest near the top, gullied, its sunward side light */
         float on=1.0-smoothstep(1.0-aa,1.0+aa,x), steep=mix(0.35,1.0,smoothstep(1.0,0.25,x)), gul=(vnoise3(vec3(cos(b)*7.0,sin(b)*7.0,v.w*40.0+x*0.8))-0.5)*smoothstep(0.12,0.35,x);
         float fl=x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep;                                  // inside the crater the far wall catches the sun
@@ -6953,9 +6954,9 @@ void main(){
     }
     for(int k=0;k<8;k++){
       float rc=uCrat[k].w; if(rc<=0.0) break; vec3 dv=(vm-uCrat[k].xyz)*6371.0; float dl=length(dv); if(dl>rc*1.7||rc<1.6*gPxKm) continue;
-      vec2 p=vec2(dot(dv,vE),dot(dv,vN)); float b=atan(p.y,p.x), f=uCratF[k], x=dl/rc+(vnoise3(vm*(6371.0/rc)*3.0)-0.5)*0.16+(vnoise3(vm*(6371.0/rc)*11.0)-0.5)*0.07, lit=dot(p/max(dl,1e-3),sun), aa=gPxKm/rc;
+      vec2 p=vec2(dot(dv,vE),dot(dv,vN)); float b=atan(p.y,p.x), f=uCratF[k], x=dl/rc+(vnoise3(vm*(6371.0/rc)*1.7+3.0)-0.5)*0.22+(vnoise3(vm*(6371.0/rc)*5.0)-0.5)*0.13+(vnoise3(vm*(6371.0/rc)*17.0)-0.5)*0.07, lit=dot(p/max(dl,1e-3),sun), aa=gPxKm/rc;
       float w1=max(0.055,aa), rimO=(1.0-smoothstep(0.0,2.4*w1,x-1.0))*step(1.0,x), rimI=(1.0-smoothstep(0.0,1.8*w1,1.0-x))*step(x,1.0), pk=exp(-pow((x-(rc>32.0?0.50:0.0))/max(rc>32.0?0.07:0.15,aa),2.0));
-      float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa)); col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
+      float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa))*mix(mix(0.15,0.7,f),1.0,smoothstep(0.35,0.62,vnoise3(vm*(6371.0/rc)*2.4+17.0)));      // the rim is worn through in places col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
       col=mix(col, mix(vec3(0.470,0.425,0.360),col,0.35), sh*(1.0-smoothstep(0.86,0.98,x))*0.45*bareV);                                          // a floor filled with its own rubble, then with silt
       float ej=smoothstep(1.7,1.0,x)*step(1.0,x)*smoothstep(0.45,0.75,vnoise3(vec3(cos(b),sin(b),1.0)*7.0)); col=mix(col, vec3(0.640,0.590,0.510)*clamp(shade,0.8,1.15), ej*sh*f*0.35);
     }
