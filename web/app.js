@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0550';
+const DATA_V='20261231-0551';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3951,7 +3951,7 @@ function pyrIn(L,v,b,g){
 }
 /* The finest level the picture can show, and how finely a tile of it is drawn. */
 const PYR_TOP=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
-function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:px>1.05*q?3:4;}
+function pyrLevel(px){const q=_bigGpu?1:0.72; return px>4.1*q?1:px>2.3*q?2:px>1.15*q?3:4;}
 function pyrRes(L,px){return L===4&&px<0.55?2:1;}
 function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
 function pyrClear(lost){
@@ -4260,17 +4260,23 @@ function pyrWindow(){
     w=_pyr.win={rt,W,H,C:v.C,E:v.E,N:v.N,x0,x1,y0,y1,km,px:zi?Math.min(v.px,km*1.18):v.px,key:wk};
   }
   U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
+  /* A tile finer than this view calls for, cut ahead for a zoom that may come,
+     is held back until the view gets there. Laid as they came they sharpened
+     the middle of a resting picture a second after it had been finished (3.38).
+     One already shown stays while the view draws back. */
+  const Lv=pyrLevel(v.px); if(w.L!==Lv){ for(const t of _pyr.tiles.values())if(t.img&&t.a===0&&t.L>(w.L||0)&&t.L<=Lv)t.born=now; w.L=Lv; _pyr.dirty=true; }
+  const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1);
   if(whole||(_pyr.dirty&&now-(_pyr.laidAt||0)>22)){                         // tiles fade in at 45 steps a second, which leaves the card a frame in two for cutting more
     _pyr.laidAt=now; if(!_layMat)_pyrWindowMats();
-    const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=pyrLevel(w.px); renderer.autoClear=false;
+    const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=Lv; renderer.autoClear=false;
     let fresh=[], over=0;
-    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
+    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){if(!held(t))fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
     fresh.sort((a,b)=>a.L-b.L); let more=false; const to=t=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
     if(!whole&&fresh.some((t,i)=>t.L<over||(i&&fresh[i-1].L<t.L)))whole=true;          // a coarse tile must go under the finer ones already there
     const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img||held(t))continue; t.a=Math.max(t.a,to(t)); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
       _pyr.laid++; _pyr.winLive=false;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
