@@ -77,16 +77,16 @@ float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float cloudFine(vec2 q){
-  if(gPx>7.0||uCloudFine<=0.0)return 0.0;
+  if(gPx>4.5||uCloudFine<=0.0)return 0.0;
   vec3 p=sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0;
   p+=(vec3(fn3(p/41.0),fn3(p/41.0+17.0),fn3(p/41.0+31.0))-0.5)*26.0;
   float s=0.0,a=0.42,L=27.0;
   for(int i=0;i<5;i++){
     float k=smoothstep(0.55,0.22,gPx/L); if(k<=0.0)break;
-    float n=fn3(p/L+float(i)*7.3); s+=a*k*(1.35-2.7*abs(n-0.5)*1.45-0.62);   // rounded lobes with sharp creases between
+    float n=fn3(p/L+float(i)*7.3); s+=a*k*(0.45-3.9*abs(n-0.5));   // rounded lobes with sharp creases between
     L*=0.50; a*=0.72;
   }
-  return s*uCloudFine;
+  return s*uCloudFine*smoothstep(4.5,1.6,gPx);
 }
 /* The observed density with that wear on it: most at the edge, little in a solid sheet or a clear sky. */
 float worn(float raw,vec2 q){ return clamp(raw+cloudFine(q)*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
