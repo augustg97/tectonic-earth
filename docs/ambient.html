@@ -8553,10 +8553,7 @@ void main(){ vUv=uv; vVN=normalize(normalMatrix*normal);
 AFRAG:`precision highp float;
 /* THE AMBIENT GLOBE (ambient.html, WP-10 plan C; moved here from the page on
    2026-09-08 so check_shader.py validates it). Two sheets carried toward each
-   other on the displacement warp -- the same contract as the app's lite
-   material, without the height field: a coastline that moves within an
-   interval dissolves over that interval, which at ambient speeds is a few
-   seconds and below notice -- under
+   other by the crust in motion, as the app's lite material does (3.40), under
    the light and the air every lit surface shares (_air.glsl). */
 uniform sampler2D sheetA, sheetB, dispA; uniform float mixf, uWarp; uniform vec2 uPx;   // the sheets' size in texels
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
@@ -8674,14 +8671,42 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-const float V_DEG=12.0;
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG, dN=(d.g*2.0-1.0)*V_DEG;
-  float cl=max(cos(radians(uv.y*180.0-90.0)),0.15);
-  return vec2(dE/(cl*360.0), dN/180.0);
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
+
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
    app's LFRAG does, and a light unsharp step gives back what the sheets' own
@@ -8702,16 +8727,24 @@ vec4 crisp(sampler2D t, vec2 uv, float m){
   return vec4(mix(b.rgb,clamp(c,0.0,1.0),m),b.a);
 }
 void main(){
-  vec2 w=warpAt(vUv);
+  vec2 ua=vUv, ub=vUv; float mm=mixf;
+  if(uWarp>0.5){ vec4 mv=mvWay(dispA,vUv); if(mvShare>=0.0) mm=mvShare; ua+=mvOff(vUv,mv.xy); ub+=mvOff(vUv,mv.zw); }
   float tpp=uPx.x>0.5 ? max(length(dFdx(vUv)*uPx),length(dFdy(vUv)*uPx)) : 9.0, m=1.0-smoothstep(0.80,1.30,tpp);
-  vec4 cA=crisp(sheetA,vUv-mixf*w,m), cB=mixf>0.001?crisp(sheetB,vUv+(1.0-mixf)*w,m):cA;
-  float gm=iceShare(vUv,mixf);           // where ice comes or goes between the two, its edge travels (3.39)
-  vec3 col=mix(cA.rgb,cB.rgb,gm);
-  float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,gm)))
+  vec4 cA=crisp(sheetA,ua,m); float rgA=gRough; vec4 cB=mixf>0.001?crisp(sheetB,ub,m):cA;
+  float gm=iceShare(vUv,mm);           // where ice comes or goes between the two, its edge travels (3.39)
+  gRough=mix(rgA,gRough,gm);
+  vec3 col=mix(cA.rgb,cB.rgb,gm); float al=mix(cA.a,cB.a,gm);
+  if(gm>0.002&&gm<0.998&&mixf>0.001){      // the app's hand-over (3.40): broad tones blend, grain and shores pass from one picture to the other place by place
+    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
+    float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm), same=1.0-smoothstep(0.1,0.4,abs(cA.a-cB.a));
+    vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
+    col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
+  }
+  float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the
      picture itself is rough (ranges, broken coasts) and faint on plains and ice. */
-  if(m>0.01&&sea<0.9){ vec2 tq=(vUv-mixf*w)*uPx; col*=1.0+m*(1.0-sea)*(iceRag(vec3(tq*0.62,3.0))+0.8*iceRag(vec3(tq*1.21,9.0)))*min(0.30,0.035+3.2*gRough); }
+  if(m>0.01&&sea<0.9){ vec2 tq=ua*uPx; col*=1.0+m*(1.0-sea)*(iceRag(vec3(tq*0.62,3.0))+0.8*iceRag(vec3(tq*1.21,9.0)))*min(0.30,0.035+3.2*gRough); }
   { float lo_=vUv.x*6.28318531-3.14159265, la_=1.57079633-vUv.y*3.14159265; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   gl_FragColor=vec4(col,1.0);
@@ -8824,12 +8857,20 @@ const float PI=3.14159265359;
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
 vec2 climateAt(vec2 q){
   q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  vec3 c=texture2D(sheetA,q,3.5).rgb;
-  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.5).rgb,mixf);
+  vec3 c=texture2D(sheetA,q,4.6).rgb;
+  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,4.6).rgb,mixf);
   float lum=dot(c,vec3(0.30,0.50,0.20));
   float land=max(smoothstep(-0.02,0.10,c.r-c.b),smoothstep(0.62,0.85,lum));
   float wet=0.12+0.88*smoothstep(0.00,0.16,c.g-c.r);
   return vec2(land,wet*land);
+}
+/* THE SKY OVER A POLE (3.40), as in the app's CFRAG: the picture's own rows there are a few clouds drawn out round the
+   whole circle, a star of spokes on the globe. Poleward of about 66 degrees the sky is a piece of the same picture from
+   the middle latitudes, turned to lie over the pole. */
+vec2 capSky(vec3 p,float s,float lod){
+  float lo=1.7+s*1.1, la=s*0.80, an=2.3+s; vec3 C=sphere(lo,la), U=vec3(-sin(lo),0.0,cos(lo)); U=U*cos(an)+cross(C,U)*sin(an); vec3 V=cross(U,C);
+  vec3 o=normalize(C*(s*p.y)+U*p.x+V*(s*p.z)); vec2 q=vec2(atan(o.z,o.x)/(2.0*PI)+0.5,asin(clamp(o.y,-1.0,1.0))/PI+0.5);
+  return vec2(textureLod(uCloudDetail,q,lod).r,textureLod(uCloudDetail,q,lod+2.0).r);
 }
 vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   // One unbroken observed cloud field preserves real fronts, spirals and
@@ -8847,7 +8888,14 @@ vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   vec2 q=vec2((sourceLon+shear+bend)/(2.0*PI)+0.5,(lat+lift)/PI+0.5);
   float raw=texture2D(uCloudDetail,q).r;
   float broad=texture2D(uCloudDetail,q,2.0).r;
-  float d=smoothstep(0.025+dry*0.045,0.98,raw);
+  float lo=0.025+dry*0.045, cap=smoothstep(1.08,1.24,abs(lat)+0.10*n1);
+  float d=smoothstep(min(lo+0.55*cap,0.95),0.98,raw)*smoothstep(0.0,0.2,1.0-cap);
+  broad*=1.0-cap;
+  if(cap>0.001){
+    vec2 c=capSky(p,lat<0.0?-1.0:1.0,max(0.0,log2(max(length(fwidth(p)),1e-5)*4096.0/6.2832*0.7)));
+    float dc=smoothstep(min(lo+0.55*(1.0-cap),0.95),0.98,c.x)*smoothstep(0.0,0.2,cap);
+    d=1.0-(1.0-d)*(1.0-dc); broad+=cap*c.y;
+  }
   float tau=2.8*pow(d,1.25)*gain;
   float height=pow(max(broad,0.0),1.4)*gain;
   return vec2(tau,height);
@@ -8857,7 +8905,9 @@ void main(){
   float t=uWeatherTime,lat=(uv.y-0.5)*PI,al=abs(degrees(lat));
   float lon=(uv.x-0.5)*2.0*PI;
   vec2 off=vec2((3.0/360.0)/max(0.35,cos(lat)),3.0/180.0);
-  vec2 climate=climateAt(uv)*0.5+climateAt(uv+off)*0.25+climateAt(uv-off)*0.25;
+  /* land is felt over some 300 km and along a line of its own, or the clouds draw every coast (3.40) */
+  { vec3 g=sphere(lon,lat)*5.0; uv+=off*1.1*(vec2(cn(g+vec3(3.0,1.0,7.0)),cn(g+vec3(11.0,5.0,2.0)))-0.5)*2.0; }
+  vec2 climate=0.28*climateAt(uv)+0.18*(climateAt(uv+off*vec2(1.0,0.0))+climateAt(uv-off*vec2(1.0,0.0))+climateAt(uv+off*vec2(0.0,1.0))+climateAt(uv-off*vec2(0.0,1.0)));
   float land=smoothstep(0.08,0.92,climate.x);
   float wet=climate.y/max(climate.x,0.12);
   float dry=land*(1.0-wet);
@@ -9050,7 +9100,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-1546';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1549';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
@@ -9105,12 +9155,12 @@ function stripTex(bm){
   const t=baseTex(new THREE.DataTexture(null,bm.width,bm.height,THREE.RGBAFormat,THREE.UnsignedByteType),true);
   t.generateMipmaps=false; renderer.initTexture(t); return t;
 }
-function want(key,url,mips,strips){
+function want(key,url,mips,strips,small){      // small: only the broad shape is needed, 1024 wide
   if(TEX.has(key)||PENDING.has(key)||MISSING.has(key))return;
   if((RETRY.get(key)||0)>performance.now())return;
   PENDING.add(key);
   fetch(url).then(r=>{if(!r.ok){const e=new Error('http '+r.status);e.status=r.status;throw e;}return r.blob();})
-    .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
+    .then(b=>createImageBitmap(b,Object.assign({imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'},small?{resizeWidth:1024,resizeHeight:512,resizeQuality:'medium'}:{})))
     .then(bm=>{PENDING.delete(key);
       if(strips)TEX.set(key,{t:stripTex(bm),src:bm,launched:0,done:0,inflight:0,strips:Math.max(1,Math.round(bm.height/128)),ready:false,u:++clock});
       else TEX.set(key,{t:makeTex(bm,mips),src:null,ready:true,u:++clock});})
@@ -9139,7 +9189,7 @@ function pumpStrips(urgent){
 }
 function tex(key){const e=TEX.get(key);if(!e||!e.ready)return null;e.u=++clock;return e.t;}
 function trim(keep){
-  for(const k of ['s','v']){
+  for(const k of ['s','v','e']){
     const held=[...TEX.keys()].filter(x=>x[0]===k);
     if(held.length<=KEEP)continue;
     held.filter(x=>!keep.includes(x)).sort((a,b)=>TEX.get(a).u-TEX.get(b).u)
@@ -9158,7 +9208,8 @@ function requestAround(f,dir){
     // the oldest keyframe declares it has no displacement field (manifest .no)
     if(!(TL[i].no&&TL[i].no.includes('v'))){
       want('v'+i,(FIELD_BASE||'fields/')+vFile(i)+'?v='+FIELD_V,false,false);
-      keep.push('v'+i);}
+      want('e'+i,(FIELD_BASE||'fields/')+TL[i].e+'?v='+FIELD_V,false,false,true);
+      keep.push('v'+i,'e'+i);}
     keep.push(sheetKey(i));
   }
   trim(keep);
@@ -9233,6 +9284,35 @@ function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth
   // back off on a narrow window so the globe always fits
   const d=3.05*Math.max(1,1.15/cam.aspect); cam.position.set(0,0.35*d/3.05,d); cam.lookAt(0,0,0);}
 addEventListener('resize',resize); resize();
+
+/* ---------- the crust in motion (3.40): the app's own passes (index__MVFRAG), for the pair on screen ----------
+   The drift of each keyframe is evened out once (with the heights, which say what is land and who rides over whom);
+   then for every frame the map says which crust stands under each point. */
+const MV_W=LEAN?512:1024, MV={W:new Map(),m:null,key:'',have:[0,0],k:-1};
+function mvTarget(near){const t=new THREE.WebGLRenderTarget(MV_W,MV_W/2,{type:MV.type,depthBuffer:false,stencilBuffer:false}),x=t.texture;x.minFilter=x.magFilter=near?THREE.NearestFilter:THREE.LinearFilter;x.generateMipmaps=false;x.wrapS=THREE.RepeatWrapping;x.colorSpace=THREE.NoColorSpace;return t;}
+function mvInit(){
+  const x=renderer.extensions; MV.type=x.has('EXT_color_buffer_float')&&x.has('OES_texture_float_linear')?THREE.FloatType:THREE.HalfFloatType;
+  MV.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:SHADERS.MVFRAG,
+    uniforms:{drift:{value:null},elevA:{value:null},wP:{value:null},wC:{value:null},wN:{value:null},stepT:{value:null},uPass:{value:0},uM:{value:0},uHalf:{value:MV.type===THREE.FloatType?0:1},uHave:{value:new THREE.Vector2()},trace:{value:null},uTurn:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))}}});
+  MV.scene=new THREE.Scene(); const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),MV.m); q.frustumCulled=false; MV.scene.add(q); MV.cam=new THREE.Camera(); MV.step=mvTarget(false); MV.map=mvTarget(true);
+}
+function mvPass(pass,rt){ MV.m.uniforms.uPass.value=pass; renderer.setRenderTarget(rt); renderer.render(MV.scene,MV.cam); renderer.setRenderTarget(null); }
+function mvDrift(k){
+  if(k<0||k>TL.length-2)return null; const w=MV.W.get(k); if(w){w.u=++clock;return w.rt;}
+  const v=tex('v'+k), e=tex('e'+k); if(!v||!e)return null;
+  let rt=null; if(MV.W.size>5){const o=[...MV.W.entries()].sort((a,b)=>a[1].u-b[1].u)[0];MV.W.delete(o[0]);rt=o[1].rt;}
+  rt=rt||mvTarget(false); const u=MV.m.uniforms; u.drift.value=v; u.elevA.value=e; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null; mvPass(0,rt); u.drift.value=u.elevA.value=null; MV.W.set(k,{rt,u:++clock}); return rt;
+}
+function motionMap(f,dt){
+  if(!SHADERS.MVFRAG)return null; if(!MV.m)mvInit();
+  const c=mvDrift(f.i); if(!c)return null;
+  const b=mvDrift(f.i-1), n=mvDrift(f.i+1), H=MV.have, u=MV.m.uniforms, ease=state.playing&&MV.k===f.i;
+  [b,n].forEach((t,i)=>{H[i]=!t?0:ease?Math.min(1,H[i]+dt*2):1;}); MV.k=f.i;
+  const key=[f.i,f.t,H[0],H[1]].join(); if(key!==MV.key){ MV.key=key;
+    u.wC.value=c.texture; u.wP.value=(b||c).texture; u.wN.value=(n||c).texture; u.uHave.value.set(H[0],H[1]); u.uM.value=f.t; u.stepT.value=null; mvPass(1,MV.step); u.stepT.value=MV.step.texture; mvPass(2,MV.map); u.stepT.value=null; }
+  return MV.map.texture;
+}
+cv.addEventListener('webglcontextlost',()=>{MV.W.clear();MV.key='';});
 
 let ICE_BEND=null;
 function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }      // as in app.js
@@ -9319,7 +9399,7 @@ function loop(now){
   const sa=tex(sheetKey(f.i)), sb=tex(sheetKey(f.j));
   if(sa&&sb){
     mat.uniforms.sheetA.value=sa; mat.uniforms.sheetB.value=sb; mat.uniforms.uPx.value.set(sa.image.width,sa.image.height); mat.uniforms.mixf.value=f.t; mat.uniforms.uIceN.value.set(mat.uniforms.iceTex.value&&f.i!==f.j?f.i:-1,f.j); mat.uniforms.uIceM.value=iceClock(ICE_BEND,f.i,f.t);
-    const v=(f.i!==f.j)?tex('v'+f.i):null;
+    const v=(f.i!==f.j)?motionMap(f,dt):null;
     mat.uniforms.dispA.value=v; mat.uniforms.uWarp.value=v?1:0;
     // the era's air, as the app's airFor()
     {const A=TL[f.i],B=TL[f.j],L=k=>(A[k]||0)+((B[k]||0)-(A[k]||0))*f.t,sn=L('snowball'),o=Math.min(1,Math.max(0,(state.age-650)/250)),old=o*o*(3-2*o),a=mat.uniforms.uAir.value;

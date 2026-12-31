@@ -1,24 +1,14 @@
 precision highp float;
 /* THE AMBIENT GLOBE (ambient.html, WP-10 plan C; moved here from the page on
    2026-09-08 so check_shader.py validates it). Two sheets carried toward each
-   other on the displacement warp -- the same contract as the app's lite
-   material, without the height field: a coastline that moves within an
-   interval dissolves over that interval, which at ambient speeds is a few
-   seconds and below notice -- under
+   other by the crust in motion, as the app's lite material does (3.40), under
    the light and the air every lit surface shares (_air.glsl). */
 uniform sampler2D sheetA, sheetB, dispA; uniform float mixf, uWarp; uniform vec2 uPx;   // the sheets' size in texels
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 /*@icefront*/
 /*@iceshare*/
-const float V_DEG=12.0;
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG, dN=(d.g*2.0-1.0)*V_DEG;
-  float cl=max(cos(radians(uv.y*180.0-90.0)),0.15);
-  return vec2(dE/(cl*360.0), dN/180.0);
-}
+/*@motion*/
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
    app's LFRAG does, and a light unsharp step gives back what the sheets' own
@@ -39,16 +29,24 @@ vec4 crisp(sampler2D t, vec2 uv, float m){
   return vec4(mix(b.rgb,clamp(c,0.0,1.0),m),b.a);
 }
 void main(){
-  vec2 w=warpAt(vUv);
+  vec2 ua=vUv, ub=vUv; float mm=mixf;
+  if(uWarp>0.5){ vec4 mv=mvWay(dispA,vUv); if(mvShare>=0.0) mm=mvShare; ua+=mvOff(vUv,mv.xy); ub+=mvOff(vUv,mv.zw); }
   float tpp=uPx.x>0.5 ? max(length(dFdx(vUv)*uPx),length(dFdy(vUv)*uPx)) : 9.0, m=1.0-smoothstep(0.80,1.30,tpp);
-  vec4 cA=crisp(sheetA,vUv-mixf*w,m), cB=mixf>0.001?crisp(sheetB,vUv+(1.0-mixf)*w,m):cA;
-  float gm=iceShare(vUv,mixf);           // where ice comes or goes between the two, its edge travels (3.39)
-  vec3 col=mix(cA.rgb,cB.rgb,gm);
-  float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,gm)))
+  vec4 cA=crisp(sheetA,ua,m); float rgA=gRough; vec4 cB=mixf>0.001?crisp(sheetB,ub,m):cA;
+  float gm=iceShare(vUv,mm);           // where ice comes or goes between the two, its edge travels (3.39)
+  gRough=mix(rgA,gRough,gm);
+  vec3 col=mix(cA.rgb,cB.rgb,gm); float al=mix(cA.a,cB.a,gm);
+  if(gm>0.002&&gm<0.998&&mixf>0.001){      // the app's hand-over (3.40): broad tones blend, grain and shores pass from one picture to the other place by place
+    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
+    float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm), same=1.0-smoothstep(0.1,0.4,abs(cA.a-cB.a));
+    vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
+    col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
+  }
+  float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the
      picture itself is rough (ranges, broken coasts) and faint on plains and ice. */
-  if(m>0.01&&sea<0.9){ vec2 tq=(vUv-mixf*w)*uPx; col*=1.0+m*(1.0-sea)*(iceRag(vec3(tq*0.62,3.0))+0.8*iceRag(vec3(tq*1.21,9.0)))*min(0.30,0.035+3.2*gRough); }
+  if(m>0.01&&sea<0.9){ vec2 tq=ua*uPx; col*=1.0+m*(1.0-sea)*(iceRag(vec3(tq*0.62,3.0))+0.8*iceRag(vec3(tq*1.21,9.0)))*min(0.30,0.035+3.2*gRough); }
   { float lo_=vUv.x*6.28318531-3.14159265, la_=1.57079633-vUv.y*3.14159265; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   gl_FragColor=vec4(col,1.0);

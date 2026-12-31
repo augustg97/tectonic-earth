@@ -20,12 +20,20 @@ const float PI=3.14159265359;
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
 vec2 climateAt(vec2 q){
   q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  vec3 c=texture2D(sheetA,q,3.5).rgb;
-  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.5).rgb,mixf);
+  vec3 c=texture2D(sheetA,q,4.6).rgb;
+  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,4.6).rgb,mixf);
   float lum=dot(c,vec3(0.30,0.50,0.20));
   float land=max(smoothstep(-0.02,0.10,c.r-c.b),smoothstep(0.62,0.85,lum));
   float wet=0.12+0.88*smoothstep(0.00,0.16,c.g-c.r);
   return vec2(land,wet*land);
+}
+/* THE SKY OVER A POLE (3.40), as in the app's CFRAG: the picture's own rows there are a few clouds drawn out round the
+   whole circle, a star of spokes on the globe. Poleward of about 66 degrees the sky is a piece of the same picture from
+   the middle latitudes, turned to lie over the pole. */
+vec2 capSky(vec3 p,float s,float lod){
+  float lo=1.7+s*1.1, la=s*0.80, an=2.3+s; vec3 C=sphere(lo,la), U=vec3(-sin(lo),0.0,cos(lo)); U=U*cos(an)+cross(C,U)*sin(an); vec3 V=cross(U,C);
+  vec3 o=normalize(C*(s*p.y)+U*p.x+V*(s*p.z)); vec2 q=vec2(atan(o.z,o.x)/(2.0*PI)+0.5,asin(clamp(o.y,-1.0,1.0))/PI+0.5);
+  return vec2(textureLod(uCloudDetail,q,lod).r,textureLod(uCloudDetail,q,lod+2.0).r);
 }
 vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   // One unbroken observed cloud field preserves real fronts, spirals and
@@ -43,7 +51,14 @@ vec2 satelliteWeather(float lon,float lat,float gain,float dry){
   vec2 q=vec2((sourceLon+shear+bend)/(2.0*PI)+0.5,(lat+lift)/PI+0.5);
   float raw=texture2D(uCloudDetail,q).r;
   float broad=texture2D(uCloudDetail,q,2.0).r;
-  float d=smoothstep(0.025+dry*0.045,0.98,raw);
+  float lo=0.025+dry*0.045, cap=smoothstep(1.08,1.24,abs(lat)+0.10*n1);
+  float d=smoothstep(min(lo+0.55*cap,0.95),0.98,raw)*smoothstep(0.0,0.2,1.0-cap);
+  broad*=1.0-cap;
+  if(cap>0.001){
+    vec2 c=capSky(p,lat<0.0?-1.0:1.0,max(0.0,log2(max(length(fwidth(p)),1e-5)*4096.0/6.2832*0.7)));
+    float dc=smoothstep(min(lo+0.55*(1.0-cap),0.95),0.98,c.x)*smoothstep(0.0,0.2,cap);
+    d=1.0-(1.0-d)*(1.0-dc); broad+=cap*c.y;
+  }
   float tau=2.8*pow(d,1.25)*gain;
   float height=pow(max(broad,0.0),1.4)*gain;
   return vec2(tau,height);
@@ -53,7 +68,9 @@ void main(){
   float t=uWeatherTime,lat=(uv.y-0.5)*PI,al=abs(degrees(lat));
   float lon=(uv.x-0.5)*2.0*PI;
   vec2 off=vec2((3.0/360.0)/max(0.35,cos(lat)),3.0/180.0);
-  vec2 climate=climateAt(uv)*0.5+climateAt(uv+off)*0.25+climateAt(uv-off)*0.25;
+  /* land is felt over some 300 km and along a line of its own, or the clouds draw every coast (3.40) */
+  { vec3 g=sphere(lon,lat)*5.0; uv+=off*1.1*(vec2(cn(g+vec3(3.0,1.0,7.0)),cn(g+vec3(11.0,5.0,2.0)))-0.5)*2.0; }
+  vec2 climate=0.28*climateAt(uv)+0.18*(climateAt(uv+off*vec2(1.0,0.0))+climateAt(uv-off*vec2(1.0,0.0))+climateAt(uv+off*vec2(0.0,1.0))+climateAt(uv-off*vec2(0.0,1.0)));
   float land=smoothstep(0.08,0.92,climate.x);
   float wet=climate.y/max(climate.x,0.12);
   float dry=land*(1.0-wet);

@@ -29,9 +29,9 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 from skimage.registration import optical_flow_tvl1
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-F = os.path.join(HERE, "..", "docs", "fields")
-OUT = [os.path.join(HERE, "..", d, "fields") for d in ("docs", "web")]
+F = os.path.join(HERE, "..", "web", "fields")            # build_site.py copies them to docs/, emptying that folder first: writing there while it runs loses files
 DONE = os.path.join(HERE, "drift_fit.json")
+PARTS = os.path.join(HERE, "cache", "drift_fit")           # one small file per age, so that four shares can run at once; gathered at the start of the next run
 W, H, V = 1024, 512, 12.0
 LON, LAT = np.meshgrid((np.arange(W) + .5) / W * 360 - 180, 90 - (np.arange(H) + .5) / H * 180)
 lo, la = np.radians(LON), np.radians(LAT)
@@ -117,6 +117,9 @@ def main():
     man = sorted(json.load(open(os.path.join(F, "manifest.json"))), key=lambda m: m["age"])
     for m in man: m["v"] = m["e"].replace("_e.avif", "_v.webp")
     done = json.load(open(DONE)) if os.path.exists(DONE) else {}
+    os.makedirs(PARTS, exist_ok=True)
+    for f in os.listdir(PARTS): done[f[:-5]] = json.load(open(os.path.join(PARTS, f)))
+    if "--gather" in sys.argv: json.dump(done, open(DONE, "w"), indent=0, sort_keys=True); print(len(done), "fitted"); return
     want = [int(a) for a in sys.argv[1:] if a.lstrip("-").isdigit()]; dry = "--dry" in sys.argv
     part = next((sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--part"), "0/1").split("/")
     todo = []
@@ -128,9 +131,8 @@ def main():
         img, s0, s1, m, mx = fit(a, b)
         print("%5d  land drawn twice %5.1f%% -> %5.1f%%   moved %.2f deg on land, most %.1f" % (a["age"], 100 * s0, 100 * s1, m, mx), flush=True)
         if dry: continue
-        for d in OUT:
-            if os.path.isdir(d) and (d == OUT[0] or os.path.exists(os.path.join(d, a["v"]))): Image.fromarray(img).save(os.path.join(d, a["v"]), "WEBP", lossless=True, method=6)
-        json.dump(hashlib.sha1(open(os.path.join(F, a["v"]), "rb").read()).hexdigest(), open("/tmp/r/fit_%d.json" % a["age"], "w"))
+        t = os.path.join(F, a["v"]); Image.fromarray(img).save(t + ".tmp", "WEBP", lossless=True, method=6); os.replace(t + ".tmp", t)
+        json.dump(hashlib.sha1(open(os.path.join(F, a["v"]), "rb").read()).hexdigest(), open(os.path.join(PARTS, "%d.json" % a["age"]), "w"))
 
 
 if __name__ == "__main__":
