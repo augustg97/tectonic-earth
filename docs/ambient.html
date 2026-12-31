@@ -7422,9 +7422,10 @@ CFRAG:`precision highp float;
    dryness. This is satellite-derived visual structure with illustrative
    climate adaptation, not reconstructed weather for any date.
 
-   Six samplers, separate from the terrain shader's sixteen: the pair's
-   elevation and rainfall (the terrain's own uniform objects, so the clouds
-   can only ever see the world the ground shows), the noise lattice (uNz,
+   Its own samplers, separate from the terrain shader's sixteen: the pair's
+   elevation (the terrain's own uniform objects, so the clouds can only ever
+   see the world the ground shows), what the ground does to the air over some
+   hundreds of kilometres (uSky, index__SKYFRAG, 3.40), the noise lattice (uNz,
    shared, injected at the marker below) and the cloud image. uRainReady is
    1 only while the rainfall bound matches the elevation bound; otherwise a
    neutral wetness stands in and no fallback ever reaches the terrain's
@@ -7434,7 +7435,7 @@ CFRAG:`precision highp float;
    close-view attenuation); uShadow selects the shadow pass; uCloudMap maps
    the Mollweide plane. Derivatives (dFdx/dFdy) shape the billows, so the
    material must enable them. */
-uniform sampler2D rainA,rainB,elevA,elevB,uNz,uCloudDetail;
+uniform sampler2D uSky,elevA,elevB,uNz,uCloudDetail;
 uniform float mixf,uWeatherTime,uCloud,uShadow,uCloudMap,uMapLon,uRainReady,uEra,uTemp;
 uniform float uSnowball;   // the era's ice line at the equator (1) damps the whole deck: a frozen ocean feeds little cloud
 uniform float uCloudDetailBlend;
@@ -7528,25 +7529,7 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
 const float PI=3.14159265359;
 /*@cnoise*/
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
-vec2 climateAt(vec2 q){
-  q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  float a=texture2D(elevA,q).r*2.0-1.0;
-  float h=sign(a)*a*a*8000.0,rain=texture2D(rainA,q).r;
-  if(mixf>0.00001){
-    float b=texture2D(elevB,q).r*2.0-1.0;
-    h=mix(h,sign(b)*b*b*8000.0,mixf);
-    rain=mix(rain,texture2D(rainB,q).r,mixf);
-  }
-  float land=smoothstep(-80.0,160.0,h);
-  /* rain weighted by land, so the caller's division by the summed land is a
-     true normalised average: the field fills the sea from the land around it
-     (build/rain_fill.py), and read raw that fill would count a coast's rain
-     twice. */
-  return vec2(land,rain*land);
-}
-/* Land for the deck's coast test, on a ramp across the continental slope
-   (-2,500 m to +300 m) instead of at the waterline: summed over offsets, a
-   sharp land test copies the coastline's every step into the deck's edge. */
+/* Land on a ramp across the continental slope (-2,500 m to +300 m): where a storm finds deep water. */
 float deckLand(vec2 q){
   q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
   float a=texture2D(elevA,q).r*2.0-1.0;
@@ -7645,7 +7628,7 @@ float bandLat(float lat){
 vec2 windAt(float lon,float lat,float t){
   float d=abs(degrees(bandLat(lat)));
   float u=mix(-0.42,1.0,smoothstep(16.0,30.0,d));
-  u=mix(u,-0.22,smoothstep(58.0,72.0,d));
+  u=mix(u,-0.22,smoothstep(58.0,72.0,d))*min(1.0,cos(lat)/0.30);     // the wind goes round the pole and is still at it
   float v=-sign(lat)*0.16*smoothstep(1.0,7.0,d)*(1.0-smoothstep(14.0,28.0,d));
   float storm=0.35+0.65*exp(-pow((d-48.0)/16.0,2.0));
   float lp=lon-t*0.0035;
@@ -7655,6 +7638,22 @@ vec2 windAt(float lon,float lat,float t){
                   dot(n.xyz,vec3(-sin(lat)*cos(lp),cos(lat),-sin(lat)*sin(lp))));
   vec2 eddy=vec2(-g.y,g.x)*0.30*storm;
   return (vec2(u,v)+eddy)*0.0042*uWind.x;
+}
+/* THE POLES HAVE A SKY OF THEIR OWN (3.40). The observed field is a map in
+   longitude and latitude, and moved by the wind and by a random few degrees of
+   latitude its rows no longer end in the pole: one that still held clouds from
+   end to end was gathered into a point there, a star of spokes. Poleward of
+   about 66 degrees the sky is therefore a piece of the observed one from the
+   stormy middle latitudes, turned as a whole to sit over the pole, where it has
+   no seam and no centre. s is +1 in the north and -1 in the south. */
+float gLift=0.0;         // how much rising air thickens the cloud here
+vec2 capSky(vec3 p,float s,float key){
+  float lo=6.2831853*whash(key*1.93+4.1), la=s*(0.80+0.16*(whash(key*3.17+1.9)-0.5)), an=6.2831853*whash(key*2.39+7.7);
+  vec3 C=sphere(lo,la), U=vec3(-sin(lo),0.0,cos(lo)); U=U*cos(an)+cross(C,U)*sin(an); vec3 V=cross(U,C);
+  vec3 o=normalize(C*(s*p.y)+U*p.x+V*(s*p.z));
+  vec2 q=vec2(atan(o.z,o.x)/(2.0*PI)+0.5,asin(clamp(o.y,-1.0,1.0))/PI+0.5);
+  float lod=max(0.0,log2(max(gPx,0.01)*0.75/9.8));
+  return vec2(worn(textureLod(uCloudDetail,q,lod).r,q),textureLod(uCloudDetail,q,lod+2.0).r);
 }
 /* CLOUD CARRIED BY THAT WIND, RENEWED AS IT GOES (3.17). A field advected
    without end stretches into threads, so the satellite structure is carried
@@ -7698,6 +7697,8 @@ float renewalPhase(float lon,float lat){
 vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
+  float cap=smoothstep(1.08,1.24,abs(lat)+0.05*(wnoise(sphere(lon,lat)*3.0+vec3(2.0,8.0,5.0)).w-0.5)), pole=lat<0.0?-1.0:1.0;
+  vec3 P=sphere(lon,lat), blow=vec3(-sin(lon),0.0,cos(lon))*W.x+vec3(-sin(lat)*cos(lon),cos(lat),-sin(lat)*sin(lon))*W.y;
   lat=bandLat(lat);
   float cl=max(cos(lat),0.2);
   float dU=0.0,hU=0.0;
@@ -7711,12 +7712,21 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
     if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
-    float raw=worn(texture2D(uCloudDetail,q).r,q);
-    float broad=texture2D(uCloudDetail,q,2.0).r;
-    float lo=min(lo0+(1.0-w)*0.45,0.90);
-    float d=smoothstep(lo,0.98,raw)*smoothstep(0.0,0.22,w);
-    dU=1.0-(1.0-dU)*(1.0-d);
-    hU+=w*pow(max(broad,0.0),1.4);
+    float lo=min(lo0+(1.0-w)*0.45,0.90), grow=smoothstep(0.0,0.22,w);
+    if(cap<0.999){
+      float raw=worn(texture2D(uCloudDetail,q).r,q);
+      float broad=texture2D(uCloudDetail,q,2.0).r;
+      raw*=1.0+gLift*(0.4+broad);
+      float d=smoothstep(min(lo+0.55*cap,0.95),0.98,raw)*grow*smoothstep(0.0,0.2,1.0-cap);
+      dU=1.0-(1.0-dU)*(1.0-d);
+      hU+=w*(1.0-cap)*pow(max(broad,0.0),1.4);
+    }
+    if(cap>0.001){           // the two skies meet as clouds do, each worn back toward the other
+      vec2 c=capSky(normalize(P-blow*age),pole,r.y); c.x*=1.0+gLift*(0.4+c.y);
+      float d=smoothstep(min(lo+0.55*(1.0-cap),0.95),0.98,c.x)*grow*smoothstep(0.0,0.2,cap);
+      dU=1.0-(1.0-dU)*(1.0-d);
+      hU+=w*cap*pow(max(c.y,0.0),1.4);
+    }
   }
   return vec2(3.4*pow(dU,1.25),hU)*gain;
 }
@@ -7737,7 +7747,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
    18 S, and a band that followed it sheared the borrowed texture into
    diagonal streaks. 92-78 W south of the equator (clear of the Andes at 5 S,
    inside the deck at 30 S), 137-123 W north of it. */
-vec2 deckField(float lon,float lat,float t,vec2 W,float lo0){
+vec2 deckField(float lon,float lat,float t,vec2 W,float lo0,float thin){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
   float cl=max(cos(lat),0.2);
@@ -7761,20 +7771,13 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0){
       // a deck persists, so its phases erode half as deep as the weather's;
       // the tile only gently, or two half-eroded copies of a thin deck would
       // leave next to nothing
-      float lo=min(lo0+(1.0-w)*0.36+(1.0-tw)*0.30,0.92);
+      float lo=min(lo0+(1.0-w)*0.36+(1.0-tw)*0.30+thin,0.95);
       float d=smoothstep(lo,0.98,raw)*smoothstep(0.0,0.22,w)*smoothstep(0.0,0.20,tw);
       dU=1.0-(1.0-dU)*(1.0-d);
       hU+=w*tw*pow(max(broad,0.0),1.4);
     }
   }
   return vec2(dU,hU);
-}
-float elevAtUv(vec2 q){
-  q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  float a=texture2D(elevA,q).r*2.0-1.0;
-  float h=sign(a)*a*a*8000.0;
-  if(mixf>0.00001){float b=texture2D(elevB,q).r*2.0-1.0;h=mix(h,sign(b)*b*b*8000.0,mixf);}
-  return h;
 }
 /* STORMS (3.30). The first cyclones (3.29) were one formula: two smooth arms
    and a round eye, only scaled, so every storm was the same stamp. Each is now
@@ -7881,13 +7884,14 @@ void main(){
   float lon=(uv.x-0.5)*2.0*PI;
   gHot=clamp((uTemp+0.55)/1.40,0.0,1.0); gIcy=clamp((-0.55-uTemp)/0.40,0.0,1.0);
   float ab=abs(degrees(bandLat(lat)));   // the latitude's place in today's circulation
-  // Land-only rainfall is averaged over a broad neighborhood. Climate
-  // modulates optical depth gently; it never chops fronts into noise puffs.
-  vec2 off=vec2((3.0/360.0)/max(0.35,cos(lat)),3.0/180.0);
-  vec2 climate=climateAt(uv)*0.5+climateAt(uv+off)*0.25+climateAt(uv-off)*0.25;
-  float land=smoothstep(0.08,0.92,climate.x);
-  float rain=climate.y/max(climate.x,0.12);
-  float wet=mix(0.30,smoothstep(0.025,0.52,rain),uRainReady);
+  /* What the ground does to the air here, over hundreds of kilometres (uSky),
+     read a little to one side by a slow noise so no edge of it runs true. */
+  vec3 at=sphere(lon,lat);
+  vec4 wob=wnoise(at*9.0+vec3(3.0,14.0,6.0)), wob2=wnoise(at*27.0+vec3(8.0,1.0,17.0));
+  vec2 ju=(vec2(wob.w,wob.x*0.4)-vec2(0.5,0.0))*5.0+(vec2(wob2.w,wob2.x*0.4)-vec2(0.5,0.0))*2.2;
+  vec4 sky=texture2D(uSky,uv+ju/vec2(360.0*max(0.20,cos(lat)),180.0));
+  float land=smoothstep(0.10,0.90,sky.x);
+  float wet=mix(0.30,smoothstep(0.025,0.52,sky.y/max(sky.x,0.06)),uRainReady);
   float dry=land*(1.0-wet);
   /* COVER, NOT HAZE (3.19). Everything below that makes a sky clearer -- dry
      land, the subtropical highs, a quiet synoptic spell, the lee of a range,
@@ -7933,13 +7937,18 @@ void main(){
   vec2 W=windAt(lon,lat,t);
   float up=0.0;
   if(uWind.x>0.0&&uWind.z>0.0){
+    /* In 3.17 each range also had clouds of its own, blobs of noise pinned to
+       the slope and cut off where the land ended. The lift now thickens the
+       cloud that is passing, over the range and some way before it (3.40). */
     vec2 Wd=W/max(length(W),1e-6);
-    float dx=(1.2/360.0)/max(0.35,cos(lat)),dy=1.2/180.0;
-    vec2 gh=vec2(elevAtUv(uv+vec2(dx,0.0))-elevAtUv(uv-vec2(dx,0.0)),
-                 elevAtUv(uv+vec2(0.0,dy))-elevAtUv(uv-vec2(0.0,dy)))/(2.0*1.2*111.0);
-    up=dot(Wd,gh)*land;                             // metres of climb per km along the wind
-    gain*=1.0+uWind.z*0.95*smoothstep(0.4,5.0,up);  // windward: lifted air thickens what is there
-    lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
+    float dx=(1.0/360.0)/max(0.20,cos(lat)),dy=1.0/180.0;
+    vec2 gh=vec2(texture2D(uSky,uv+vec2(dx,0.0)).w-texture2D(uSky,uv-vec2(dx,0.0)).w,
+                 texture2D(uSky,uv+vec2(0.0,dy)).w-texture2D(uSky,uv-vec2(0.0,dy)).w)*1000.0/(2.0*111.0);
+    up=dot(Wd,gh)+0.8*(wob2.w-0.5);                      // metres of climb per km along the wind
+    float rise=smoothstep(0.5,5.0,up);
+    gLift=uWind.z*0.85*rise*mix(0.35,1.0,wet)*(1.0-0.5*uSnowball);
+    gain*=1.0+uWind.z*0.35*rise;
+    lo0+=uWind.z*0.26*smoothstep(0.5,5.0,-up);      // lee: sinking air clears it
   }
   vec3 sp=sphere(lon,lat);
   gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
@@ -7960,28 +7969,12 @@ void main(){
   }
   // a storm owns its sky: the borrowed weather gives way to it, then the two join
   cloud.x=cloud.x*(1.0-0.92*cy.z)+4.6*pow(cy.x,1.2); cloud.y=max(cloud.y*(1.0-0.92*cy.z),cy.y);
-  /* ...and the ranges hold cloud of their own: a cap over the windward crest
-     and a belt along the slope, as thick as the air is wet -- the cloud
-     forest on the Andes' Amazon flank, the caps on the Cascades and the
-     Southern Alps in the westerlies. ANCHORED TO THE GROUND (3.19): it forms
-     where the slope lifts the air, so it stays there while its cells form and
-     dissolve (the noise volume drifts through the shell). It used to ride the
-     wind for the whole weather clock, and a wind that varies from place to
-     place, applied for minutes, sheared it into fine parallel threads. */
-  if(uWind.x>0.0&&uWind.z>0.0&&up>0.3){
-    vec3 po=sphere(lon,lat);
-    vec3 ev=vec3(0.021,0.013,-0.017)*t;
-    float cu=smoothstep(0.35,0.80,0.6*cn(po*60.0+vec3(4.0,1.0,6.0)+ev)+0.4*cn(po*160.0+vec3(2.0,8.0,3.0)+2.3*ev));
-    float oc=smoothstep(0.3,4.0,up)*mix(0.25,1.0,wet)*(1.0-0.5*uSnowball);
-    cloud.x+=uWind.z*oc*(0.05+2.6*cu)*gain;
-    cloud.y=max(cloud.y,0.4*oc*cu);
-  }
   /* The deck's latitudes, ragged: it breaks into trade cumulus along an
      irregular edge, never along a parallel (a clean band edge read as a ruled
      line from a hemisphere away). */
   float fl=(cn(sphere(lon,lat)*4.0+vec3(7.0,3.0,9.0))-0.5)*9.0+(cn(sphere(lon,lat)*11.0+vec3(2.0,6.0,1.0))-0.5)*4.0;
   float sub=smoothstep(5.0,17.0,ab+fl)*(1.0-smoothstep(27.0,42.0,ab+0.7*fl))*(1.0-0.60*smoothstep(0.55,1.0,gHot));   // the decks break up in a hothouse (Schneider et al. 2019)
-  if(uWind.x>0.0&&uWind.w>0.0&&sub*(1.0-land)>0.001){
+  if(uWind.x>0.0&&uWind.w>0.0&&sub*sky.z>0.004){
     /* WHERE A DECK REALLY FORMS (3.17, revised). Marine stratocumulus sits
        over the cold current along the EASTERN edge of an OPEN ocean -- Peru,
        Namibia, California -- under the subsiding air of the subtropical high.
@@ -7992,26 +7985,14 @@ void main(){
        fetch the trades cross) and a coast upwind. (3.18 also asked for deep
        water beneath; read at the pixel, that punched a hole in the deck over
        every seamount and island shelf, and open water to the west already
-       keeps decks out of gulfs, bays and shelf seas, so 3.19 dropped it.) */
-    float cs=1.0/max(0.35,cos(lat));
-    float jit=(cn(sphere(lon,lat)*55.0+vec3(8.0,2.0,6.0))-0.5)*2.6+(cn(sphere(lon,lat)*140.0+vec3(1.0,9.0,4.0))-0.5)*1.2;
-    float lW=0.0;
-    for(int k=0;k<6;k++){
-      float fk=float(k);
-      lW+=deckLand(uv-vec2((8.0+6.0*fk+jit)/360.0*cs,(fract(fk*0.618)-0.5)*3.0/180.0));
-    }
-    float openW=1.0-smoothstep(0.06,0.30,lW/6.0);
-    float lE=0.0;
-    if(openW>0.001){
-      for(int k=0;k<10;k++){
-        float fk=float(k);
-        lE+=deckLand(uv+vec2((1.5+2.0*fk+jit)/360.0*cs,(fract(fk*0.618)-0.5)*1.6/180.0));
-      }
-      lE*=0.1;
-    }
-    float shore=1.0-smoothstep(0.20,0.75,deckLand(uv+vec2(0.9/360.0*cs,0.0)));
+       keeps decks out of gulfs, bays and shelf seas, so 3.19 dropped it.)
+       WHERE IT ENDS (3.40): nowhere in particular. The place is gathered over
+       250 km (uSky.z), so it reaches the shore and a little way inland, up to
+       the first high ground, as the coastal fogs do, and it thins toward every
+       side by losing cells, never along a line. */
     float fray=0.65*(cn(sphere(lon,lat)*3.0+vec3(5.0,9.0,2.0))-0.5)+0.35*(cn(sphere(lon,lat)*8.0+vec3(1.0,3.0,7.0))-0.5);
-    float sc=(1.0-land)*sub*openW*smoothstep(0.03,0.45,lE+0.30*fray)*shore*(1.0-0.45*uSnowball);
+    float wall=smoothstep(0.25,1.3,sky.w+0.5*(wob2.w-0.5));
+    float sc=sub*smoothstep(0.08,0.62,sky.z+0.35*fray+0.16*(wob2.w-0.5))*(1.0-0.92*wall)*(1.0-0.55*land)*(1.0-0.45*uSnowball);
     if(sc>0.001){
       /* THE DECK IS CLOUD LIKE THE REST: the observed deck (deckField),
          on the same renewal clock as everything around it (3.19) -- no mesh
@@ -8021,9 +8002,8 @@ void main(){
          thick, as a real deck owns its sky; a passing front still shows. Its
          threshold keeps the deck's own clear-sky rule only: the subtropical
          high that clears the sky around it is what holds the deck down. */
-      float core=smoothstep(0.10,0.60,lE+0.20*fray);
-      float body=sc*mix(0.55,1.0,core);
-      vec2 D=deckField(lon,lat,t,W,0.025+(1.0-syn)*0.10);
+      float body=smoothstep(0.0,0.45,sc);
+      vec2 D=deckField(lon,lat,t,W,0.025+(1.0-syn)*0.10,(1.0-smoothstep(0.05,0.75,sc))*0.55);
       cloud.x=cloud.x*(1.0-0.5*body)+uWind.w*body*2.8*pow(D.x,1.25)*mix(0.85,1.15,syn);
       cloud.y=mix(cloud.y,max(cloud.y,D.y),body);
     }
@@ -8815,7 +8795,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-0808';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1527';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */

@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0808';
+const DATA_V='20261231-1527';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1163,7 +1163,7 @@ function initGL(){
   const cmat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
     side:THREE.FrontSide, extensions:{derivatives:true},   // dFdx/dFdy shape the billows
     uniforms:{
-      rainA:mat.uniforms.rainA, rainB:mat.uniforms.rainB,   // the terrain's own objects
+      uSky:{value:_cloudNeutral},                           // the land as the air feels it (3.40, skyStep)
       elevA:mat.uniforms.elevA, elevB:mat.uniforms.elevB,
       mixf:mat.uniforms.mixf, uTemp:mat.uniforms.uTemp, uMapLon:mat.uniforms.uMapLon,
       uSnowball:mat.uniforms.uSnowball,   // the era's ice line, shared: a snowball world loses most of its deck
@@ -4106,6 +4106,18 @@ function _pyrStep(q,res){
   return _pyrDraw(t,res);
 }
 /* ---- a tile's picture ---- */
+/* What the ground does to the air (3.40, index__SKYFRAG): gathered on a 512 x 256 grid whenever the pair or the
+   moment between them has changed, and read by the clouds in place of the ground itself. */
+let _sky=null;
+function skyStep(cu){
+  const U=mat.uniforms, id=x=>x.value?x.value.id:-1, key=[id(U.elevA),id(U.elevB),id(U.rainA),id(U.rainB),Math.round(U.mixf.value*100)].join();
+  if(_sky&&_sky.key===key)return;
+  if(!_sky){ const rt=()=>{const r=new THREE.WebGLRenderTarget(512,256,{type:THREE.HalfFloatType,depthBuffer:false,stencilBuffer:false}),x=r.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.wrapS=THREE.RepeatWrapping; x.colorSpace=THREE.NoColorSpace; return r;};
+    _sky={a:rt(),b:rt(),m:new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.SKYFRAG,uniforms:{elevA:U.elevA,elevB:U.elevB,rainA:U.rainA,rainB:U.rainB,mixf:U.mixf,sky:{value:null},uPass:{value:0}}})}; }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, u=_sky.m.uniforms; renderer.autoClear=false; _sky.key=key;
+  u.sky.value=null; u.uPass.value=0; _flat(_sky.m,_sky.a,0,0,512,256); u.sky.value=_sky.a.texture; u.uPass.value=1; _flat(_sky.m,_sky.b,0,0,512,256);
+  renderer.setRenderTarget(prev); renderer.autoClear=ac; cu.uSky.value=_sky.b.texture;
+}
 let _copyMat=null,_flatScene=null,_flatQuad=null,_flatCam=null;
 function _flat(m,rt,x,y,w,h){          // one quad of material m over a part of rt
   if(!_flatScene){_flatScene=new THREE.Scene();_flatQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),m);_flatQuad.frustumCulled=false;_flatScene.add(_flatQuad);_flatCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);}
@@ -4873,6 +4885,7 @@ function loop(now,force){
   loop._cloudFade=cloudHold?0:cf0<cloudGoal?Math.min(cloudGoal,cf0+cfd/1400):Math.max(cloudGoal,cf0-cfd/900);
   cu.uEra.value=state.age;
   cu.uRainReady.value=(_bound.eA>=0&&_bound.rA===_bound.eA&&_bound.rB===_bound.eB)?1:0;
+  if(cloudsMay&&loop._cloudFade>0.001)skyStep(cu);
   const cloudsOn=cloudsMay&&loop._cloudFade>0.001;
   clouds.visible=cloudsOn&&isGlobe; cloudShadow.visible=clouds.visible;
   mapClouds.visible=cloudsOn&&!isGlobe;
