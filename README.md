@@ -888,6 +888,20 @@ In playback `pumpRoll()` cuts and draws the ground for a keyframe the clock has 
 
 The shelf colour and the lake margins change only below 2.4 km a pixel, so the world sheets of 3.33 still match and were not baked again.
 
+### 5.30 Mountains to scale, and storms sized by their climate (3.35, 2026-12-31)
+
+**Why.** August found the mountains out of proportion up close, worst on narrow land. Measured against Copernicus heights of six ranges (`build/carve_scale.py`), ridges 10 to 40 km apart were up to 1.7 times too steep and ridges 1 to 5 km apart held a quarter to two thirds of the real slope. Real ground is steepest at its smallest ridges; ours was steepest at its largest.
+
+- *The carving* (`carve.js`, table `P`, one column a level). Refitted until the slope in every octave from 1.2 to 78 km stands near the real one. How much relief a place may have comes from its height and the spread of heights within 12 km (`reliefOf`, fitted to the six ranges, correlation 0.84), so a coastal plain stays flat beside a range. It starts from the map blurred by 3.4 km, which takes the 10 km grid's creases out, routes water over ground roughened at a scale of its own, and saws rivers downhill at the end.
+- *The picture of it* (`FRAG`). The carved slope is now the whole slope, and the broad hillshade fades out under it close in. Carved ridges, hillshade and cast shadows had been lit from three directions; all take the hillshade's.
+- *Drowned valleys* on coasts are drawn at their true width close in; they were two to three times too wide.
+- *Plate edges.* The noises that feed the carving ride on the crust and jump where two plates meet, and every jump was cut into a ruled cliff (90, 300 and 420 Ma). They are now read in the frame of each plate among the four nearest cells and mixed.
+- *Tilted views* stretch heights 4.5 times close in, 15 far out (`exag`).
+- *After a move in time* the new close ground waits until its finest tiles are in, under the carried ground (`_pyrHold`), so ridges no longer go broad and then fine. A window laid afresh left level 4 out (`Math.min(3,L+1)`), so a pan at the closest zoom showed level 3.
+- *Storms* (`storms()` in `CFRAG`). Sizes spread log-normally about a middle set by latitude, by the open ocean around the storm, by the warmth of the age (which lets storms live nearer the poles, where the giants are) and by the length of the day (19 hours at 1000 Ma holds them about 10% tighter). Today's stop at 2,200 km across, the widest on record; a hothouse's reach about 3,700. Warmth alone does not enlarge tropical storms in the simulations, and here it does not either.
+
+The world sheets are baked without carving, and storms are not in them, so none was baked again.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1842,6 +1856,14 @@ Slot 16 at 25 Ma is slot 17 at 20. Anything that follows crust from one keyframe
 
 `if(k<w)` per pixel, with `w` from a 10 km field, draws the field's stairs as soon as the camera is near enough. It looked like a fault in the carving, whose cells are the same shape; switching `uGround.x` off showed it was the real ground. Choose softly, and roughen the threshold at a scale finer than the field.
 
+### 7.109 A texture coordinate that jumps becomes a cliff once water runs over it
+
+A crust-bound noise jumps at every plate edge. As a tone it was hidden by the seam blend; as an input to the carving the jump was a step in the ground, and a stream follows a step for hundreds of kilometres. Anything handed to `carve.js` has to be continuous in every direction, and `gMatW` is not enough, since it marks only the seams where a broad tone would show.
+
+### 7.110 East and north in the shader point west and south on the map
+
+The step directions `Eax` and `Nax` in `FRAG` point west and south on the globe, whatever their names say, and the base light comes from the north-east. Slopes from outside (the carving's) need both signs turned, or ridges are lit from the wrong side and read as valleys.
+
 ## 8. Sources
 
 | role | source |
@@ -1859,6 +1881,8 @@ Slot 16 at 25 Ma is slot 17 at 20. Anything that follows crust from one keyframe
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
+| Real ridge spacing and slope | Copernicus DEM GLO-90, six ranges, used only to fit and check the carving; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
+| Storm size | Chavas, Lin, Dong & Lin (2016), *J. Climate* 29; Lu & Chavas (2022), arXiv 2108.08496; Stansfield & Reed (2021), *JGR Atmospheres* 126; Wang, Chavas & Schenkel (2025), *PNAS*; day length: Mitchell & Kirscher (2023), *Nature Geoscience* 16 |
 | Today's coastline and shelf | Natural Earth 1:10m land, minor islands and 200 m isobath; public domain; rasterised in `build/present_coast.png` and `present_shelf.png` |
 | Illustrations | PhyloPic — CC0, Public Domain Mark or CC-BY only; contributors credited individually |
 | Software | pyGPlates / GPlates; three.js + GLSL |

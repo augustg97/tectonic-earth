@@ -3045,8 +3045,12 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
   float hd=(F-mix(mix(0.86,0.86-0.66*ria,rv), mix(0.70,-0.05,rv), fj))*DROWN_KM;
   float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
   /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
-     by ice); a ria narrows all the way (a valley cut by a river). */
-  float w1=mix(3.2*ria*open1, (1.9+1.4*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
+     by ice); a ria narrows all the way (a valley cut by a river). Close in,
+     their true widths (3.35): a ria a kilometre or two across at the mouth, a
+     fjord three to five. They had stood at two to three times that, so that a
+     coast seen from afar still showed them. */
+  float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
+  float w1=mix(mix(3.2,1.15,nrw)*ria*open1, (1.9+1.4*rv)*mix(1.0,0.68,nrw)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
   float s=hd>0.0 ? w1-a1 : -99.0;
   vec3 sN=s1*n;
   /* Arms: up-valley and away from the trunk, both sides. */
@@ -3056,7 +3060,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
     vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
     float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
-    float w2=mix(1.3*ria,1.7,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    float w2=mix(mix(1.3,0.60*open1,nrw)*ria,mix(1.7,1.15,nrw),fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
     if(w2>0.05 && w2-a2>s){ s=w2-a2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
   }
   /* Sounds along a glaciated shore, where F is near its value at the coast. */
@@ -3064,7 +3068,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     const float L3=17.0;
     vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
     float a3=axisKm(e3,L3);
-    float w3=1.9*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    float w3=mix(1.9,1.3,nrw)*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
     if(w3>0.05 && w3-a3>s){ s=w3-a3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
   }
   gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
@@ -4573,16 +4577,25 @@ void main(){
      bare rock and the treeline follow the spurs and valleys; its SLOPE is kept
      apart and joins the normal where the normal is built, because the ice
      sheet decided further down has to be able to take it back off. */
-  float gEroE=0.0, gEroN=0.0;
+  float gEroE=0.0, gEroN=0.0, gCvB=0.0, gPxKm0=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));
   gEroOwn=0.0; gEroD=0.0;
   carveAt(uv);
   if(gCv>0.0 && z>=wl){
     /* CARVED GROUND (3.31) stands where the drawn-in gullies stood. */
     float hc=cvS(gCv0.b,1500.0)*gCv*uCarveK.y;
     hc=max(hc,-(z-wl)*0.85); z+=hc; gEroH=hc; gEroA=600.0;
-    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*14.0*uCarveK.x;
+    /* ONE SCALE OF LIGHT (3.35). The slope is the whole slope of the ground, a
+       range's flank and its smallest ridge alike, and close in it alone is lit:
+       gCvB hands over from the broad hillshade above, which tilts a 47 km slope
+       some 150 times and so drew every range as a few huge folds. Real ground is
+       steepest at its smallest ridges, so the finer the picture the less the
+       light has to help: 14 times the true slope at 5 km a pixel, 5 at half a
+       kilometre. Eax and Nax point west and south on the map, hence the signs:
+       the two lights had stood on opposite sides of every ridge. */
+    float fk=clamp(log2(4.9/max(gPxKm0,0.3))/3.0,0.0,1.0);
+    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*mix(14.0,5.0,fk)*uCarveK.x;
     gc/=sqrt(1.0+0.35*dot(gc,gc));
-    gEroE=gc.x*300.0; gEroN=gc.y*300.0; gEroOwn=gCv;
+    gEroE=-gc.x*300.0; gEroN=-gc.y*300.0; gEroOwn=gCv; gCvB=gCv*mix(0.35,1.0,smoothstep(0.0,0.67,fk));
   }
   if(z>=wl && uEroK.x>0.0 && gCv<0.98){
     float zb=baseElev(uv);
@@ -4804,8 +4817,26 @@ void main(){
   if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
-    vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
-      +vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5;
+    /* The noises ride on the crust, so they jump where two plates meet, and any
+       jump is cut into a ruled cliff. The seam channel marks only the seams a
+       broad tone shows; here every one counts, so the noise is read in the frame
+       of each plate among the four nearest cells and mixed by nearness (3.35). */
+    vec3 cm[4]; vec4 cw=vec4(1.0,0.0,0.0,0.0); cm[0]=matDir(sdir); cm[1]=cm[0]; cm[2]=cm[0]; cm[3]=cm[0];
+    if(uMat>0.5){
+      vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=smoothstep(0.0,1.0,fract(sp)), sk=floor(sp)+0.5;
+      vec3 dcv=normalize(sdir+gMatOff); float sl[4]; cw=vec4(0.0);
+      for(int c=0;c<4;c++){
+        vec2 o=vec2(c==1||c==3?1.0:0.0, c>1?1.0:0.0); float w=(o.x>0.5?sf.x:1.0-sf.x)*(o.y>0.5?sf.y:1.0-sf.y);
+        float s=floor(texture2D(plateA,vec2(fract((sk.x+o.x)/1024.0),(sk.y+o.y)/512.0)).r*255.0+0.5); sl[c]=s; int at=c;
+        for(int b=0;b<c;b++) if(sl[b]==s){at=b;break;}
+        cw[at]+=w; if(at!=c)continue;
+        vec4 q=uPlateQ[clamp(int(s),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9));
+        cm[c]=dcv*cos(q.w)+cross(ax,dcv)*sin(q.w)+ax*(dot(ax,dcv)*(1.0-cos(q.w)));
+      }
+    }
+    vec2 wv=vec2(0.0);
+    for(int c=0;c<4;c++) if(cw[c]>0.0){ vec3 mw=cm[c];
+      wv+=cw[c]*(vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0+vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5); }
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
@@ -4816,9 +4847,10 @@ void main(){
     }
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
     float lrC=max(length(gEnv3)*60000.0, zc-gMac);
-    vec3 mc=matDir(sdir)*6371.0/uCarveKm;
     float n=0.0, a=1.0, f=1.0/48.0;
-    for(int k=0;k<5;k++){ n+=(vnoise3(mc*f+float(k)*vec3(7.3,3.1,5.5))-0.5)*a; f*=2.0; a*=0.56; }
+    for(int k=0;k<5;k++){
+      for(int c=0;c<4;c++) if(cw[c]>0.0) n+=cw[c]*(vnoise3(cm[c]*(6371.0/uCarveKm*f)+float(k)*vec3(7.3,3.1,5.5))-0.5)*a;
+      f*=2.0; a*=0.56; }
     gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
   }
   vec3 col;
@@ -6086,6 +6118,7 @@ void main(){
     vec2 gSm=gMacD*(2.4/14.0+0.5)*mix(1.0,0.05,gIceDeep);
     gE=mix(gE, gSm.x, fIce); gN=mix(gN, gSm.y, fIce);
   }
+  gE*=1.0-gCvB*eroIce; gN*=1.0-gCvB*eroIce;
   vec3 nrm=normalize(vec3(-(gE+gEroE*eroIce), gN+gEroN*eroIce, vex));
   vec3 nrmS=normalize(vec3(-gE, gN, vex));   // without the erosion relief: the flank its gullies are cut into (the shadow term, below)
 
@@ -7649,19 +7682,21 @@ void main(){
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
     /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
-       shade: the steepest line of sight to the light over the next 24 km. The
-       heights are true and the sun is drawn low, as it is for a morning pass. */
+       shade: the steepest line of sight to the light over the next 8 km. The
+       heights are true and the sun stands 7 to 17 degrees up, as for an early
+       pass; it stood lower until 3.35, and whole ranges threw one shadow. */
     if(uGround.x>0.5){
-      vec2 su=normalize(Lh)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=1.7;
-      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.62; }
-      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.85*smoothstep(0.045,0.17,m));
+      vec2 su=normalize(vec2(-Lh.x,Lh.y))/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=0.8;
+      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.58; }
+      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.80*smoothstep(0.12,0.30,m));
     }
+    float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
-    col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
+    col*=1.0+k*(mix(0.16,0.07,fkT)*high*(1.0-0.7*bare)-mix(0.20,0.14,fkT)*low*(1.0-0.6*bare));
     col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
     col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
-    float rock=smoothstep(0.10,0.42,sl)*smoothstep(-20.0,90.0,tp);
+    float rock=smoothstep(mix(0.30,0.12,bare),mix(0.75,0.45,bare),sl)*smoothstep(-20.0,60.0,tp);   // forest holds on up to 35 degrees
     col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.15), k*rock*mix(0.38,0.22,bare)*(1.0-0.5*step(0.0,-T)));
   }
 
@@ -8712,6 +8747,16 @@ float elevAtUv(vec2 q){
    from the edges in. It lives only over the era's deep water. Neighbouring
    storms never share a cell: ids alive together lie within a few of each
    other, and the stride visits every cell before it repeats.
+   HOW BIG (3.35). Sizes were one satellite frame give or take a quarter. Real
+   ones spread about ten to one, roughly log-normal (Chavas et al. 2016), and
+   four things set the middle of the spread. They grow as they move poleward
+   (Lu & Chavas 2022, the Rhines limit); a warmer world alone hardly changes the
+   tropical ones but lets storms live nearer the poles, and those are the giants
+   (Stansfield & Reed 2021, +15 km a degree over the globe, none inside 40);
+   they widen day by day, so the ones that cross an ocean end up largest (Wang
+   et al. 2025, 50 to 80 km a day), and Panthalassa gave them more room than any
+   sea today; and a planet that spins faster holds them tighter, as the root of
+   the day's length (19 hours at 1000 Ma, Mitchell & Kirscher 2023).
    Returns density, tops, and the share of the ordinary sky it replaces. */
 uniform sampler2D uStorms;
 uniform vec4 uStormP[16];
@@ -8722,26 +8767,32 @@ uniform vec2 uStormN;    // x storms in the atlas (0 until it has loaded), y fad
 float shash(float n){float p=fract(n*0.1031);p*=p+33.33;p*=p+p;return fract(p);}
 vec3 storms(vec3 p,float px,float t){
   vec3 o=vec3(0.0);
-  float chance=mix(0.40,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
-  if(uStormN.x<0.5||chance<0.02||abs(p.y)>0.80)return o;
+  float chance=mix(0.45,0.80,gHot)*(1.0-0.7*gIcy)*(1.0-uSnowball);
+  if(uStormN.x<0.5||chance<0.02||abs(p.y)>mix(0.86,0.97,gHot))return o;
+  float spin=sqrt(clamp(1.0-0.208*uEra/1000.0,0.78,1.06));
   for(int k=0;k<5;k++){
     float fk=float(k), s=t/130.0+fk*0.217+uEra*0.021, c=floor(s), life=s-c, id=c*5.0+fk;
     if(shash(id*1.37+2.1)>chance)continue;
     float hs=shash(id*2.9+5.3)<0.62?1.0:-1.0;
-    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8))*life*life);
+    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8)+26.0*gHot*shash(id*6.1+2.6)-4.0*gIcy)*life*life);
     float lo=6.2831853*shash(id*3.3+0.4)-0.42*life+(0.12+0.20*shash(id*7.7+2.9))*life*life;
     vec3 C=sphere(lo,la);
     float cd=dot(p,C);
-    if(cd<0.94)continue;
+    if(cd<0.925)continue;
     int cell=int(mod(id*5.0+0.5,uStormN.x));
     vec4 P=uStormP[cell];
-    float E=P.x*(0.78+0.50*shash(id*5.7+3.0))*(0.80+0.25*smoothstep(0.0,0.7,life))*(1.0+0.15*gHot);
+    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
+    /* the sea it has crossed and has yet to cross, out to 50 degrees either way */
+    float room=0.25*(4.0-deckLand(q+vec2(0.07,0.0))-deckLand(q+vec2(0.14,0.0))-deckLand(q-vec2(0.07,0.0))-deckLand(q-vec2(0.14,0.0)));
+    float bell=shash(id*5.7+3.0)+shash(id*7.9+1.1)+shash(id*3.7+9.4)-1.5;      // about normal, spread 0.5
+    float big=exp(0.80*bell-0.12)*mix(0.80,1.22,smoothstep(0.30,1.0,room))*spin;
+    big*=(1.0+0.75*smoothstep(0.24,0.80,abs(sin(la)))*mix(0.55,1.0,gHot))*mix(0.85,1.0,gHot);
+    float E=clamp(P.x*big*mix(0.62,1.08,smoothstep(0.0,0.75,life)),0.030,mix(0.235,0.385,gHot));     // the widest on record, Tip in 1979, was 2,200 km across
     vec3 e=vec3(-sin(lo),0.0,cos(lo)), n=cross(e,C);
     if(n.y<0.0)n=-n;
     vec2 d=vec2(dot(p,e),dot(p,n))/E;
     float r=length(d);
     if(r>1.0)continue;
-    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
     float sea=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
     float str=sea*smoothstep(0.0,0.28,life)*(1.0-smoothstep(0.72,1.0,life))*uStormN.y;
     if(str<0.02)continue;
@@ -9705,10 +9756,25 @@ const RIV=1500;                       // water that makes a river, in km2 of wel
    mapped river is handed down to the finer tiles: the Rio Grande is a small
    river through dry country and was lost when only the great ones were. */
 const carries=s=>3200*Math.pow(7,Math.max(s,0));
-const P={K:[0.030,0.030,0.030,0.030], m:0.5, it:[24,9,7,6], noise:[1.2,1.5,1.7,1.9], lift:0.10, up:0.05, creep:0.16};
+/* TO SCALE (3.35). These numbers were fitted to the Copernicus heights of six
+   ranges (build/carve_scale.py): for each size of tile, how steep the ground is
+   at every width of ridge from 1.2 to 80 km. Before, ridges 10 to 40 km apart
+   were up to 1.7 times too tall and those 1 to 5 km apart a quarter to two
+   thirds as steep as real ones. K cutting, up the uplift that keeps slopes
+   steep, lift the hold on the map's own shape, creep the rounding of crests,
+   un and kn how unevenly the land rises and resists: even ground cuts into
+   long parallel combs, uneven ground into the short crooked ridges real ranges have. */
+const P={K:[0.022,0.027,0.050,0.050], it:[24,9,7,6], noise:[0.10,0.20,0.25,0.30], lift:[0.20,0.10,0.10,0.10],
+         up:[0.035,0.065,0.090,0.080], creep:[0.24,0.10,0.08,0.08], un:[2,3,3,3], kn:[1.5,1.5,1.5,1.5], wander:[2.5,1.5,0.5,0], bend:[0,3,8,8]};
+/* The relief a 5 km stretch of ground has, metres, from what a 10 km map shows
+   there: its height over the water and how much heights spread within 12 km.
+   Fitted to 10,000 places in the same six ranges (correlation 0.84). Near a
+   coast and on a plain it falls to nearly nothing, so narrow land keeps its
+   plains and its hills stay hills. */
+const reliefOf=(h,sd)=>{ const T=0.64*Math.pow(h+20,0.485)*Math.pow(sd+8,0.606); return T*T/(T+60)/Math.sqrt(1+T*T/1.0e6); };
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
-   relief there is to cut, noise. par: {out of the parent, level, row, col}.
+   shader's own guess at the relief (unused since 3.35), noise. par: {out of the parent, level, row, col}.
    Returns {z, A} as well as the picture channels, for the children. */
 function carve(level,row,col,inp,par,opt){
   const o=Object.assign({},P,opt||{}), L=level-1, km=cellKm(level), half=NN*4;
@@ -9720,8 +9786,8 @@ function carve(level,row,col,inp,par,opt){
   for(let y=0;y<N;y++){ const lat=(W.v+(y+0.5)/N*W.dv-0.5)*Math.PI; wx[y]=Math.max(0.2,KMU*Math.cos(lat)/(nc*CORE)/km); }
   const cellA=km*km;
   for(let i=0;i<NN;i++){
-    const zi=inp[i*4], rain=inp[i*4+2], lake=inp[i*4+3], rel=Math.min(inp[half+i*4+2],2200);
-    zt[i]=zi; lr[i]=Math.max(rel,0);
+    const zi=inp[i*4], rain=inp[i*4+2], lake=inp[i*4+3], zp0=Math.max(zi,0);
+    zt[i]=zi; z[i]=zp0; A[i]=zp0*zp0;
     if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;       // a lake keeps its level and passes its water on
     run[i]=cellA*wx[(i/N)|0]*(0.05+1.6*Math.max(rain,0));
     /* Dry mountains are as cut up as wet ones: the rain is rare, but nothing
@@ -9730,18 +9796,34 @@ function carve(level,row,col,inp,par,opt){
     const rw=0.05+1.6*Math.max(rain,0);
     K[i]=o.K[L]*(1.35-0.7*inp[i*4+1])*Math.sqrt(Math.max(rw,0.34+0.75*rw)/rw);
   }
+  /* How much relief this ground has, and how unevenly it rises and resists: ns
+     is the input noise less its own broad swells, which would only add hills
+     the map does not have. */
+  const ns=F(), un=F(); let wX=null, wY=null;
+  { const r=Math.max(1,Math.round(8.2/km)); blur(z,r,t1,lo); blur(A,r,t1,ltz);
+    for(let i=0;i<NN;i++){ lr[i]=reliefOf(z[i],Math.sqrt(Math.max(ltz[i]-lo[i]*lo[i],0))); un[i]=inp[half+i*4+3]; }
+    blur(un,par?6:4,t1,ltz); for(let i=0;i<NN;i++)ns[i]=un[i]-ltz[i];
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const i=y*N+x, j=Math.max(0,y-7)*N+Math.min(N-1,x+11);
+      K[i]*=Math.exp(5*o.kn[L]*ns[j]); un[i]=Math.max(0,1+5*o.un[L]*ns[i]); }
+    /* The parent's ground is read a cell or so to one side, by the slow part of
+       the same noise. A river of the parent's runs from cell to cell in eight
+       directions, and copied as it stands an 80 km reach stayed ruler-straight
+       however finely it was cut. */
+    if(par){ wX=F(); wY=F(); for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const i=y*N+x; wX[i]=o.bend[L]*ltz[i]; wY[i]=o.bend[L]*ltz[Math.max(0,y-19)*N+Math.min(N-1,x+17)]; } } }
+  /* The map's own shape without the creases along its 10 km grid: they drew as
+     ruled north-south and east-west lines once the light fell on the true slope. */
+  const zs=F(); blur(zt,Math.max(1,Math.round(3.4/km)),t1,zs);
   // the starting surface: the parent's ground, or the map's own, roughened
   let pz=null;
   if(par){
     pz=F(); const o0=par.col===undefined?0:0, px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2;
-    for(let y=0;y<N;y++){ const gy=py+(y+0.5)*0.5-0.5, y0=Math.floor(gy), fy=gy-y0;
-      for(let x=0;x<N;x++){ const gx=px+(x+0.5)*0.5-0.5, x0=Math.floor(gx), fx=gx-x0, b=y0*N+x0;
+    for(let y=0;y<N;y++){ for(let x=0;x<N;x++){
+        const i=y*N+x, gy=py+(y+0.5)*0.5-0.5+wY[i], y0=Math.floor(gy), fy=gy-y0, gx=px+(x+0.5)*0.5-0.5+wX[i], x0=Math.floor(gx), fx=gx-x0, b=y0*N+x0;
         pz[y*N+x]=(par.d[b]*(1-fx)+par.d[b+1]*fx)*(1-fy)+(par.d[b+N]*(1-fx)+par.d[b+N+1]*fx)*fy; } }
   }
   for(let i=0;i<NN;i++){
-    const ns=inp[half+i*4+3], amp=(6+0.16*lr[i])*o.noise[L]*(km/4.886);
     if(fix[i]||hold[i]){z[i]=zt[i]; continue;}
-    z[i]=Math.max(zt[i]+(pz?pz[i]:0)+ns*amp*2.2, Math.min(zt[i],0.5));
+    z[i]=Math.max(zs[i]+(pz?pz[i]:0)+ns[i]*lr[i]*o.noise[L], Math.min(zt[i],0.5));
     // the mapped rivers have already cut their beds
     const rd=inp[half+i*4], rs=inp[half+i*4+1];
     if(!pz&&rd<26){ const g=1-rd/26, h=Math.max(0,1-rd/8); z[i]-=Math.min((14+16*rs)*g*g+(16+18*rs)*h,0.7*zt[i]); }
@@ -9756,7 +9838,7 @@ function carve(level,row,col,inp,par,opt){
     corr=new Uint8Array(NN); known=F();
     for(let y=Math.max(0,py-1);y<py+M+1&&y<N;y++)for(let x=Math.max(0,px-1);x<px+M+1&&x<N;x++){ const i=y*N+x, r=par.rec[i]; if(par.A[i]<2*RIV||r===i)continue;
       const ax=(x-px)*2+0.5, ay=(y-py)*2+0.5, bx=((r%N)-px)*2+0.5, by=(((r/N)|0)-py)*2+0.5;
-      for(let k=0;k<=4;k++){ const X=Math.round(ax+(bx-ax)*k/4), Y=Math.round(ay+(by-ay)*k/4); if(X>=0&&Y>=0&&X<N&&Y<N){corr[Y*N+X]=1;if(par.A[i]>known[Y*N+X])known[Y*N+X]=par.A[i];} } }
+      for(let k=0;k<=4;k++){ let X=Math.round(ax+(bx-ax)*k/4), Y=Math.round(ay+(by-ay)*k/4); const j=Math.min(N-1,Math.max(0,Y))*N+Math.min(N-1,Math.max(0,X)); X=Math.round(ax+(bx-ax)*k/4-2*wX[j]); Y=Math.round(ay+(by-ay)*k/4-2*wY[j]); if(X>=0&&Y>=0&&X<N&&Y<N){corr[Y*N+X]=1;if(par.A[i]>known[Y*N+X])known[Y*N+X]=par.A[i];} } }
     const inside=(x,y)=>x>=px&&x<px+M&&y>=py&&y<py+M;
     for(let k=0;k<M;k++)for(const [x,y] of [[px+k,py-1],[px+k,py+M],[px-1,py+k],[px+M,py+k]]){
       if(x<0||y<0||x>=N||y>=N)continue; const i=y*N+x, r=par.rec[i], rx=r%N, ry=(r/N)|0;
@@ -9792,29 +9874,32 @@ function carve(level,row,col,inp,par,opt){
     for(let i=0;i<NN;i++)if(spine[i]>A[i])A[i]=spine[i]; };
   const R=par?6:9, base=F(); for(let i=0;i<NN;i++)base[i]=z[i]; blur(base,R,t1,ltz);
   const its=o.it[L]; let n=0;
+  /* Water finds its way over rougher ground than is drawn: on the coarse tiles
+     the even slopes between two heights of the map sent whole rivers ruler-
+     straight along the grid for 100 km, and every finer tile cut them deeper. */
+  const rz=F(), wan=o.wander[L], flow=()=>{ if(!wan){ rz.set(z); return route(z,fix,wx,S,corr); } for(let i=0;i<NN;i++)rz[i]=z[i]+(fix[i]||hold[i]?0:ns[i]*wan*(60+0.5*lr[i])); return route(rz,fix,wx,S,corr); };
   for(let it=0;it<its;it++){
-    n=route(z,fix,wx,S,corr); gather();
-    const last=it===its-1;
+    n=flow(); gather();
     blur(z,R,t1,lo);
     for(let i=0;i<NN;i++){ if(fix[i]||hold[i])continue;
-      const u=o.lift*(ltz[i]-lo[i])+o.up*lr[i]*(km/4.886); z[i]+=u>-20?u:-20;
+      const u=o.lift[L]*(ltz[i]-lo[i])+o.up[L]*lr[i]*un[i]; z[i]+=u>-20?u:-20;
       // silt: a hollow the water has to fill is filled most of the way
-      const f=S.fz[i]; if(f>z[i]&&!(corr&&corr[i]))z[i]+=0.6*(f-z[i]);
+      const f=S.fz[i]-rz[i]; if(f>0&&!(corr&&corr[i]))z[i]+=0.6*f;
     }
     const {rec,order,dst}=S;
     if(corr)for(let q=n-1;q>=0;q--){ const i=order[q], r=rec[i]; if(r!==i&&corr[i]&&corr[r]&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }   // the river has sawn through its humps
     for(let q=0;q<n;q++){ const i=order[q], r=rec[i]; if(r===i||hold[i])continue;
       const f=K[i]*Math.sqrt(A[i])*4.886/(dst[i]*km), zn=(z[i]+f*z[r])/(1+f); if(zn<z[i])z[i]=zn; }
-    const c=o.creep; t1.set(z);
+    const c=o.creep[L]; t1.set(z);
     for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){ const i=y*N+x; if(fix[i]||hold[i])continue; z[i]=t1[i]+c*(0.25*(t1[i-1]+t1[i+1]+t1[i-N]+t1[i+N])-t1[i]); }
   }
-  n=route(z,fix,wx,S,corr); gather();
-  const d=F(); for(let i=0;i<NN;i++)d[i]=fix[i]===1?0:z[i]-zt[i];
+  n=flow(); gather();
+  for(let q=n-1;q>=0;q--){ const i=S.order[q], r=S.rec[i]; if(r!==i&&A[i]>RIV&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }   // the last rounding of the crests put lips in the river beds
+  const d=F(); for(let i=0;i<NN;i++){ if(fix[i]!==1&&z[i]<0.5)z[i]=Math.min(0.5,Math.max(zt[i],0.05)); d[i]=fix[i]===1?0:z[i]-zt[i]; }   // no valley is cut below the sea
   return {level,row,col,z,zt,d,A,rec:S.rec,order:S.order,n,fix,hold,fz:S.fz,wx,km,inp};
 }
 /* THE PICTURE CHANNELS: three RGBA planes of N x N, alpha full.
-   0  slope of the cut ground less the map's own, east and north, and its
-      height less the map's: signed square roots over 1 m/m and 1500 m
+   0  slope of the cut ground, east and north, and its height less the map's: signed square roots over 1 m/m and 1500 m
    1  the nearest river that carries RIV or more: km to it (over 16), its
       water (log10 over 6.5), and how far this ground stands above it (root over 600 m)
    2  the water of this cell's own channel (as above), how far it stands
@@ -9837,9 +9922,9 @@ function pack(o){
   for(let i=0;i<NN;i++)wt[i]=fix[i]===1?0:Math.log10(1+A[i])/6.5;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const i=y*N+x, xl=x>0?i-1:i, xr=x<N-1?i+1:i, yl=y>0?i-N:i, yr=y<N-1?i+N:i, ie=1/((xr-xl)*wx[y]*m), iN=1/(((yr-yl)/N)*m);
-    const e=(z[xr]-z[xl])*ie, nn=(z[yr]-z[yl])*iN, e0=(zt[xr]-zt[xl])*ie, n0=(zt[yr]-zt[yl])*iN;
+    const e=(z[xr]-z[xl])*ie, nn=(z[yr]-z[yl])*iN;
     const wet=fix[i]===1||o.hold[i]===1, a=i*4, b=a+NN*4, c=b+NN*4;
-    out[a]=wet?128:sg(e-e0,1); out[a+1]=wet?128:sg(nn-n0,1); out[a+2]=wet?128:sg(z[i]-zt[i],1500);
+    out[a]=wet?128:sg(e,1); out[a+1]=wet?128:sg(nn,1); out[a+2]=wet?128:sg(z[i]-zt[i],1500);
     const s=src[i], dk=s<0?16:Math.sqrt(dd[i])*km;
     out[b]=Math.min(255,Math.round(dk/16*255)); out[b+1]=s<0?0:Math.min(255,Math.round(Math.log10(1+A[s])/6.5*255));
     out[b+2]=s<0?255:Math.round(255*Math.sqrt(Math.min(Math.max(z[i]-z[s],0)/600,1)));
@@ -9853,7 +9938,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
   root.onmessage=e=>{ const q=e.data, o=carve(q.level,q.row,q.col,q.inp,q.par,q.opt), px=pack(o);
     root.postMessage({id:q.id,px,d:o.d,A:o.A,rec:o.rec},[px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
 }
-const api={pack,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={pack,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);
@@ -10232,7 +10317,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0050';
+const DATA_V='20261231-0158';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -13744,7 +13829,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-334';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-335';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -13987,6 +14072,20 @@ function _layTile(w,t,a){
   const win=TectonicCarve.tileWin(t.L,t.r,t.c); w.rt.viewport.set(0,0,w.W,w.H); renderer.setRenderTarget(w.rt);
   for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value=a; _layMesh.material=m; renderer.render(_layScene,_flatCam); }
 }
+/* THE HAND-OVER (3.35). After a move in time the carried ground lies under the
+   window, as fine as it was when it was cut. Laid as they came, the coarse
+   tiles covered it first: ridges twice too broad for a second or two, then the
+   fine ones. So the new ground waits, and comes in whole once every tile the
+   view needs is there, unless the view has moved off the carried piece, that
+   piece is faint with age, or six seconds have gone. */
+const _hold={key:'',done:'',C:new THREE.Vector3(),px:0,at:0};
+function _pyrHold(v,now){
+  if(_hold.done===_pyr.key)return false;
+  if(_hold.key!==_pyr.key){_hold.key=_pyr.key;_hold.C.copy(v.C);_hold.px=v.px;_hold.at=now;}
+  const K=liteMat.uniforms.uCarK.value, there=_pyr.fresh===_pyr.key&&_pyr.left===0;
+  if(!there&&_mo.car.length&&Math.max(K.x,K.y)>0.45&&now-_hold.at<6000&&_hold.C.distanceTo(v.C)<0.25*(v.x1-v.x0)&&v.px<_hold.px*1.35&&v.px>_hold.px*0.65)return true;
+  _hold.done=_pyr.key; for(const t of _pyr.tiles.values())if(t.img){t.a=0;t.born=now;} _pyr.dirty=true; return false;
+}
 /* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
@@ -13996,7 +14095,7 @@ function pyrWindow(){
   const v=pyrView(); if(!v)return; _pyr.view=v;
   if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
   const now=performance.now(), wk=_pyr.key+'|'+_picKey();
-  const live=_pyr.key===pyrKey();                     // the tiles are of the age on screen; between two ages the window is sheets alone
+  const live=_pyr.key===pyrKey()&&!_pyrHold(v,now);                     // the tiles are of the age on screen; between two ages the window is sheets alone
   let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.8||v.px>w.px*1.5;
   if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
   if(whole){
@@ -14018,7 +14117,7 @@ function pyrWindow(){
     const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      if(live)for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
       _pyr.laid++; _pyr.winLive=false;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
@@ -14656,7 +14755,7 @@ function loop(now,force){
     const ZF=3.05, ZN=1.05;
     const near=Math.min(1,Math.max(0,(ZF-state.zoom)/(ZF-ZN)));
     const lean=Math.min(1,state.gtilt/45);
-    const exag=15.0*near*(0.40+0.60*lean);
+    const exag=(15.0-10.5*near*near)*near*(0.40+0.60*lean);     // 15 times from afar, 4.5 close in, where the carved ground has slopes of its own (3.35)
     mat.uniforms.uDisp.value=exag/6371000.0;
     /* The shells have to clear the mountains. Clouds sat at 1.014 and the
        atmosphere at 1.03; a 15x Everest reaches 1.019, so peaks would have
