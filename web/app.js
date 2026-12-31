@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1828';
+const DATA_V='20261231-1830';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4941,7 +4941,7 @@ function perfHud(now){
   _phPrev=now;
   if(_phN<30)return;
   if(!_phEl){_phEl=document.createElement('div');_phEl.id='perfhud';
-    _phEl.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;font:10px/1.5 ui-monospace,monospace;color:#8fd18f;background:rgba(10,14,18,.72);padding:5px 8px;border-radius:6px;cursor:pointer;white-space:pre'; _phEl.onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(_phLast).then(()=>{_phEl.style.color='#fff';setTimeout(()=>_phEl.style.color='#8fd18f',400);}).catch(()=>{}); };
+    _phEl.style.cssText='position:fixed;left:8px;bottom:112px;z-index:99;font:10px/1.5 ui-monospace,monospace;color:#8fd18f;background:rgba(10,14,18,.72);padding:5px 8px;border-radius:6px;cursor:pointer;white-space:pre'; _phEl.onclick=()=>{ if(navigator.clipboard)navigator.clipboard.writeText(_phLast).then(()=>{_phEl.style.color='#fff';setTimeout(()=>_phEl.style.color='#8fd18f',400);}).catch(()=>{}); };
     document.body.appendChild(_phEl);}
   const ms=_phSum/_phN;
   const txt='frame '+ms.toFixed(1)+' ms ('+(1000/ms).toFixed(0)+' fps)  worst '+_phMax.toFixed(0)+' ms'+
