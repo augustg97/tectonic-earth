@@ -902,6 +902,19 @@ The shelf colour and the lake margins change only below 2.4 km a pixel, so the w
 
 The world sheets are baked without carving, and storms are not in them, so none was baked again.
 
+### 5.31 Sand, coastlines, fresh water to scale, and Madagascar (3.36, 2026-12-31)
+
+**Why.** August asked for better deserts, for coasts that are not flat and smooth, for lakes and rivers to scale, for lakes that do not run into the sea, for strips of land offshore that look like islands, and for Madagascar's name. All of it is in `FRAG` except where noted, and all 251 world sheets were baked again.
+
+- *Sand.* `ergToday` places the 27 sand seas of today; older ages take theirs from dryness, low relief and a noise. Sand stops at mountain feet (`se`, a gate on slope), buries gullies and dry beds, grades from cream to orange toward its rim (`rim`, `iron`) and trails off downwind. From orbit a sand sea is smooth: Sentinel-2 at 1 km shows dunes at about 2% of tone, so dune lines are faint from afar and strengthen below 1 km a pixel (`near`, `duneC`).
+- *Old dry ground* no longer changes tone in steps along plate edges, and its fine octaves are each turned (`TR`), which took out a corrugation.
+- *The coast line.* The baked distance (§5.16) is smooth over 15 km. `shoreRough()` adds six octaves from 54 km down, each turned: narrow inlets where rock meets the sea, long bays and barrier islands where sand does. `mouthKm()` opens estuaries or builds deltas at mapped river mouths. Capes and gulfs of 100 and 50 km bend the older coasts (`crO` is 0 today, whose coast is surveyed). `gShoreKm` is divided by the gradient of the roughened field, or beaches would be several times too wide in inlets.
+- *Strips into islands.* Where the heights keep narrow land that the coast line puts at sea, the map's cells left an unbroken ribbon at one distance from the shore, or a row of beads. It is broken by gaps every 40 to 120 km and the lowest scraps go under.
+- *Lakes and the sea.* The lake maps of old ages hold a band of false lakes along many shores. A lake within about 20 km of the sea is cleared, by the baked distance in the lakes' own texture.
+- *Fresh water to scale.* River half widths are `0.065*2^(1.5*size)` km: 130 m across for the least drawn, 350 m for a Rhine, a kilometre for a Mississippi, 3 for an Amazon. They had stood at four times that. Today's lake outlines ran 3 km wide on every side, since a 10 km cell that a lake touches is all lake; they are trimmed and their stepped corners cut. Fjords and drowned valleys follow the same rule, are drawn today only where it is cold enough, and not at all on Britain and Ireland, whose firths are on the survey.
+- *The timeline in motion* (`LFRAG`). The carried ground holds what the close ground has over the world picture. Where one said land and the other sea, that difference was a glowing orange fringe on dry shores; it is left out, and old surf no longer rides out to sea.
+- *Madagascar* (`features.py`, `biota.py`, `feature_art.py`): named from 88 Ma, when it left India, to today, with its own life cards. The label was spliced into the shipped `labels.json`, since a full rebuild also nudges fifteen others.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1864,6 +1877,14 @@ A crust-bound noise jumps at every plate edge. As a tone it was hidden by the se
 
 The step directions `Eax` and `Nax` in `FRAG` point west and south on the globe, whatever their names say, and the base light comes from the north-east. Slopes from outside (the carving's) need both signs turned, or ridges are lit from the wrong side and read as valleys.
 
+### 7.111 A global that a later pass sets is only its default earlier
+
+`gPxKm`, the size of a pixel, is set after the height is final. The coast line is drawn before that and read the default, 10 km, so its finest octave never ran at any zoom and nothing complained. The same goes for `gShoreSd`: `shoreZ()` runs only within 220 m of sea level, so on a steep coast it still holds 1000 and any rule built on it does nothing there. Before relying on such a value, draw it (`?shdbg=1`).
+
+### 7.112 Noise octaves on one lattice line up
+
+Value noise at 1, 2, 4 times one frequency on the same axes puts every octave's cell walls on the first one's, and dry ground came out corrugated. Turn each octave by a matrix (`TR`).
+
 ## 8. Sources
 
 | role | source |
@@ -1883,6 +1904,7 @@ The step directions `Eax` and `Nax` in `FRAG` point west and south on the globe,
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
 | Real ridge spacing and slope | Copernicus DEM GLO-90, six ranges, used only to fit and check the carving; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
 | Storm size | Chavas, Lin, Dong & Lin (2016), *J. Climate* 29; Lu & Chavas (2022), arXiv 2108.08496; Stansfield & Reed (2021), *JGR Atmospheres* 126; Wang, Chavas & Schenkel (2025), *PNAS*; day length: Mitchell & Kirscher (2023), *Nature Geoscience* 16 |
+| Sand from orbit | Sentinel-2 composites of the real-ground places above, averaged to 1 km, for the tone, grading and edges of sand seas |
 | Today's coastline and shelf | Natural Earth 1:10m land, minor islands and 200 m isobath; public domain; rasterised in `build/present_coast.png` and `present_shelf.png` |
 | Illustrations | PhyloPic — CC0, Public Domain Mark or CC-BY only; contributors credited individually |
 | Software | pyGPlates / GPlates; three.js + GLSL |
