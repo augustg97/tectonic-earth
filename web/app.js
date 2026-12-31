@@ -4023,6 +4023,7 @@ function _pyrDrop(t){ _ghostDrop(t); if(t.img){_stack.free.push(t.img); t.img=0;
 function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_parDrop(t);} r.tiles.clear(); if(r.low)_lows.push(r.low); if(r.T)_mv.pool.push(r.T.rt); if(r.fwd)_mv.pool.push(r.fwd); r.low=r.T=r.fwd=null; }
 /* Everything goes: the graphics card has lost it. */
 function pyrLost(){
+  _pyr.flight=Math.max(0,_pyr.flight-_pyr.reads.length);      // those will never come back, and counted for good they stopped the cutting (3.44)
   _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
   for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true; for(const m of MINIS.values())m.tex=null;
 }
@@ -4112,6 +4113,7 @@ function _batchRun(){
       if(g.px){g.i=C.length;C.push(g);} } q.g=g; }
   /* never a land tile without its ground: it waits for the next frame (3.42.2) */
   if(CARVE_ON)for(let i=D.length-1;i>=0;i--){ const q=D[i]; if(q.g.i<0&&!q.plain&&!q.t.sea&&!q.g.t.sea){ if(q.page!==q.t.img)_stack.free.push(q.page); D.splice(i,1); _pyr.bare=(_pyr.bare||0)+1; } }
+  u.uFloor.value.w=_floorTex?1:0;
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
@@ -4904,10 +4906,10 @@ function _fineOf(t){
 }
 function _fineReady(t){
   const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return false;
-  for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id);
+  for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id); if(e&&e.bad&&now-e.when>30000){F.on.delete(s.id);e=null;}
     if(!e){ if(!F.free.length){ let o=null; for(const [id,x] of F.on)if(x.ok&&(!o||x.used<F.on.get(o).used))o=id; if(!o||now-F.on.get(o).used<400){all=false;continue;} F.free.push(F.on.get(o).at); F.on.delete(o); }
       e={ok:false,bad:false,at:F.free.pop(),used:now}; F.on.set(s.id,e); const cut=(b,x)=>createImageBitmap(b,x,0,FINE_W,FINE_W,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'}), me=e;
-      F.fly++; fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;}).finally(()=>{F.fly--;}); }
+      F.fly++; fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;me.when=performance.now();F.free.push(me.at);}).finally(()=>{F.fly--;}); }      // a sheet that failed gives its place back and is asked for again after a while (3.44)
     e.used=now; if(!e.ok&&!e.bad)all=false; }
   return all;
 }

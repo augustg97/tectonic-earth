@@ -687,7 +687,7 @@ uniform sampler2D uNz;
 /* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
    ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
    pieces themselves are laid by GRFRAG, once per view. README 5.27. */
-uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit
+uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit, w whether its maps are here
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
 float gFl=0.0; vec2 gFlS=vec2(0.0);
 float gRugG=0.0;           // how rugged the country is, from main()
@@ -6370,7 +6370,7 @@ void main(){
        floor slopes, laid by GRFRAG: today's own relief wherever the crust still
        exists, pieces of real floor of the same kind where it is gone. It takes the
        place of every ridge and canyon drawn by formula above. README 5.38. */
-    if(gPl>0.0 && uFloor.x>0.0 && uSchem<0.5){
+    if(gPl>0.0 && uFloor.x>0.0 && uFloor.w>0.5 && uSchem<0.5){
       gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
       vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
       nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
