@@ -33,3 +33,11 @@ vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
 }
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}

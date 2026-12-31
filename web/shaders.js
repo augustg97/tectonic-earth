@@ -424,6 +424,14 @@ vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
 }
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}
 
 /* Since 3.40 the offsets are found, not assumed: dispA holds, for the moment
    shown, the way back to this crust's place at the younger keyframe and on to
@@ -1061,7 +1069,7 @@ float trenchDz(vec2 uv, float z){
   return gTrW*(smoothstep(-2000.0,-3400.0,z)*amp*(rise-trough)*(1.0-smoothstep(215.0,245.0,sr)) + arc);
 }
 float baseElev(vec2 uv){
-  float z=mix(decElev(texture2D(elevA,wA(uv)).r), decElev(texture2D(elevB,wB(uv)).r), mixf);
+  float z=shoreMix(decElev(texture2D(elevA,wA(uv)).r), decElev(texture2D(elevB,wB(uv)).r), mixf);
   if(gTrW>0.001) z+=trenchDz(uv, z);
   return z;
 }
@@ -7266,6 +7274,14 @@ vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
 }
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}
 
 /* MAGNIFIED SHEETS ARE RESAMPLED BICUBICALLY (3.16). A stepped-down GPU
    draws the 4096 sheets from a quarter texel per pixel, so mid zoom showed a
@@ -7334,7 +7350,7 @@ void main(){
   }
   vec2 ua=uv, ub=uv;
   if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,uv)*uPair; if(mvShare>=0.0) gMx=mix(gMx,mvShare,uPair); ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
-  float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
+  float h=shoreMix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel
   vec4 cA=vec4(0.0), cB=vec4(0.0);
@@ -7435,6 +7451,14 @@ vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
 }
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}
 
 float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 void main(){
@@ -7443,7 +7467,7 @@ void main(){
   if(uDisp>0.0 && uMapProj<0.5){
     vec2 ua=uv, ub=uv;
     if(uWarp>0.5){ vec4 v=mvWay(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
-    float z=mix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
+    float z=shoreMix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
     p+=normal*z*uDisp;
   }
   vec4 vp=modelViewMatrix*vec4(p,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;
@@ -8312,6 +8336,14 @@ vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
 }
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}
 
 vec3 vAt(vec2 q){                               // the baked drift, in space
   vec3 d=texture2D(drift,q).rgb, p=mvDir(q);
@@ -8656,6 +8688,14 @@ vec4 mvWay(sampler2D t, vec2 q){
 vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
   o.x-=floor(o.x+0.5); return o;
+}
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one

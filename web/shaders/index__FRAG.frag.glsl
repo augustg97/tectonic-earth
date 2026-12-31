@@ -932,7 +932,7 @@ float trenchDz(vec2 uv, float z){
   return gTrW*(smoothstep(-2000.0,-3400.0,z)*amp*(rise-trough)*(1.0-smoothstep(215.0,245.0,sr)) + arc);
 }
 float baseElev(vec2 uv){
-  float z=mix(decElev(texture2D(elevA,wA(uv)).r), decElev(texture2D(elevB,wB(uv)).r), mixf);
+  float z=shoreMix(decElev(texture2D(elevA,wA(uv)).r), decElev(texture2D(elevB,wB(uv)).r), mixf);
   if(gTrW>0.001) z+=trenchDz(uv, z);
   return z;
 }

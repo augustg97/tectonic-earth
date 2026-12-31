@@ -9,7 +9,7 @@ void main(){
   if(uDisp>0.0 && uMapProj<0.5){
     vec2 ua=uv, ub=uv;
     if(uWarp>0.5){ vec4 v=mvWay(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
-    float z=mix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
+    float z=shoreMix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
     p+=normal*z*uDisp;
   }
   vec4 vp=modelViewMatrix*vec4(p,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;
