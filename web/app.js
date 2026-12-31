@@ -3883,7 +3883,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-334';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-335';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -4795,7 +4795,7 @@ function loop(now,force){
     const ZF=3.05, ZN=1.05;
     const near=Math.min(1,Math.max(0,(ZF-state.zoom)/(ZF-ZN)));
     const lean=Math.min(1,state.gtilt/45);
-    const exag=15.0*near*(0.40+0.60*lean);
+    const exag=(15.0-10.5*near*near)*near*(0.40+0.60*lean);     // 15 times from afar, 4.5 close in, where the carved ground has slopes of its own (3.35)
     mat.uniforms.uDisp.value=exag/6371000.0;
     /* The shells have to clear the mountains. Clouds sat at 1.014 and the
        atmosphere at 1.03; a 15x Everest reaches 1.019, so peaks would have

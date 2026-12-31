@@ -96,10 +96,25 @@ const RIV=1500;                       // water that makes a river, in km2 of wel
    mapped river is handed down to the finer tiles: the Rio Grande is a small
    river through dry country and was lost when only the great ones were. */
 const carries=s=>3200*Math.pow(7,Math.max(s,0));
-const P={K:[0.030,0.030,0.030,0.030], m:0.5, it:[24,9,7,6], noise:[1.2,1.5,1.7,1.9], lift:0.10, up:0.05, creep:0.16};
+/* TO SCALE (3.35). These numbers were fitted to the Copernicus heights of six
+   ranges (build/carve_scale.py): for each size of tile, how steep the ground is
+   at every width of ridge from 1.2 to 80 km. Before, ridges 10 to 40 km apart
+   were up to 1.7 times too tall and those 1 to 5 km apart a quarter to two
+   thirds as steep as real ones. K cutting, up the uplift that keeps slopes
+   steep, lift the hold on the map's own shape, creep the rounding of crests,
+   un and kn how unevenly the land rises and resists: even ground cuts into
+   long parallel combs, uneven ground into the short crooked ridges real ranges have. */
+const P={K:[0.022,0.027,0.050,0.050], it:[24,9,7,6], noise:[0.10,0.20,0.25,0.30], lift:[0.20,0.10,0.10,0.10],
+         up:[0.035,0.065,0.090,0.080], creep:[0.24,0.10,0.08,0.08], un:[2,3,3,3], kn:[1.5,1.5,1.5,1.5]};
+/* The relief a 5 km stretch of ground has, metres, from what a 10 km map shows
+   there: its height over the water and how much heights spread within 12 km.
+   Fitted to 10,000 places in the same six ranges (correlation 0.84). Near a
+   coast and on a plain it falls to nearly nothing, so narrow land keeps its
+   plains and its hills stay hills. */
+const reliefOf=(h,sd)=>{ const T=0.64*Math.pow(h+20,0.485)*Math.pow(sd+8,0.606); return T*T/(T+60)/Math.sqrt(1+T*T/1.7e6); };
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
-   relief there is to cut, noise. par: {out of the parent, level, row, col}.
+   shader's own guess at the relief (unused since 3.35), noise. par: {out of the parent, level, row, col}.
    Returns {z, A} as well as the picture channels, for the children. */
 function carve(level,row,col,inp,par,opt){
   const o=Object.assign({},P,opt||{}), L=level-1, km=cellKm(level), half=NN*4;
@@ -111,8 +126,8 @@ function carve(level,row,col,inp,par,opt){
   for(let y=0;y<N;y++){ const lat=(W.v+(y+0.5)/N*W.dv-0.5)*Math.PI; wx[y]=Math.max(0.2,KMU*Math.cos(lat)/(nc*CORE)/km); }
   const cellA=km*km;
   for(let i=0;i<NN;i++){
-    const zi=inp[i*4], rain=inp[i*4+2], lake=inp[i*4+3], rel=Math.min(inp[half+i*4+2],2200);
-    zt[i]=zi; lr[i]=Math.max(rel,0);
+    const zi=inp[i*4], rain=inp[i*4+2], lake=inp[i*4+3], zp0=Math.max(zi,0);
+    zt[i]=zi; z[i]=zp0; A[i]=zp0*zp0;
     if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;       // a lake keeps its level and passes its water on
     run[i]=cellA*wx[(i/N)|0]*(0.05+1.6*Math.max(rain,0));
     /* Dry mountains are as cut up as wet ones: the rain is rare, but nothing
@@ -121,6 +136,15 @@ function carve(level,row,col,inp,par,opt){
     const rw=0.05+1.6*Math.max(rain,0);
     K[i]=o.K[L]*(1.35-0.7*inp[i*4+1])*Math.sqrt(Math.max(rw,0.34+0.75*rw)/rw);
   }
+  /* How much relief this ground has, and how unevenly it rises and resists: ns
+     is the input noise less its own broad swells, which would only add hills
+     the map does not have. */
+  const ns=F(), un=F();
+  { const r=Math.max(1,Math.round(8.2/km)); blur(z,r,t1,lo); blur(A,r,t1,ltz);
+    for(let i=0;i<NN;i++){ lr[i]=reliefOf(z[i],Math.sqrt(Math.max(ltz[i]-lo[i]*lo[i],0))); un[i]=inp[half+i*4+3]; }
+    blur(un,par?6:4,t1,ltz); for(let i=0;i<NN;i++)ns[i]=un[i]-ltz[i];
+    for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const i=y*N+x, j=Math.max(0,y-7)*N+Math.min(N-1,x+11);
+      K[i]*=Math.exp(5*o.kn[L]*ns[j]); un[i]=Math.max(0,1+5*o.un[L]*ns[i]); } }
   // the starting surface: the parent's ground, or the map's own, roughened
   let pz=null;
   if(par){
@@ -130,9 +154,8 @@ function carve(level,row,col,inp,par,opt){
         pz[y*N+x]=(par.d[b]*(1-fx)+par.d[b+1]*fx)*(1-fy)+(par.d[b+N]*(1-fx)+par.d[b+N+1]*fx)*fy; } }
   }
   for(let i=0;i<NN;i++){
-    const ns=inp[half+i*4+3], amp=(6+0.16*lr[i])*o.noise[L]*(km/4.886);
     if(fix[i]||hold[i]){z[i]=zt[i]; continue;}
-    z[i]=Math.max(zt[i]+(pz?pz[i]:0)+ns*amp*2.2, Math.min(zt[i],0.5));
+    z[i]=Math.max(zt[i]+(pz?pz[i]:0)+ns[i]*lr[i]*o.noise[L], Math.min(zt[i],0.5));
     // the mapped rivers have already cut their beds
     const rd=inp[half+i*4], rs=inp[half+i*4+1];
     if(!pz&&rd<26){ const g=1-rd/26, h=Math.max(0,1-rd/8); z[i]-=Math.min((14+16*rs)*g*g+(16+18*rs)*h,0.7*zt[i]); }
@@ -188,7 +211,7 @@ function carve(level,row,col,inp,par,opt){
     const last=it===its-1;
     blur(z,R,t1,lo);
     for(let i=0;i<NN;i++){ if(fix[i]||hold[i])continue;
-      const u=o.lift*(ltz[i]-lo[i])+o.up*lr[i]*(km/4.886); z[i]+=u>-20?u:-20;
+      const u=o.lift[L]*(ltz[i]-lo[i])+o.up[L]*lr[i]*un[i]; z[i]+=u>-20?u:-20;
       // silt: a hollow the water has to fill is filled most of the way
       const f=S.fz[i]; if(f>z[i]&&!(corr&&corr[i]))z[i]+=0.6*(f-z[i]);
     }
@@ -196,16 +219,16 @@ function carve(level,row,col,inp,par,opt){
     if(corr)for(let q=n-1;q>=0;q--){ const i=order[q], r=rec[i]; if(r!==i&&corr[i]&&corr[r]&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }   // the river has sawn through its humps
     for(let q=0;q<n;q++){ const i=order[q], r=rec[i]; if(r===i||hold[i])continue;
       const f=K[i]*Math.sqrt(A[i])*4.886/(dst[i]*km), zn=(z[i]+f*z[r])/(1+f); if(zn<z[i])z[i]=zn; }
-    const c=o.creep; t1.set(z);
+    const c=o.creep[L]; t1.set(z);
     for(let y=1;y<N-1;y++)for(let x=1;x<N-1;x++){ const i=y*N+x; if(fix[i]||hold[i])continue; z[i]=t1[i]+c*(0.25*(t1[i-1]+t1[i+1]+t1[i-N]+t1[i+N])-t1[i]); }
   }
   n=route(z,fix,wx,S,corr); gather();
-  const d=F(); for(let i=0;i<NN;i++)d[i]=fix[i]===1?0:z[i]-zt[i];
+  for(let q=n-1;q>=0;q--){ const i=S.order[q], r=S.rec[i]; if(r!==i&&A[i]>RIV&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }   // the last rounding of the crests put lips in the river beds
+  const d=F(); for(let i=0;i<NN;i++){ if(fix[i]!==1&&z[i]<0.5)z[i]=Math.min(0.5,Math.max(zt[i],0.05)); d[i]=fix[i]===1?0:z[i]-zt[i]; }   // no valley is cut below the sea
   return {level,row,col,z,zt,d,A,rec:S.rec,order:S.order,n,fix,hold,fz:S.fz,wx,km,inp};
 }
 /* THE PICTURE CHANNELS: three RGBA planes of N x N, alpha full.
-   0  slope of the cut ground less the map's own, east and north, and its
-      height less the map's: signed square roots over 1 m/m and 1500 m
+   0  slope of the cut ground, east and north, and its height less the map's: signed square roots over 1 m/m and 1500 m
    1  the nearest river that carries RIV or more: km to it (over 16), its
       water (log10 over 6.5), and how far this ground stands above it (root over 600 m)
    2  the water of this cell's own channel (as above), how far it stands
@@ -228,9 +251,9 @@ function pack(o){
   for(let i=0;i<NN;i++)wt[i]=fix[i]===1?0:Math.log10(1+A[i])/6.5;
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
     const i=y*N+x, xl=x>0?i-1:i, xr=x<N-1?i+1:i, yl=y>0?i-N:i, yr=y<N-1?i+N:i, ie=1/((xr-xl)*wx[y]*m), iN=1/(((yr-yl)/N)*m);
-    const e=(z[xr]-z[xl])*ie, nn=(z[yr]-z[yl])*iN, e0=(zt[xr]-zt[xl])*ie, n0=(zt[yr]-zt[yl])*iN;
+    const e=(z[xr]-z[xl])*ie, nn=(z[yr]-z[yl])*iN;
     const wet=fix[i]===1||o.hold[i]===1, a=i*4, b=a+NN*4, c=b+NN*4;
-    out[a]=wet?128:sg(e-e0,1); out[a+1]=wet?128:sg(nn-n0,1); out[a+2]=wet?128:sg(z[i]-zt[i],1500);
+    out[a]=wet?128:sg(e,1); out[a+1]=wet?128:sg(nn,1); out[a+2]=wet?128:sg(z[i]-zt[i],1500);
     const s=src[i], dk=s<0?16:Math.sqrt(dd[i])*km;
     out[b]=Math.min(255,Math.round(dk/16*255)); out[b+1]=s<0?0:Math.min(255,Math.round(Math.log10(1+A[s])/6.5*255));
     out[b+2]=s<0?255:Math.round(255*Math.sqrt(Math.min(Math.max(z[i]-z[s],0)/600,1)));
@@ -244,7 +267,7 @@ if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
   root.onmessage=e=>{ const q=e.data, o=carve(q.level,q.row,q.col,q.inp,q.par,q.opt), px=pack(o);
     root.postMessage({id:q.id,px,d:o.d,A:o.A,rec:o.rec},[px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
 }
-const api={pack,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={pack,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);

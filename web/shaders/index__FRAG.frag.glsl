@@ -3173,16 +3173,25 @@ void main(){
      bare rock and the treeline follow the spurs and valleys; its SLOPE is kept
      apart and joins the normal where the normal is built, because the ice
      sheet decided further down has to be able to take it back off. */
-  float gEroE=0.0, gEroN=0.0;
+  float gEroE=0.0, gEroN=0.0, gCvB=0.0, gPxKm0=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));
   gEroOwn=0.0; gEroD=0.0;
   carveAt(uv);
   if(gCv>0.0 && z>=wl){
     /* CARVED GROUND (3.31) stands where the drawn-in gullies stood. */
     float hc=cvS(gCv0.b,1500.0)*gCv*uCarveK.y;
     hc=max(hc,-(z-wl)*0.85); z+=hc; gEroH=hc; gEroA=600.0;
-    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*14.0*uCarveK.x;
+    /* ONE SCALE OF LIGHT (3.35). The slope is the whole slope of the ground, a
+       range's flank and its smallest ridge alike, and close in it alone is lit:
+       gCvB hands over from the broad hillshade above, which tilts a 47 km slope
+       some 150 times and so drew every range as a few huge folds. Real ground is
+       steepest at its smallest ridges, so the finer the picture the less the
+       light has to help: 14 times the true slope at 5 km a pixel, 5 at half a
+       kilometre. Eax and Nax point west and south on the map, hence the signs:
+       the two lights had stood on opposite sides of every ridge. */
+    float fk=clamp(log2(4.9/max(gPxKm0,0.3))/3.0,0.0,1.0);
+    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*mix(14.0,5.0,fk)*uCarveK.x;
     gc/=sqrt(1.0+0.35*dot(gc,gc));
-    gEroE=gc.x*300.0; gEroN=gc.y*300.0; gEroOwn=gCv;
+    gEroE=-gc.x*300.0; gEroN=-gc.y*300.0; gEroOwn=gCv; gCvB=gCv*mix(0.35,1.0,smoothstep(0.0,0.67,fk));
   }
   if(z>=wl && uEroK.x>0.0 && gCv<0.98){
     float zb=baseElev(uv);
@@ -4686,6 +4695,7 @@ void main(){
     vec2 gSm=gMacD*(2.4/14.0+0.5)*mix(1.0,0.05,gIceDeep);
     gE=mix(gE, gSm.x, fIce); gN=mix(gN, gSm.y, fIce);
   }
+  gE*=1.0-gCvB*eroIce; gN*=1.0-gCvB*eroIce;
   vec3 nrm=normalize(vec3(-(gE+gEroE*eroIce), gN+gEroN*eroIce, vex));
   vec3 nrmS=normalize(vec3(-gE, gN, vex));   // without the erosion relief: the flank its gullies are cut into (the shadow term, below)
 
@@ -6249,19 +6259,20 @@ void main(){
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
     /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
-       shade: the steepest line of sight to the light over the next 24 km. The
-       heights are true and the sun is drawn low, as it is for a morning pass. */
+       shade: the steepest line of sight to the light over the next 8 km. The
+       heights are true and the sun stands 7 to 17 degrees up, as for an early
+       pass; it stood lower until 3.35, and whole ranges threw one shadow. */
     if(uGround.x>0.5){
-      vec2 su=normalize(Lh)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=1.7;
-      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.62; }
-      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.85*smoothstep(0.045,0.17,m));
+      vec2 su=normalize(vec2(-Lh.x,Lh.y))/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=0.8;
+      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.58; }
+      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.80*smoothstep(0.12,0.30,m));
     }
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
     col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
     col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
     col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
-    float rock=smoothstep(0.10,0.42,sl)*smoothstep(-20.0,90.0,tp);
+    float rock=smoothstep(mix(0.30,0.12,bare),mix(0.75,0.45,bare),sl)*smoothstep(-20.0,60.0,tp);   // forest holds on up to 35 degrees
     col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.15), k*rock*mix(0.38,0.22,bare)*(1.0-0.5*step(0.0,-T)));
   }
 
