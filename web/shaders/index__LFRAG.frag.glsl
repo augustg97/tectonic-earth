@@ -16,6 +16,8 @@ varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 /*@icefront*/
 /*@iceshare*/
+/*@newlook*/
+uniform vec2 uOld;       // which of the two sheets was baked before 3.42
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -80,8 +82,10 @@ void main(){
   vec4 cA=vec4(0.0), cB=vec4(0.0);
   if(uFull.x>0.004) cA=sheetTap(sheetA,ua,mag,uSheetPx);
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
-  if(uFull.x<0.996) cA=mix(sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)),cA,uFull.x);
-  if(uFull.y<0.996) cB=mix(sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)),cB,uFull.y);
+  if(uOld.x>0.5) cA.rgb=newLook(cA);
+  if(uOld.y>0.5) cB.rgb=newLook(cB);
+  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cA=mix(s,cA,uFull.x); }
+  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cB=mix(s,cB,uFull.y); }
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -99,10 +103,10 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); if(uOld.x>0.5)loA.rgb=newLook(loA); if(uOld.y>0.5)loB.rgb=newLook(loB); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996) loA=mix(texture2D(miniA,ua),loA,uFull.x);
-    if(uFull.y<0.996) loB=mix(texture2D(miniB,ub),loB,uFull.y);
+    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); s.rgb=newLook(s); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); s.rgb=newLook(s); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);

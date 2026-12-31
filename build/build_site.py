@@ -278,6 +278,12 @@ if os.path.isdir(isrc):
             raise SystemExit("build_site: the timeline preview is stale (above). Run "
                              "build_timeline_preview.py, bump IMAGERY_V. SKIP_AUDIT=1 overrides.")
     shutil.copytree(isrc, idst)
+    # the sea floor at one minute (3.42), in sheets of its own
+    _fd = os.path.join(SITE, "floor")
+    if os.path.isdir(_fd):
+        shutil.rmtree(_fd)
+    if os.path.isdir(os.path.join(WEB, "floor")):
+        shutil.copytree(os.path.join(WEB, "floor"), _fd)
     print(f"imagery: {len(os.listdir(idst))} files ({_prov['credit']})")
 
 # World sheets (WP-10, plan A3): optional, produced by bake_sheets.py. When

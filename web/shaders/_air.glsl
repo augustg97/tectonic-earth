@@ -53,7 +53,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -74,8 +74,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.016*pow(nh,240.0)+0.003*pow(nh,70.0), 0.005*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }

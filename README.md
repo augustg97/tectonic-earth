@@ -1136,6 +1136,22 @@ Verify the live `DATA_V` after every push.
 
 **The speed report.** `?perf=1` shows, and copies on a click, the machine as reported and as found, the workers, the ground still to come, how often it was begun, and the network. Ask for it first when one machine is slow and another is not.
 
+### 5.38 Measured colour, a real sea floor, lakes of many kinds (3.42, 2026-12-31)
+
+First of five releases from the thirteen-item list toward Google Earth (items 1, 2 and 9).
+
+**Colour is read, no longer chosen.** Over the same ground our land was darker and narrower in colour than Google Earth's: the eastern Sahara's median brightness 62 of 100 against 81. `build/ground_color.npz` holds 2,674 squares of 28 km in 179 places, each with our map's warmth and plant cover and the satellite's colour (ESA WorldCover's Sentinel-2 mean, through a curve that takes it to Google's picture). `build/ground_color.py` fits a table of six temperatures by seven covers to it, 68 to 76 % of the variance, and writes it into `FRAG` and `GRFRAG` as `GT`; `groundMean()` reads it. Our own colour's mean for such ground is taken out to the power 0.4, so what is left is how a place differs from its kind. Every age uses it, since it asks for warmth and cover, never for a place. The haze over land went from 0.055 to 0.034 and the sun's glint on the sea to a tenth.
+
+**The sea has its own ramp** (`oceanColour()`, under `uFloor.y`): one blue read off Google's pictures at known depths, pale on the shelf, near black in the trenches; greyer on a cold shelf; dark green in closed bays; green everywhere before the seas turned blue (`uSeaTint`).
+
+**The floor.** `build/sea_floor.py` turns the GEBCO 2024 grid into slopes to the east and north, with everything wider than 60 km taken out because our height maps hold that: `floor_e/_n.webp` at 4.9 km for the globe, and `web/floor/`, 124 sheets at one minute (1.8 km, 40 MB in all) fetched as the view nears them. They are laid where that crust is at the age on screen, as long as it exists (`_o` holds its age). Floor that has since gone down a trench gets pieces of real floor from `floorlib.webp` by kind: abyssal hills along the ridge, seamounts, fracture zones along the spreading direction, canyons on the shelf edge. All of it is made in the ground tiles (`GRFRAG`, `seaFloor()`), so it costs nothing in a frame.
+
+**Lakes.** Colour follows climate and setting, with two numbers of the lake's own: clear navy, jade from rock flour near ice, tan with silt, turquoise, algae, black, and salt pans with a white rim. `smallLakes()` adds one possible lake for each 26 km of crust where the climate and ground allow it (scoured cold plains, mountain hollows, dry pans, a few round craters); they show in close views.
+
+**The sheets are recoloured on the way.** The world sheets still hold the look of 3.39. `_newlook.glsl` turns their colours into the new ones (a quadratic fit over sheet and tile pairs, 11 of 255 left over at sea, 17 on land) in `LFRAG` and `AFRAG`. **When the sheets are baked again in the new look, remove `_newlook.glsl` and `uOld`,** or everything is converted twice.
+
+**Cost, on a Mac Studio at 2900x1500.** A pan across the Atlantic took 19 to 24 ms in the middle frame with 3.41.1 and 21 to 26 ms now; 95 % of frames were under 26 to 33 ms then and under 31 to 35 ms now.
+
 ---
 
 ## 7. Traps
@@ -2082,6 +2098,18 @@ In the Mac's hidden browser pane a page with one plain drawing of 3 ms a frame s
 
 If a cache's key changes when an optional input arrives, the work is thrown away once for each input. Wait for the set, then begin.
 
+### 7.130 The shelf-distance field stops at -24.9 km
+
+`uShelf`'s distance has a floor, and the whole open ocean sits on it. A band chosen as "beyond the shelf edge" without a lower limit takes in every ocean: canyon pieces covered the abyss like hair until the band was closed at both ends.
+
+### 7.131 After a lost context, a texture made from a closed bitmap comes back empty
+
+three.js uploads its textures again when the browser gives the context back. A bitmap closed after its first upload has nothing left to give, and the slope maps came back as zeros, which read as the steepest slope there is: dark ragged patches over the sea. Drop such textures in `webglcontextlost` and load them again in `webglcontextrestored`. Test with `WEBGL_lose_context`.
+
+### 7.132 Fine grain needs the level of detail of the thing it is laid on
+
+The library grain was faded by the level of detail of the tile (`uLod`) while its own maps are 3 levels finer, so it never appeared in close views and the sharp sheets looked soft. Use the level of the map that is read (`uFlod`).
+
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 
 ## 8. Sources
@@ -2101,6 +2129,8 @@ If a cache's key changes when an optional input arrives, the work is thrown away
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
+| Sea floor, today's crust | GEBCO Compilation Group (2024), GEBCO 2024 Grid, doi:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f; public domain; read from the open copy on source.coop; slopes in `web/imagery/floor_*.webp` and `web/floor/` |
+| Ground colour | ESA WorldCover Sentinel-2 composite 2021, 179 places averaged over squares of 28 km, in `build/ground_color.npz`; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0. The display curve was matched to Google Earth pictures by eye and by 17 samples; no such picture is shipped |
 | Real ice | Sentinel-2 L2A scenes 2022-2023 from the open sentinel-cogs bucket on AWS, sixteen pieces; contains modified Copernicus Sentinel data [2022-2023]; scenes in `web/imagery/ice.json` |
 | Real ridge spacing and slope | Copernicus DEM GLO-90, six ranges, used only to fit and check the carving; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
 | Storm size | Chavas, Lin, Dong & Lin (2016), *J. Climate* 29; Lu & Chavas (2022), arXiv 2108.08496; Stansfield & Reed (2021), *JGR Atmospheres* 126; Wang, Chavas & Schenkel (2025), *PNAS*; day length: Mitchell & Kirscher (2023), *Nature Geoscience* 16 |
