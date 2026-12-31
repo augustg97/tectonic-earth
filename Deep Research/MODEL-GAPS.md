@@ -8528,3 +8528,11 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 
 - **Claimed:** plant cover as a share of the land, by age (`veg` in the climate table).
 - **Drawn:** where the openings lie. After the end-Permian extinction the wet lowlands show ragged openings of bare soil, 10 to 100 km across and more of them on high ground. The share follows the table; the places are noise tied to the crust. No map of Triassic openings exists.
+
+## Folds, river belts and flat land (3.43): what is claimed and what is drawn
+
+- **Claimed:** where a belt was folded, when, and which way its folds run, as far as the reconstruction's plates and shortening say; and that such a grain fades over some 400 Myr. Which country is flat is read from the height maps.
+- **Drawn in the style of the real thing:** every single ridge. Spacing, hard and soft bands and gaps follow today's ranges in kind. Today's Appalachians and Zagros run the right way; their ridges are not the real ones. Scroll bars, cut-off bends, levees, braids and creeks are placed by the distance from the mapped river and by noise. The river's own course is as uncertain as before.
+- **Layered rock is a guess by history:** country that lay long under a shallow sea in the last 600 Myr, in patches of noise whose seed was picked so that today's Colorado Plateau, Karoo and Siberian plateau have it. No rock map went into it; 3.44 is to bring one.
+- **Where fold directions disagree** (the Great Basin above all) the grain is left out. The real one has a clear grain of its own there, from stretching, and that is not modelled.
+

@@ -370,7 +370,7 @@ for _page in ("index.html", "ambient.html"):
         if not os.path.exists(os.path.join(SITE, _m.group(1))):
             _missing.append(f"{_page}: <script src={_m.group(1)}>")
 # ... and every per-keyframe field the app derives BY NAME from the timeline:
-# e/r/m as listed, and the nine siblings (app.js FIELD_KINDS) unless the entry
+# e/r/m as listed, and the ten siblings (app.js FIELD_KINDS) unless the entry
 # declares them absent ("no"). Five fut_XXXX_f and pre_1000_v 404'd on every
 # load of the live page for weeks before anyone looked at the network log.
 _tl = json.load(open(os.path.join(SITE, "timeline.json")))
@@ -381,7 +381,7 @@ for _m in _tl:
     for _k in ("e", "r", "m"):
         if not os.path.exists(os.path.join(SITE, "fields", _m[_k])):
             _missing.append(f"fields/{_m[_k]}")
-    for _k in "wdovptfqx":
+    for _k in "wdovptbfqx":
         if _k in (_m.get("no") or ""):
             continue
         if not os.path.exists(os.path.join(SITE, "fields", f"{_stem}_{_k}.webp")):

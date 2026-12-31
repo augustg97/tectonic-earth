@@ -7,23 +7,24 @@ layout(location=0) out vec4 oC; layout(location=1) out vec4 oL;
 uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag; uniform vec3 uCamP;
-varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;
+varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp;
 /*@motion*/
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 /* Ground that has been drawn out or sheared since its picture was taken would show it as combed streaks: how far the
-   piece is from its own shape (1 = kept), from the two surfaces' own metrics, and how much of it still counts. */
+   piece is from its own shape (1 = kept), from the two surfaces' own metrics, and how much of it still counts. The mesh's
+   corners judge it first (keptAt() in index__TVERT); this catches what is far gone between them. */
 float kept(vec3 a, vec3 p){
   vec3 ax=dFdx(a), ay=dFdy(a), px=dFdx(p), py=dFdy(p);
   float a1=dot(ax,ax), a2=dot(ax,ay), a3=dot(ay,ay), p1=dot(px,px), p2=dot(px,py), p3=dot(py,py), da=max(a1*a3-a2*a2,0.0), dp=max(p1*p3-p2*p2,1e-30);
   float dt=sqrt(da/dp), tr=(a1*p3-2.0*a2*p2+a3*p1)/dp;                  // the two stretches multiplied, and their squares added
-  return (1.0-smoothstep(1.10,1.55,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.6,2.8,max(dt,1.0/max(dt,1e-3))));
+  return (1.0-smoothstep(1.6,3.0,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(3.0,6.0,max(dt,1.0/max(dt,1e-3))));
 }
 void main(){
   vec2 q=vQ, ru=vRect.xy+q*vRect.zw; float w=uW, here=-1.0, ok=1.0;
   if(uMov>0.5){
     vec3 x=normalize(vP); vec2 un=mvUv(x), ua=un, ub=un; float gm=mixf;
     if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
-    vec4 at=mvRead(trc,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); w*=kept(ap,x);
+    vec4 at=mvRead(trc,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); w*=vKp*kept(ap,x);
     ru=mvUv(ap); float du=ru.x-vRect.x-0.5*vRect.z; du-=floor(du+0.5); q=vec2(du/vRect.z+0.5,(ru.y-vRect.y)/vRect.w);
     ok=step(0.5,at.w)*step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
     if(uStrict>0.0){ float h=shoreMix(decElev(texture2D(elevA,ua).r),decElev(texture2D(elevB,ub).r),gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }

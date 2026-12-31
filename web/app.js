@@ -31,7 +31,7 @@ const state={
   gtilt:0, head:0, spin:1, mapLon:0
 };
 let DATA={};   // timeline, boundaries, plates, hotspots, labels
-let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], ICI=[], TCI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
+let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], ICI=[], TCI=[], BMI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
 let WOLD=null, WOLD_TEX=null;         // present-day lakes minus the Holocene ones
 const MOTDATA=new Map();      // keyframe -> decoded motion pixels (CPU side)
 /* UNIFIED IMAGE+TEXTURE RESIDENCY (crash fix, 2026-07-30 evening).
@@ -81,7 +81,7 @@ const TEX_BUDGET=(MACHINE.mem<8?360:950)*1048576;
    FIELD_KINDS order put m/w/d/o ahead of v/p, so at playback speed the
    decode budget was spent before the motion model ever got a slot --
    measured 33-48% of playback frames with uWarp or uMat dark. */
-const KIND_PRIORITY=['e','r','v','p','i','w','d','o','m','t','f','q','x'];
+const KIND_PRIORITY=['e','r','v','p','i','w','d','o','m','t','b','f','q','x'];
 const _bmPending=new Map();   // kind+i -> in-flight decode promise
 /* Textures bound to the material in the last couple of frames are PINNED
    against eviction. Without this, a fast slider scrub floods the cache with
@@ -221,7 +221,7 @@ function ensureBitmap(kind,i,force){
 }
 function fieldImage(kind,i){
   if(_BITMAPS){const e=TEXCACHE.get(kind+i);return(e&&e.bm)||null;}
-  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
+  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
 }
 function getTex(kind,i){
   const key=kind+i;
@@ -231,7 +231,7 @@ function getTex(kind,i){
     if(!e||!e.bm)return null;             // not decoded into the window yet
     src=e.bm;
   }else{
-    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
+    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
     if(!src)return null;
     if(!e){e={bm:null,t:null,u:0,b:(src.width*src.height*8)||2097152};
       TEXCACHE.set(key,e);_texBytes+=e.b;}
@@ -277,7 +277,7 @@ function getTex(kind,i){
    the separate samplers had. Terrain shader: 20 units -> 16; check_shader.py
    counts them. */
 const STK_W=1024, STK_H=2048, STK_BYTES=STK_W*STK_H*4;
-const STK_BANDS={f:[[0,0]], t:[[0,512],[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024]]};   // _i, the ice map (3.28): 1024x1024, sea below land, full width (3.38)
+const STK_BANDS={f:[[0,0]], b:[[0,512]], t:[[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024]]};   // _i, the ice map (3.28): 1024x1024, sea below land, full width (3.38)
 let _stkZero=null; const _stkPos=new THREE.Vector2();
 function stackEntry(i){
   const key='s'+i; let e=TEXCACHE.get(key);
@@ -320,6 +320,7 @@ function bindStacks(u,SA,SB){
   u.stkA.value=SA.t; u.stkB.value=SB.t;
   const hA=SA.have, hB=SB.have, has=(k)=>hA.has(k)||hB.has(k);
   u.uTect.value=has('t')?1.0:0.0;
+  if(u.uStkMem)u.uStkMem.value=hA.has('b')?0:hB.has('b')?1:-1;   // what the crust remembers (3.43)
   u.uFore.value=has('f')?1.0:0.0;
   u.uFoldOn.value=has('q')?1.0:0.0;
   u.uDrainOn.value=(has('x')&&!_sq.has('nodrain'))?1.0:0.0;
@@ -385,7 +386,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2212';
+const DATA_V='20261231-2313';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -474,7 +475,7 @@ async function loadAll(){
    So the only genuinely new requirement is that the frames around the CURRENT
    age be there, which is what ensureFrames and the prefetch pump below do. */
 const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
-                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['f',()=>FRI],
+                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
 const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
@@ -1062,7 +1063,7 @@ function initGL(){
     plateA:{value:null},uMat:{value:0},
     uTect:{value:0},uFore:{value:0},uFoldOn:{value:0},uDrainOn:{value:0},
     // the small-field stack: _t, _f, _q, _x of a keyframe in ONE texture (stackFill)
-    stkA:{value:null},stkB:{value:null},uStkSel:{value:new THREE.Vector4(0,0,0,0)},uStkSelB:{value:new THREE.Vector2(0,0)},
+    stkA:{value:null},stkB:{value:null},uStkSel:{value:new THREE.Vector4(0,0,0,0)},uStkSelB:{value:new THREE.Vector2(0,0)},uStkMem:{value:-1},
     uPlateQ:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,1,0))},
     mixf:{value:0},uTemp:{value:-0.55},uVeg:{value:1},uGrass:{value:1},uIceT:{value:-30},
     uSeaT:{value:-14},uSchem:{value:0},uDetail:{value:1},
@@ -3854,7 +3855,7 @@ function groundKey(){
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,_picKey(),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
-          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
+          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,
           u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
@@ -3903,7 +3904,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-3421';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-3431';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -3940,7 +3941,7 @@ function pyrKey(){
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0)+(_floorTex?4:0),_mv.have[0]+2*_mv.have[1],
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
-          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
+          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }

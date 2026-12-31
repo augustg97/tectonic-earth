@@ -97,7 +97,7 @@ Build scripts use relative paths (`../web`, `../docs`), so the project directory
 
 ## 4. The shipped fields
 
-Ten textures per keyframe (138 MB for the timeline). Elevation is AVIF (§7.13); the rest are WebP. All are decoded and interpolated between the two bracketing keyframes in the shader, the interval ones (`_v`, `_p`) from the younger keyframe of the pair.
+Eleven textures per keyframe (149 MB for the timeline). Elevation is AVIF (§7.13); the rest are WebP. All are decoded and interpolated between the two bracketing keyframes in the shader, the interval ones (`_v`, `_p`) from the younger keyframe of the pair.
 
 | suffix | field | resolution | contents |
 |---|---|---|---|
@@ -113,6 +113,7 @@ Ten textures per keyframe (138 MB for the timeline). Elevation is AVIF (§7.13);
 | `_f` | foreland flexure | 1024×512 | R the moat in front of a mountain belt (0–620 m), G the forebulge beyond it (0–90 m) (`build_foreland.py`); B the **relief deficit**, 0–1: how much of the ridge-and-valley relief a real belt of that height carries the source never drew there, which the shader's erosion relief fills (`relief_deficit.py`, §5.10) |
 | `_x` | drainage coordinates | 512×256 | two potentials fitted to the downhill direction of the PaleoDEM smoothed to ~120 km, χ across the regional flow and ω along it (increasing upstream), one unit per 256 km, gated on plains with a regional slope of 0.2–1 m/km; the tilted plains patches of the atlas are sampled at (χ, ω) (`build_drainphase.py`, §5.10) |
 | `_q` | fold coordinates | 512×256 | two potentials fitted to the strike field, φ across strike and ψ along it, one unit per 256 km, 16-bit byte pairs in a lossless WebP; the orogen atlas is sampled at (φ, ψ) (`build_foldphase.py`, §5.10) |
+| `_b` | what the crust remembers | 512×256 | R how strong old folding still is, G/B its axis as a double angle, A flat-lying layered rock; each cell carried back on its plate through every older keyframe (`belt_memory.py`, §5.39) |
 
 Temperature is **not** shipped: it is a closed form of latitude, elevation and the era anomaly, so the shader recomputes it for free.
 
@@ -1168,6 +1169,26 @@ August found 3.42 slower everywhere: land popping while time runs, clouds fading
 
 **3.42.2, no bare squares.** Close views could show square patches in a flat pale or grey colour, with no valleys on them. They were tiles of the finest level drawn after their parent's ground had been let go (7.136). `_deepRoom()` gives up only a parent that nothing in this pass needs, `_pageFree()` leaves those parents their pages, and `_batchRun()` sends a land tile without ground back to wait. Where the workers fail altogether, ground is drawn uncut but in its own colours.
 
+### 5.39 Mountains with a grain, river country, flat land (3.43, 2026-12-31)
+
+Second of five releases from the list toward Google Earth (items 3, 4 and 6).
+
+**The crust remembers.** `_t` knows only the squeeze of its own keyframe, so the Appalachians of today, folded 300 Myr ago, had no grain at all. `build/belt_memory.py` carries every cell of an age back on its plate through all older keyframes and writes down what happened to it there: how strong the folding still is (it fades over 420 Myr), which way it runs, and how far the cell is flat-lying layered rock, which is country that lay long under a shallow sea. The result is the eleventh field, `_b`, for all 251 ages (11 MB). Where the direction swings from cell to cell the memory is weakened (7.138).
+
+**Ridges and steps are cut, so water runs round them.** In `carve.js` (and `carve.c`, line for line) folded ground is made of hard and soft bands along the remembered axis: hard bands stand up to 170 m proud and wear a tenth as fast. After the rivers have cut, layered rock is let down in steps of about 170 m (`ter`), never below its river.
+
+**Flat land is flat.** Relief within 5 km followed the height of the 10 km map everywhere. It is now held to 18 % where that map itself is level over 25 km and let go over the next steps. High plateaus behind a range get the relief of their own surface and not of their 4,500 m. Medians within 5 km, ours against Copernicus heights: Mississippi 5 m / 3, West Siberia 2 / 2, Amazon 2 / 3, Zagros 81 / 86, Himalaya 70 / 89, Appalachians 61 / 48, Tibet 68 / 51. The Altiplano was still 80 / 34 before folds on high plateaus were cut to less than half, and has not been measured since.
+
+**River country** (FRAG, "RIVER COUNTRY"). Up to 27 km on either side of a mapped river, where the land is flat: paler levees along the bank, darker back swamps, scroll bars and cut-off bends that follow the distance from the river, pale braided threads where little grows or a range stands behind, and tidal creeks near the sea. They taper out before the river map ends.
+
+**Rock you can see.** Layered rock shows its beds as colour bands along the contours, high dry plateaus are pale, and a few low country rocks stand out as small bare domes. Rock types proper come in 3.44.
+
+**Sand no longer lies on a plate seam.** A piece of ground is drawn from the two plates that weigh most there. Where three meet, the pair changes along a straight line, and a sand sea laid across it had square corners (50 and 60 Ma, since long before this release). Sand now thins out where the two weigh about the same.
+
+**A grid of dots, gone.** While time ran, land that was being crushed or drawn out came apart into a regular grid of dots, most plainly India from 55 to 40 Ma. Two causes. `mvRead()` told two plates apart by a fixed 76 km, which the far corner of a cell of the map reaches as soon as the ground is stretched by 1.4; the limit now follows the map's own spacing. And each pixel judged from its neighbours whether its ground was too far gone to show, so the verdict changed inside every cell; the corners of the tile's mesh judge it now (`keptAt()` in TVERT), and it runs smoothly between them. 3.42.2 has the same dots.
+
+**Speed,** Mac Studio at 2900x1500, against 3.42.2 in the same session: playback at 300 Ma 22 to 25 ms a frame in the middle (25 to 26 before), at 450 Ma 23 to 25 (24), from 60 Ma 22 to 28 (23); close views fill in 4.6 to 12 s for both, within 5 %, and the first view of a mountain range takes longest.
+
 ## 7. Traps
 
 ### 7.1 Shader traps — the black globe
@@ -2141,6 +2162,18 @@ Browsers under a company policy or a lockdown mode have no compiler: no WebAssem
 Tiles are asked for one by one and drawn together at the end of the frame. A tile of the finest level stands on its parent's ground, and up to 3.42.1 a parent could be let go in between, to make room for another: its children came out bare, as pale or grey squares, and stayed. The same rule could also starve a view for good: parents thrown out while they were being cut lost their ground on arrival and were asked for again, so half a view stayed coarse (463 of 850 tiles, 220 Ma at zoom 1.3). It takes more than 90 parents asked for in one frame, which a view at zoom 1.3 on a large window does and a short test at 1.16 did not. With `PYR_DEEP=16` typed into the page it shows at once. Room is now made only from what the pass has not asked for, and the batch refuses a land tile without ground.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
+
+### 7.137 A place blended from two plates has square corners where three meet
+
+Whatever is drawn from the two heaviest plates at a point changes pair along straight lines near a triple junction. Fine grain hides that, a large plain shape such as a sand sea shows it as a square corner. Let large shapes fade where the two weights are close.
+
+### 7.138 Stripes on a swinging axis draw fingerprints
+
+Bands across a direction field are only straight if the field is. In Nevada the remembered axis swings from 33 to -36 degrees within a few hundred km, and the ridges closed into rings. `belt_memory.py` measures how well the direction agrees with itself over two cells and forgets folds where it does not. Over four cells the same test also wiped out the Zagros, the Atlas and the Cape.
+
+### 7.139 A distance that tells plates apart must scale with the map
+
+`mvRead()` compares the four points round a place. Neighbours on the diagonal are 1.4 times as far apart to begin with, and a coarser map (weak machines use half the size) starts out past any fixed limit. A limit in kilometres turned stretched ground into a grid of cells. Test derivatives over more than one cell of the map they come from, or the cells show.
 
 ## 8. Sources
 

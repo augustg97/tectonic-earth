@@ -6,11 +6,11 @@ const C=require('../web/carve.js'), assert=require('assert');
 const N=C.N, NN=N*N, hash=(x,y)=>{const s=Math.sin(x*127.1+y*311.7)*43758.5453; return s-Math.floor(s);};
 const noise=(x,y)=>{const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,u=f*f*(3-2*f),v=g*g*(3-2*g);
   return (hash(i,j)*(1-u)+hash(i+1,j)*u)*(1-v)+(hash(i,j+1)*(1-u)+hash(i+1,j+1)*u)*v;};
-function inputs(level,r,c){
+function inputs(level,r,c){   // also stripes of folds, flat beds and dry ground (3.43)
   const w=C.tileWin(level,r,c), a=new Float32Array(NN*8);
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const i=(y*N+x)*4, X=(w.u+(x+0.5)/N*w.du)*40030, Y=(w.v+(y+0.5)/N*w.dv)*20015, dx=X-20400;
     a[i]=dx<-300?-2000:(dx+300)*0.4+2600*Math.exp(-dx*dx/40000)+260*noise(X/60,Y/60); a[i+1]=0.5; a[i+2]=0.6; a[i+3]=0;
-    a[NN*4+i]=99; a[NN*4+i+1]=0; a[NN*4+i+2]=Math.min(1500,a[i]); a[NN*4+i+3]=noise(X/4,Y/4); }
+    a[NN*4+i]=99; a[NN*4+i+1]=0; a[NN*4+i+2]=Math.floor((Math.max(-1,Math.min(1,3*noise(X/9,Y/90)-1.5))*0.5*(Y%600<300?1:0)+0.5)*63+0.5)*256+(X%500<250?15:0)*16+(Y%900<450?15:0); a[NN*4+i+3]=noise(X/4,Y/4); }
   return a;
 }
 let par=null, at=[1,8,16];
