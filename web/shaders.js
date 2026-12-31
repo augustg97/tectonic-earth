@@ -4222,6 +4222,16 @@ void main(){
       rock=mix(rock, vec3(0.470,0.440,0.400), 0.35*smoothstep(1400.0,3200.0,zp));
       rock*=1.0+(fine*0.15+fine2*0.10+duri*0.12);
       rock*=(1.0+meso*0.30)*mix(coolT, warmT, clamp(0.5+prov*1.6,0.0,1.0));
+      /* HALF-GROWN LAND (3.42.1). Where a forest stands thin over wet ground, as after the end of the Permian, what shows
+         between the trees is soil, one brown, in ragged openings from 100 km down to 10 and more of them on high ground. The
+         bare world's domes and basins showed through it evenly, and read as round pale blotches 200 km wide. */
+      float soil=smoothstep(0.02,0.40,uVeg)*smoothstep(0.12,0.50,h);
+      if(soil>0.004){
+        rock=mix(rock, vec3(0.452,0.378,0.300)*(1.0+meso*0.30+fine*0.12+fine2*0.10), 0.86*soil);
+        vec3 rw=mdc+wq3*0.03+(vec3(vnoise3(mdc*120.0+5.0),vnoise3(mdc*120.0+23.0),vnoise3(mdc*120.0+47.0))-0.5)*0.014;
+        float rg=0.55*seamFbm(rw,55.0,13.0)+0.45*seamFbm(rw,210.0,31.0)-0.5+clamp((zp-gMac)/500.0,-0.10,0.10);
+        bareG=clamp(bareG+soil*bareG*(1.0-bareG)*1.7*clamp(rg*4.5,-1.0,1.0),0.0,1.0);
+      }
       col=mix(col, rock, clamp(bareG,0.0,1.0));
       /* Rivers with no roots to hold their banks did not meander: they spread
          into braidplains tens of km wide, pale gravel laced with shifting water. */
@@ -6732,7 +6742,7 @@ void main(){
       col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.42);
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
-      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85); }
+      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85*(1.0-(1.0-dry)*smoothstep(0.02,0.40,uVeg))); }
     float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
@@ -8238,6 +8248,13 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
      flat patches with square corners. The line is now ragged at the scale of
      fields and gullies, and one ground thins into the other across it. */
   float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
+  /* PLANTS OR BARE GROUND IS THE PIXEL'S CHOICE (3.42.1). It was the piece's: where the cover is half, half of the pieces were
+     forest and half stone, and as a piece is round and 90 km wide, dry margins and the thin forests after a mass extinction
+     were dotted with brown discs. Now each pixel is one or the other, by its own colour first and by ragged noise from 38 km
+     down to 3; only the kind of stone is still chosen a piece at a time. */
+  float wp=w[5], kp=clamp(0.5+2.7*(0.46*(vnoise3(mk/38.0+9.0)-0.5)+0.30*(vnoise3(mk/13.0+27.0)-0.5)+0.9*rag),0.02,0.98);
+  wp=clamp(wp+4.0*wp*(1.0-wp)*clamp(0.55*(c.g/max(c.r,0.05)-1.12),-0.45,0.45),0.0,1.0); float mp=w[5]>0.995?1.0:w[5]<0.005?0.0:smoothstep(-0.13,0.13,wp-kp);
+  for(int j=0;j<5;j++)w[j]/=max(1.0-w[5],0.001);
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
@@ -8249,7 +8266,7 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
     float c0=0.0; const float E=0.09;
     for(int j=0;j<6;j++){
-      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==5?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m*=smoothstep(0.0,0.03,w[j]); if(m<0.01)continue;
+      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==4?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m=j==5?mp:m*smoothstep(0.0,0.03,w[j])*(1.0-mp); if(m<0.01)continue;
       float ca0=pieceCol(j,z,a,c,T,h-0.07), ca1=pieceCol(j,z,a,c,T,h+0.07), f=1.0;
       if(ca0!=ca1){ float H=h<0.675?0.55:0.80; f=smoothstep(H-0.07,H+0.07,h); }
       for(int v=0;v<2;v++){

@@ -56,6 +56,13 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
      flat patches with square corners. The line is now ragged at the scale of
      fields and gullies, and one ground thins into the other across it. */
   float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
+  /* PLANTS OR BARE GROUND IS THE PIXEL'S CHOICE (3.42.1). It was the piece's: where the cover is half, half of the pieces were
+     forest and half stone, and as a piece is round and 90 km wide, dry margins and the thin forests after a mass extinction
+     were dotted with brown discs. Now each pixel is one or the other, by its own colour first and by ragged noise from 38 km
+     down to 3; only the kind of stone is still chosen a piece at a time. */
+  float wp=w[5], kp=clamp(0.5+2.7*(0.46*(vnoise3(mk/38.0+9.0)-0.5)+0.30*(vnoise3(mk/13.0+27.0)-0.5)+0.9*rag),0.02,0.98);
+  wp=clamp(wp+4.0*wp*(1.0-wp)*clamp(0.55*(c.g/max(c.r,0.05)-1.12),-0.45,0.45),0.0,1.0); float mp=w[5]>0.995?1.0:w[5]<0.005?0.0:smoothstep(-0.13,0.13,wp-kp);
+  for(int j=0;j<5;j++)w[j]/=max(1.0-w[5],0.001);
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
@@ -67,7 +74,7 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
     float c0=0.0; const float E=0.09;
     for(int j=0;j<6;j++){
-      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==5?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m*=smoothstep(0.0,0.03,w[j]); if(m<0.01)continue;
+      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==4?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m=j==5?mp:m*smoothstep(0.0,0.03,w[j])*(1.0-mp); if(m<0.01)continue;
       float ca0=pieceCol(j,z,a,c,T,h-0.07), ca1=pieceCol(j,z,a,c,T,h+0.07), f=1.0;
       if(ca0!=ca1){ float H=h<0.675?0.55:0.80; f=smoothstep(H-0.07,H+0.07,h); }
       for(int v=0;v<2;v++){

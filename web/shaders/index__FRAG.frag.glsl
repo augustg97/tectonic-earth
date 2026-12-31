@@ -4085,6 +4085,16 @@ void main(){
       rock=mix(rock, vec3(0.470,0.440,0.400), 0.35*smoothstep(1400.0,3200.0,zp));
       rock*=1.0+(fine*0.15+fine2*0.10+duri*0.12);
       rock*=(1.0+meso*0.30)*mix(coolT, warmT, clamp(0.5+prov*1.6,0.0,1.0));
+      /* HALF-GROWN LAND (3.42.1). Where a forest stands thin over wet ground, as after the end of the Permian, what shows
+         between the trees is soil, one brown, in ragged openings from 100 km down to 10 and more of them on high ground. The
+         bare world's domes and basins showed through it evenly, and read as round pale blotches 200 km wide. */
+      float soil=smoothstep(0.02,0.40,uVeg)*smoothstep(0.12,0.50,h);
+      if(soil>0.004){
+        rock=mix(rock, vec3(0.452,0.378,0.300)*(1.0+meso*0.30+fine*0.12+fine2*0.10), 0.86*soil);
+        vec3 rw=mdc+wq3*0.03+(vec3(vnoise3(mdc*120.0+5.0),vnoise3(mdc*120.0+23.0),vnoise3(mdc*120.0+47.0))-0.5)*0.014;
+        float rg=0.55*seamFbm(rw,55.0,13.0)+0.45*seamFbm(rw,210.0,31.0)-0.5+clamp((zp-gMac)/500.0,-0.10,0.10);
+        bareG=clamp(bareG+soil*bareG*(1.0-bareG)*1.7*clamp(rg*4.5,-1.0,1.0),0.0,1.0);
+      }
       col=mix(col, rock, clamp(bareG,0.0,1.0));
       /* Rivers with no roots to hold their banks did not meander: they spread
          into braidplains tens of km wide, pale gravel laced with shifting water. */
@@ -6595,7 +6605,7 @@ void main(){
       col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.42);
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
-      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85); }
+      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85*(1.0-(1.0-dry)*smoothstep(0.02,0.40,uVeg))); }
     float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
