@@ -2406,6 +2406,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     vec3 g=mix(vec3(0.248,0.298,0.470), vec3(0.196,0.244,0.424), smoothstep(-150.0,-1500.0,zr));
     g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
     g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
+    g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
     float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.42,0.66,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
@@ -6591,7 +6592,7 @@ void main(){
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
   if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
     vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
-    q=q<1.0 ? 0.14+0.86*exp(-max(1.0-q,0.0)*1.55)*mix(1.0,max(q,0.0),0.35) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
+    q=q<1.0 ? 0.24+0.76*exp(-max(1.0-q,0.0)*1.55)*mix(1.0,max(q,0.0),0.35) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
