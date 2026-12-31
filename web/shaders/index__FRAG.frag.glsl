@@ -1726,7 +1726,6 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
      their true widths (3.35): a ria a kilometre or two across at the mouth, a
      fjord three to five. They had stood at two to three times that, so that a
      coast seen from afar still showed them. */
-  float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
   float w1=mix(0.85*ria*open1, (0.65+1.05*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);     // to scale from any height (3.36)
   gDrW=w1;
   float s=hd>0.0 ? w1-a1 : -99.0;

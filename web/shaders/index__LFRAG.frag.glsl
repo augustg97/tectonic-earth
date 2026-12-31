@@ -82,7 +82,9 @@ vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, fl
   if(in_<=0.0) return vec3(0.0);
   vec4 c=texture2D(t,q);
   in_*=1.0-strict*abs(smoothstep(0.55,0.95,c.a)-here);          // shore that has moved since takes nothing
-  return (c.rgb-0.50196)*0.8*in_;
+  vec3 dd=(c.rgb-0.50196)*0.8;
+  dd=mix(dd,min(dd,vec3(0.035)),strict*(1.0-here));             // surf stays at the shore it broke on
+  return dd*in_;
 }
 void main(){
   vec2 uv=vUv;

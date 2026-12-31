@@ -1808,7 +1808,6 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
      their true widths (3.35): a ria a kilometre or two across at the mouth, a
      fjord three to five. They had stood at two to three times that, so that a
      coast seen from afar still showed them. */
-  float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
   float w1=mix(0.85*ria*open1, (0.65+1.05*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);     // to scale from any height (3.36)
   gDrW=w1;
   float s=hd>0.0 ? w1-a1 : -99.0;
@@ -7087,7 +7086,9 @@ vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, fl
   if(in_<=0.0) return vec3(0.0);
   vec4 c=texture2D(t,q);
   in_*=1.0-strict*abs(smoothstep(0.55,0.95,c.a)-here);          // shore that has moved since takes nothing
-  return (c.rgb-0.50196)*0.8*in_;
+  vec3 dd=(c.rgb-0.50196)*0.8;
+  dd=mix(dd,min(dd,vec3(0.035)),strict*(1.0-here));             // surf stays at the shore it broke on
+  return dd*in_;
 }
 void main(){
   vec2 uv=vUv;
