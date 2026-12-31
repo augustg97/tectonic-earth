@@ -8316,11 +8316,7 @@ MVFRAG:`precision highp float;
    from the present moment (uM below 0: at the keyframe itself), 4 takes it to
    the next older keyframe, 5 to the next younger, along the same paths the
    picture moves on; 6 makes one from the plates' own rotations, for a drag
-   that passes ages whose drift has not come. w is 0 where there is none.
-
-   uPass 7 (3.41) turns the trace round: for every point of the globe as it was when the ground was drawn, where that
-   crust is now. It is looked for from where it was a frame ago (wC, where uHave.y is 1), by Newton's method on the
-   trace; w is 0 where the crust is gone. uHave.x is how far the way back to the younger keyframe counts. */
+   that passes ages whose drift has not come. w is 0 where there is none. */
 uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
 uniform float uPass, uM, uHalf; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
@@ -8376,7 +8372,6 @@ vec3 vAt(vec2 q){                               // the baked drift, in space
   return mvE(p)*v.x+mvN(p)*v.y;
 }
 float hAt(vec2 q){ float a=texture2D(elevA,q).r*2.0-1.0; return sign(a)*a*a*8000.0; }
-vec4 back(vec3 x){ vec2 q=mvUv(x); if(uHave.x>0.004) q+=mvOff(q,mvWay(drift,q).xy*uHave.x); return mvRead(trace,q); }      // where the crust now at x was when the ground was drawn
 vec3 go(sampler2D t, vec3 p){ return texture2D(t,mvUv(p)).xyz; }
 void main(){
   vec3 p=mvDir(vUv);
@@ -8413,17 +8408,6 @@ void main(){
   } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
   else if(uPass<4.5){ vec4 v=mvWay(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
   else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
-  else if(uPass>6.5){
-    vec4 gs=uHave.y>0.5?texture2D(wC,vUv):vec4(p,1.0); vec3 xn=normalize(gs.xyz), T0=mvE(p), T1=mvN(p); float miss=9.0;
-    if(gs.w<0.5){ vec4 nb=texture2D(wC,vUv+vec2(cos(uM),sin(uM))*vec2(0.006,0.012)); if(nb.w>0.5) xn=normalize(nb.xyz); }     // lost: start from a neighbour, another one each time
-    for(int i=0;i<4;i++){
-      vec4 bk=back(xn); vec3 dm=p-bk.xyz; miss=length(dm); if(miss<2e-5) break;
-      vec3 xe=mvE(xn), xo=mvN(xn), be=back(normalize(xn+xe*0.012)).xyz-bk.xyz, bn=back(normalize(xn+xo*0.012)).xyz-bk.xyz;
-      vec2 c0=vec2(dot(be,T0),dot(be,T1)), c1=vec2(dot(bn,T0),dot(bn,T1)), rr=vec2(dot(dm,T0),dot(dm,T1)); float J=c0.x*c1.y-c0.y*c1.x;
-      vec3 st=abs(J)<4e-5?dm*0.7:(xe*(rr.x*c1.y-rr.y*c1.x)+xo*(c0.x*rr.y-c0.y*rr.x))*0.012/J; xn=normalize(xn+st*min(1.0,0.12/max(length(st),1e-6)));
-    }
-    vec4 be4=back(xn); gl_FragColor=vec4(xn,length(p-be4.xyz)<0.012&&be4.w>0.5?1.0:0.0);
-  }
   else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }
 `,
@@ -8510,9 +8494,80 @@ void main(){
   oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
 }
 `,
+FWFRAG:`precision highp float;
+/* WHERE THE CRUST IS NOW (3.41). index__MVFRAG's trace says, for every point of the globe, where its crust was when the
+   ground was drawn. This turns it round: for every point as it was then, where that crust is now, for the corners of the
+   tiles (index__TVERT). It is looked for from where it was a frame ago (was, if uHave.y is 1) by Newton's method; w is 0
+   where the crust is gone. uHave.x is how far the way back to the younger keyframe counts. There is one place in the
+   code that looks back, in a loop: written out, the twelve of them took the card's compiler five seconds. */
+varying vec2 vUv; uniform sampler2D was, trace, drift; uniform vec2 uHave; uniform float uM;
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
+}
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
+/* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
+   dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+float shoreMix(float a, float b, float m){
+  if(a*b>=0.0) return mix(a,b,m);
+  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
+}
+
+void main(){
+  vec3 p=mvDir(vUv), T0=mvE(p), T1=mvN(p);
+  vec4 g0=uHave.y>0.5?texture2D(was,vUv):vec4(p,1.0); vec3 xn=normalize(g0.xyz);
+  if(g0.w<0.5){ vec4 nb=texture2D(was,vUv+vec2(cos(uM),sin(uM))*vec2(0.006,0.012)); if(nb.w>0.5) xn=normalize(nb.xyz); }     // lost: start from a neighbour, another one each time
+  vec3 b0=vec3(0.0), be=vec3(0.0), xe=vec3(0.0), xo=vec3(0.0); float ok=0.0;
+  for(int i=0;i<13;i++){
+    int k=i-(i/3)*3; if(k==0){ xe=mvE(xn); xo=mvN(xn); }
+    vec3 at3=k==0?xn:normalize(xn+(k==1?xe:xo)*0.012);
+    vec2 u=mvUv(at3); if(uHave.x>0.004) u+=mvOff(u,mvWay(drift,u).xy*uHave.x);
+    vec4 r=mvRead(trace,u);
+    if(k==0){ b0=r.xyz; float miss=length(p-b0); ok=miss<0.012&&r.w>0.5?1.0:0.0; if(miss<2e-5||i==12) break; }
+    else if(k==1) be=r.xyz-b0;
+    else{
+      vec3 dm=p-b0, bn=r.xyz-b0; vec2 c0=vec2(dot(be,T0),dot(be,T1)), c1=vec2(dot(bn,T0),dot(bn,T1)), rr=vec2(dot(dm,T0),dot(dm,T1)); float J=c0.x*c1.y-c0.y*c1.x;
+      vec3 st=abs(J)<4e-5?dm*0.7:(xe*(rr.x*c1.y-rr.y*c1.x)+xo*(c0.x*rr.y-c0.y*rr.x))*0.012/J; xn=normalize(xn+st*min(1.0,0.12/max(length(st),1e-6)));
+    }
+  }
+  gl_FragColor=vec4(xn,ok);
+}
+`,
 TVERT:`/* THE GROUND, PIECE BY PIECE (3.41). Every finished tile is laid straight into a picture the size of the screen, at the
    place its crust has now: one instance a tile, on a grid of 16 x 16. aRect is its window on the map, aK the share of
-   its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__MVFRAG, pass 7) say. */
+   its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__FWFRAG) say. */
 attribute vec4 aRect, aK; attribute float aLay;
 uniform sampler2D fwd, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;
@@ -9283,7 +9338,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20261231-1718';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1720';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */

@@ -1,6 +1,6 @@
 /* THE GROUND, PIECE BY PIECE (3.41). Every finished tile is laid straight into a picture the size of the screen, at the
    place its crust has now: one instance a tile, on a grid of 16 x 16. aRect is its window on the map, aK the share of
-   its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__MVFRAG, pass 7) say. */
+   its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__FWFRAG) say. */
 attribute vec4 aRect, aK; attribute float aLay;
 uniform sampler2D fwd, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;

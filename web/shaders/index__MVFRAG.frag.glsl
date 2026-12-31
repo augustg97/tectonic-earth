@@ -26,11 +26,7 @@ precision highp float;
    from the present moment (uM below 0: at the keyframe itself), 4 takes it to
    the next older keyframe, 5 to the next younger, along the same paths the
    picture moves on; 6 makes one from the plates' own rotations, for a drag
-   that passes ages whose drift has not come. w is 0 where there is none.
-
-   uPass 7 (3.41) turns the trace round: for every point of the globe as it was when the ground was drawn, where that
-   crust is now. It is looked for from where it was a frame ago (wC, where uHave.y is 1), by Newton's method on the
-   trace; w is 0 where the crust is gone. uHave.x is how far the way back to the younger keyframe counts. */
+   that passes ages whose drift has not come. w is 0 where there is none. */
 uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
 uniform float uPass, uM, uHalf; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
@@ -43,7 +39,6 @@ vec3 vAt(vec2 q){                               // the baked drift, in space
   return mvE(p)*v.x+mvN(p)*v.y;
 }
 float hAt(vec2 q){ float a=texture2D(elevA,q).r*2.0-1.0; return sign(a)*a*a*8000.0; }
-vec4 back(vec3 x){ vec2 q=mvUv(x); if(uHave.x>0.004) q+=mvOff(q,mvWay(drift,q).xy*uHave.x); return mvRead(trace,q); }      // where the crust now at x was when the ground was drawn
 vec3 go(sampler2D t, vec3 p){ return texture2D(t,mvUv(p)).xyz; }
 void main(){
   vec3 p=mvDir(vUv);
@@ -80,16 +75,5 @@ void main(){
   } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
   else if(uPass<4.5){ vec4 v=mvWay(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
   else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
-  else if(uPass>6.5){
-    vec4 gs=uHave.y>0.5?texture2D(wC,vUv):vec4(p,1.0); vec3 xn=normalize(gs.xyz), T0=mvE(p), T1=mvN(p); float miss=9.0;
-    if(gs.w<0.5){ vec4 nb=texture2D(wC,vUv+vec2(cos(uM),sin(uM))*vec2(0.006,0.012)); if(nb.w>0.5) xn=normalize(nb.xyz); }     // lost: start from a neighbour, another one each time
-    for(int i=0;i<4;i++){
-      vec4 bk=back(xn); vec3 dm=p-bk.xyz; miss=length(dm); if(miss<2e-5) break;
-      vec3 xe=mvE(xn), xo=mvN(xn), be=back(normalize(xn+xe*0.012)).xyz-bk.xyz, bn=back(normalize(xn+xo*0.012)).xyz-bk.xyz;
-      vec2 c0=vec2(dot(be,T0),dot(be,T1)), c1=vec2(dot(bn,T0),dot(bn,T1)), rr=vec2(dot(dm,T0),dot(dm,T1)); float J=c0.x*c1.y-c0.y*c1.x;
-      vec3 st=abs(J)<4e-5?dm*0.7:(xe*(rr.x*c1.y-rr.y*c1.x)+xo*(c0.x*rr.y-c0.y*rr.x))*0.012/J; xn=normalize(xn+st*min(1.0,0.12/max(length(st),1e-6)));
-    }
-    vec4 be4=back(xn); gl_FragColor=vec4(xn,length(p-be4.xyz)<0.012&&be4.w>0.5?1.0:0.0);
-  }
   else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }
