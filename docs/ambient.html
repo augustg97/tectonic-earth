@@ -815,9 +815,15 @@ float vnoise3(vec3 p);
    width wanders between shut and w km. A crack thinner than the pixel takes its
    share of it. */
 float iceCrack(vec3 p, float f, float w, float px){
-  float d=iceCell(p*f).y*6371.0/f*0.5;
-  float k=(vnoise3(p*f*1.7+31.0)*1.7-0.75)*w;
-  return k<=0.0 ? 0.0 : (1.0-smoothstep(k*0.5,k*0.5+0.35*k+0.8*px,d))*min(1.0,1.6*k/px);
+  float k=(vnoise3(p*f*1.7+31.0)*2.0-1.05)*w; if(k<=0.0) return 0.0;
+  vec3 q=p*f, i=floor(q), t=q-i, ra=vec3(9.0), rb=vec3(9.0); float a=81.0, b=81.0;
+  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
+    vec3 g=vec3(float(x),float(y),float(z)), h=fract((i+g)*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yxz+33.33); h=fract((h.xxy+h.yxx)*h.zyx);
+    vec3 r=g+h-t; float d=dot(r,r);
+    if(d<a){ b=a; rb=ra; a=d; ra=r; } else if(d<b){ b=d; rb=r; }
+  }
+  float d=(b-a)/max(2.0*length(rb-ra),1e-3)*6371.0/f;      // km to the border itself
+  return (1.0-smoothstep(k*0.45,k*0.55+0.8*px,d))*min(1.0,1.4*k/px);
 }
 /* One step of iteratively-reweighted least squares: how much a sample counts,
    given how far it sits from the plain mean. Smooth in its argument -- which is
@@ -4576,7 +4582,8 @@ void main(){
             sub*0.72*clamp(moistw*2.2,0.0,1.0));
     /* BARE ROCK from the treeline to the snow. Narrow ramp (300 m, against the
        old 1,500) so the band has an edge to read. */
-    float alp=clamp((zp-tline)/300.0,0.0,1.0);
+    float zpA=zp-0.65*gCv*cvT;                    // by the height of the country, or every ridge turns pale (3.38)
+    float alp=clamp((zpA-tline)/300.0,0.0,1.0);
     /* Bare rock needs BROKEN GROUND, not merely height. Above a treeline a flat
        surface is tundra, steppe or till plain, and it is vegetated -- what
        strips ground to stone is relief. The exception is genuinely high ground,
@@ -4592,7 +4599,7 @@ void main(){
        one only a mountain range is -- a dry plain with a scarp on it is
        steppe, and the biome colour already says so. So the band between the
        two lines asks for a range's relief, and the cold line keeps its own. */
-    float alpT=clamp((zp-tlineT)/300.0,0.0,1.0);
+    float alpT=clamp((zpA-tlineT)/300.0,0.0,1.0);
     alp=max(alpT*max(smoothstep(0.08,0.40,rugT), smoothstep(3200.0,4200.0,zp)),
             alp*max(smoothstep(0.22,0.66,rugT), smoothstep(3200.0,4200.0,zp)));
     /* Bare rock is not one grey. The reference shows pale scree and snow-dusted
@@ -4714,7 +4721,7 @@ void main(){
       float nr=exp(-(dT*dT)/(2.0*1.5*1.5)), rel=smoothstep(8.0,70.0,abs(cvS(gCv2.g,500.0)));
       float hd=gCv1.b*gCv1.b*600.0;
       iceIm+=(fbm3(sdir*420.0+3.0)-0.5)*0.9*nr*(1.0-0.7*gCv*rel)
-            +gCv*rel*nr*(1.5*smoothstep(150.0,20.0,hd)-1.5*smoothstep(-20.0,170.0,cvS(gCv2.g,500.0)));
+            +gCv*rel*nr*mix(1.0,0.35,uIceNow)*(1.5*smoothstep(150.0,20.0,hd)-1.5*smoothstep(-20.0,170.0,cvS(gCv2.g,500.0)));
     }
     /* A SHEET NEEDS A COLD WORLD UNDER IT, not only a high floor (3.23). The
        thermal test alone froze the whole Tibetan plateau solid at 20 Ma, on
@@ -4848,10 +4855,10 @@ void main(){
       float solid=smoothstep(2.0,5.5,dSn);
       float nearF=1.0-smoothstep(1.2,3.5,gPxKm);
       vec3 qp=sdir+0.0035*w1+0.0012*w2;
-      float lead=max(iceCrack(qp,42.0,5.0,gPxKm), 0.75*iceCrack(qp.zxy+3.0,118.0,2.4,gPxKm));
+      float lead=max(iceCrack(qp,40.0,3.4,gPxKm), 0.7*iceCrack(qp.zxy+3.0,112.0,1.7,gPxKm));
       float floes=0.0;
       if(nearF>0.01 && solid<0.99){ vec3 c=iceCell(ql*760.0); floes=(1.0-smoothstep(0.04,0.22,c.y))*(1.0-solid)*nearF; }   // ~8 km, only in the loose belt
-      sa=mix(loose*(1.0-0.40*floes), 1.0-0.80*lead, solid);
+      sa=mix(loose*(1.0-0.40*floes), 1.0-0.62*lead, solid);
       sa=mix(sa, smoothstep(-0.3,0.3,dSn), uSnowball);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=shelf*smoothstep(0.0,2.0,iceL);
@@ -5008,7 +5015,7 @@ void main(){
   /* A range that breaks through the sheet (the bed 0.8-1.6 km above the four
      +-137 km taps: the Transantarctic Mountains, not the buried Gamburtsevs)
      keeps its relief under every ice term below and its rock above (3.16). */
-  float nunIce=smoothstep(800.0,1600.0,zp-gMac)*(1.0-0.8*smoothstep(4.0,9.0,iceL)*step(0.5,iceM));   // deep inside, a buried range stays buried (3.38)
+  float nunIce=smoothstep(800.0,1600.0,zp-gMac)*(1.0-mix(1.0,0.8,uIceNow)*smoothstep(1.5,5.0+4.0*uIceNow,iceL)*step(0.5,iceM));   // deep inside, a buried range stays buried (3.38)
   float eroIce=1.0-landIce*mix(0.85,1.0,gIceDeep)*(1.0-nunIce);
   /* AN ICE SHEET IS A LOW-PASS FILTER ON ITS BED. Ice a kilometre or more thick
      carries only the bed's longest wavelengths to its surface, so inside a sheet
@@ -6445,6 +6452,7 @@ void main(){
      Tibet rendered as a black-and-white photocopy, image contrast 43.5 -> 51.2.
      Bare rock takes light harder than forest, but it is still rock, not enamel. */
   shade = mix(shade, clamp(0.56+0.96*hsL, 0.0, 1.44), gAlp*0.55);
+  shade = mix(shade, 0.56+0.68*clamp(hsL,-0.2,0.90), z<wl?0.0:gSnowC);   // snow is near white already: leave the lit side room (3.38)
   // Shelves keep their relief, but damp shading toward the abyss: there is no
   // real detail down there and it would only amplify compression blocking.
   // Keep relief on the seafloor all the way down (gentler than land), instead
@@ -6507,7 +6515,8 @@ void main(){
        1.5 / 0.90      0.0782   0.0946         92.3
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
-  if(z<wl) shd=clamp(0.90+(shade-0.90)*2.00,0.05,1.5);
+  if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), clamp(0.63+0.74*hs,0.0,1.24), sa_g);   // ice at sea is lit as ice on land is (3.38)
+  if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball));
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per
@@ -8646,7 +8655,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-336', FIELD_V='20261230-333', IMAGERY_V='20261231-336';
-const DATA_V='20261231-0530';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-0532';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 let SHEET_DIR='sheets2048/';   // the lean set this page runs on; sheets/ (4096, the app's) if it is all the site ships
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};

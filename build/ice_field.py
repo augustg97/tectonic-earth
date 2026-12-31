@@ -259,7 +259,8 @@ def glacier_shift(big, small):
     f = lambda m: m.astype(np.float32).reshape(H, k, W, k).mean((1, 3))
     s, b = blur(f(small), 0.35), blur(f(big), 0.5)
     m = 900.0 - 1250.0 * ss(0.0, 0.08, s) - 450.0 * ss(0.10, 0.45, s)
-    return blur(m * (1.0 - ss(0.02, 0.25, b)), 0.3)
+    w = ss(0.02, 0.25, b)                            # beside a sheet the sheet's own edge says where the ice is
+    return blur(m * (1.0 - w) + 500.0 * w, 0.3)
 
 
 def even(n, age):
