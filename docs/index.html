@@ -2096,21 +2096,6 @@ vec3 iceCell(vec3 p){
 }
 float hash3(vec3 p){ return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
 float vnoise3(vec3 p);
-/* A CRACK NETWORK (3.38): the borders of large plates, thin and nearly straight,
-   open in some stretches and shut in others. f is plates per earth radius; the
-   width wanders between shut and w km. A crack thinner than the pixel takes its
-   share of it. */
-float iceCrack(vec3 p, float f, float w, float px){
-  float k=(vnoise3(p*f*1.7+31.0)*2.0-1.05)*w; if(k<=0.0) return 0.0;
-  vec3 q=p*f, i=floor(q), t=q-i, ra=vec3(9.0), rb=vec3(9.0); float a=81.0, b=81.0;
-  for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)for(int z=-1;z<=1;z++){
-    vec3 g=vec3(float(x),float(y),float(z)), h=fract((i+g)*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yxz+33.33); h=fract((h.xxy+h.yxx)*h.zyx);
-    vec3 r=g+h-t; float d=dot(r,r);
-    if(d<a){ b=a; rb=ra; a=d; ra=r; } else if(d<b){ b=d; rb=r; }
-  }
-  float d=(b-a)/max(2.0*length(rb-ra),1e-3)*6371.0/f;      // km to the border itself
-  return (1.0-smoothstep(k*0.45,k*0.55+0.8*px,d))*min(1.0,1.4*k/px);
-}
 /* One step of iteratively-reweighted least squares: how much a sample counts,
    given how far it sits from the plain mean. Smooth in its argument -- which is
    the whole point, see the ring below -- and it falls away as the square, so a
@@ -6160,7 +6145,9 @@ void main(){
         float shut=smoothstep(0.46,0.62,0.6*fbm3(sdir*30.0+71.0)+0.4*fbm3(sdir*95.0+17.0))*smoothstep(0.35,0.8,conc)*(1.0-solid);
         float low=mix(mix(0.90,0.30,smoothstep(0.05,0.75,loose)),0.30,solid), pI=smoothstep(low,low+0.16,picL+0.03);
         sa=mix(sa, mix(max(sa,smoothstep(0.02,0.25,loose)*0.98)*pI, sa, 0.80*shut), gPl); pic=max(pic,vec3(0.80*shut)); }
-      sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
+      { // a sea glacier, not a pack: it ends in a cliff, bitten into bays and tongues down to a km (3.39; it had faded out like fog)
+        float ge=dSn+(fbm3(sdir*27.0+11.0)-0.5)*1.5+(fbm3(sdir*120.0+3.0)-0.5)*0.8+(fbm3(sdir*620.0+7.0)-0.5)*0.35, gw=0.03+0.012*min(gPxKm,20.0);
+        sa=mix(sa, smoothstep(-gw,gw,ge), glacS); }
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
       vec3 mdg=matDir(sdir);
@@ -6224,7 +6211,6 @@ void main(){
        hundreds of km, with thin healed cracks across. */
     float mt=fbm3(sdir*11.0+6.0)-0.5, fineI=(fbm3(sdir*120.0+16.0)-0.5)*(1.0-smoothstep(8.0,20.0,gPxKm));
     vec3 blueI=mix(vec3(0.585,0.665,0.715), vec3(0.730,0.784,0.812), clamp(0.5+0.30*flow+1.0*mt+0.45*fineI,0.0,1.0));
-    vec3 qc=sdir+0.006*(vec3(vnoise3(sdir*30.0),vnoise3(sdir*30.0+9.0),vnoise3(sdir*30.0+19.0))-0.5);
     /* SNOW ON THE BLUE ICE (3.39). What falls there the trades sweep into long
        drifts, sharp on one side, with the ice bare between: a white and blue
        streaking from hundreds of km down to a few, as on Antarctica's blue ice. */
@@ -6254,13 +6240,11 @@ void main(){
       if(dv>0.5) gIceK=1.0;
       gIceA*=1.0-dv; landIce*=1.0-dv;       // bare ground is lit and shaped as ground
     }
-    /* Refugia: leads as cracks that opened, thin and few, not lakes in the ice. */
+    /* The drawn leads of the refugia are gone (3.39): at any width they were straight
+       sticks on the ice. The satellite's pieces carry their own cracks. */
     float trop=1.0-smoothstep(5.0,16.0,al);
-    float lead=iceCrack(qc.zxy+8.0,48.0,1.1,gPxKm)*smoothstep(0.50,0.62,fbm3(sdir*6.0+13.0))*trop*uSnowball*(z<wl?1.0:0.0);
-    vec3 openc = mix(vec3(0.047,0.153,0.161), vec3(0.025,0.112,0.190), uSeaTint);
-    col=mix(col, openc, clamp(lead,0.0,1.0)*0.80);
     // cryoconite ponds: small dark meltwater pools ON the surviving ice
-    float pond=smoothstep(0.78,0.86,vnoise3(sdir*1700.0+7.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-lead)*(1.0-smoothstep(0.8,1.8,gPxKm))*0.30;
+    float pond=smoothstep(0.78,0.86,vnoise3(sdir*1700.0+7.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-smoothstep(0.8,1.8,gPxKm))*0.30;
     col=mix(col, vec3(0.175,0.420,0.510), clamp(pond,0.0,1.0)*0.80);
   }
 
@@ -10767,7 +10751,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0726';
+const DATA_V='20261231-0727';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
