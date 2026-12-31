@@ -318,9 +318,8 @@ function stackFill(i,get){
    missing: a still", as the separate samplers had it. */
 /* The craters that show at an age (3.44): the eight widest on land then, each at today's address of its crust, which is what matDir()
    gives. `sl` in hotspots.json is how long, in Myr, one stayed to be seen. */
-let _cratAt=null;
 function cratersAt(u,age){
-  if(!u.uCrat||!DATA.hotspots||_cratAt===age)return; _cratAt=age; const o=[];
+  if(!u.uCrat||!DATA.hotspots||u.uCrat.at===age)return; u.uCrat.at=age; const o=[];      // each material keeps its own list
   for(const h of DATA.hotspots){ if(h.k!=='impact'||!(age<=h.age)||age<h.age-(h.sl||0)*1.02||age<2||(h.tr&&h.tr[0][0]!==0)||(!h.tr&&h.age>5))continue;
     const lo=(h.tr?h.tr[0][1]:h.lon)*DEG, la=(h.tr?h.tr[0][2]:h.lat)*DEG; o.push([h.d/2,lo,la,Math.pow(Math.max(0,1-(h.age-age)/Math.max(h.sl*1.02,1)),0.6)*Math.min(1,(h.age-age)/0.3+0.2)]); }
   o.sort((a,b)=>b[0]-a[0]); for(let i=0;i<8;i++){ const c=o[i], v=u.uCrat.value[i]; if(c)v.set(Math.cos(c[2])*Math.cos(c[1]),-Math.sin(c[2]),Math.cos(c[2])*Math.sin(c[1]),c[0]); else v.set(0,0,0,0); u.uCratF.value[i]=c?c[3]:0; }
@@ -397,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2344';
+const DATA_V='20261231-2347';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
