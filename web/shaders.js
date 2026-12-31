@@ -4330,7 +4330,8 @@ void main(){
          years. A low-frequency crust-locked mask decides WHERE one is, while
          relief and drainage decide how far it reaches; and in the last few
          million years they are where they are today (ergToday). */
-      float ergRaw=seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
+      /* Where three plates meet only two frames are at hand, and a sand sea ended there on the plate map's own squares (3.43): none lies on a seam. */
+      float ergRaw=mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
