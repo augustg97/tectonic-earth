@@ -292,10 +292,10 @@ function fast(level,row,col,inp,par){
 }
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
-  root.onmessage=e=>{ const q=e.data; let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
+  root.onmessage=e=>{ const q=e.data, t0=performance.now(); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
     if(!o){ const c=carve(q.level,q.row,q.col,q.inp,q.par,q.opt); o={px:pack(c),d:c.d,A:c.A,rec:c.rec}; }
-    if(q.level===LEVELS)root.postMessage({id:q.id,px:o.px},[o.px.buffer]);
-    else root.postMessage({id:q.id,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
+    if(q.level===LEVELS)root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px},[o.px.buffer]);
+    else root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
 }
 const api={pack,fast,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;

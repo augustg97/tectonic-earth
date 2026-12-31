@@ -10109,10 +10109,10 @@ function fast(level,row,col,inp,par){
 }
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
-  root.onmessage=e=>{ const q=e.data; let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
+  root.onmessage=e=>{ const q=e.data, t0=performance.now(); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
     if(!o){ const c=carve(q.level,q.row,q.col,q.inp,q.par,q.opt); o={px:pack(c),d:c.d,A:c.A,rec:c.rec}; }
-    if(q.level===LEVELS)root.postMessage({id:q.id,px:o.px},[o.px.buffer]);
-    else root.postMessage({id:q.id,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
+    if(q.level===LEVELS)root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px},[o.px.buffer]);
+    else root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
 }
 const api={pack,fast,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
@@ -10493,7 +10493,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0433';
+const DATA_V='20261231-0435';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -14080,9 +14080,11 @@ function pyrClear(lost){
   for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); }
   _pyr.tiles.clear(); _pyr.jobs.clear(); _pyr.dirty=true; if(lost){_pyr.bytes=0;_pyr.spare.length=0;_pyr.pbos.length=0;_pyr.reads.length=0;_pyr.win=null;}
 }
+/* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
+const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++; p[1]+=(ms-p[1])/Math.min(p[0],60); if(ms>p[2])p[2]=ms;}
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return;
+  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return; _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
     t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.d?{d:q.d,A:q.A,rec:q.rec}:null; t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
@@ -14110,7 +14112,7 @@ function _pyrRead(t){
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b); gl.readPixels(0,0,n,n,gl.RGBA,gl.FLOAT,(k-1)*n*n*16); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
   }
   renderer.setRenderTarget(prev);
-  _pyr.reads.push({t,b,s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}); gl.flush(); t.state=1; _pyr.flight++;
+  _pyr.reads.push({t,b,s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}); gl.flush(); t.state=1; t.asked=performance.now(); _pyr.flight++;
 }
 function _pyrHarvest(){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
@@ -14123,7 +14125,7 @@ function _pyrHarvest(){
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<CARVE_WORKERS&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
-    w.load++; t.state=2; const id=++_pyr.jobN; _pyr.jobs.set(id,t);
+    w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
     w.postMessage({id,level:t.L,row:t.r,col:t.c,inp,par},[inp.buffer]);
   }
 }
@@ -14235,8 +14237,8 @@ function pumpPyramid(rawMs){
   if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
   const v=_pyr.view; if(!v)return;
   if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
-  _pyrHarvest();
-  const now=performance.now(), L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
+  const p0=performance.now(); _pyrHarvest();
+  const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
   const sig=[_pyr.key,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,A.on].join();
   let want=_pyr.want;
   if(sig!==_pyr.sig||A.on){
@@ -14251,7 +14253,7 @@ function pumpPyramid(rawMs){
     }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(PYR_BYTES*0.82/(_pyr.each||5.5e5))-need.length))):need;
     _pyr.want=want;
   }
-  let room=_pyr.px, left=0, n=0, first=0, rough=0; const st=_pyr.stamp;
+  const p1=performance.now(); _pt('list',p1-now); let room=_pyr.px, left=0, n=0, first=0, rough=0; const st=_pyr.stamp;
   for(const q of want){
     const nd=q.nd===st, k=_pyrStep(q,nd&&q.L===L?res:1); n++; if(k<0)continue; left++; if(nd){first++; if(q.L<L)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
@@ -14259,7 +14261,7 @@ function pumpPyramid(rawMs){
   for(;n<want.length;n++)if(want[n].nd===st){ const t=_pyr.tiles.get(want[n].id); if(!t||!t.img){first++; if(want[n].L<L)rough++;} }      // stopped short of them
   _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=now; if(!first&&_pyr.t0){_pyr.ms=now-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
-  _pyrTrim();
+  const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
 }
 /* ---- the window ---- */
 let _baseMat=null,_layMat=null,_layScene=null,_layMesh=null;
@@ -15006,7 +15008,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    pyrWindow(); drawScene(cam,weatherMoving); pumpPyramid(rawMs);
+    { const w0=performance.now(); pyrWindow(); _pt('window',performance.now()-w0); } drawScene(cam,weatherMoving); pumpPyramid(rawMs);
   }else{
     layoutMap();
     liteMat.uniforms.uTileOn.value=0;                   // the globe's window is not the map's
@@ -15623,7 +15625,7 @@ function buildLegend(){
               pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--)for(const t of pyrLattice(l)){ const d=p.x*t.x+p.y*t.y+p.z*t.z; if(d<Math.cos(t.rad/1.15))continue;
                     const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
                     if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
-                return {on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,MB:Math.round(_pyr.bytes/1048576),
+                return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,MB:Math.round(_pyr.bytes/1048576),
                         cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_pyr.win?[_pyr.win.W,_pyr.win.H,+_pyr.win.km.toFixed(2)]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
