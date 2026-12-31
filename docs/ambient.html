@@ -3832,7 +3832,8 @@ void main(){
       float F=(1.0-0.9*pat*(1.0-0.5*smoothstep(0.15,0.40,wt)))
              *mix(0.35,1.10,smoothstep(0.34,0.60,vnoise3(mg*48.0+71.0)*0.65+vnoise3(mg*120.0+17.0)*0.35))
              *smoothstep(0.12,0.34,wm)*(1.0-0.6*(1.0-T.a)*wt/wm)*min(1.0,length(ax2)/(wm*wm)*1.6)
-             *smoothstep(40.0,200.0,z00-wl)*(1.0-0.8*smoothstep(60.0,300.0,gFore));
+             *smoothstep(40.0,200.0,z00-wl)*(1.0-0.8*smoothstep(60.0,300.0,gFore))
+             *(1.0-0.55*smoothstep(3300.0,4100.0,gMac)*(1.0-smoothstep(300.0,800.0,abs(z00-gMac))));      // a high plateau's folds are half buried in their own waste
       kdF=pat*(1.0-min(F,1.0));
       if(F>0.01){
         float lo=radians(uv.x*360.0-180.0), la=radians(uv.y*180.0-90.0);
@@ -9698,7 +9699,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20261231-2240';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-2242';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
