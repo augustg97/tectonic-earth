@@ -2,6 +2,32 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.38",
+   "date": "31 December 2026",
+   "title": "Ice at its own scale",
+   "summary": "Glaciers, ice sheets, sea ice and the snowball ages are redrawn, and zooming and moving show almost no late detail.",
+   "sections": [
+    {
+     "name": "Ice",
+     "items": [
+      "Mountain glaciers fill the hollows and valleys and run down them as tongues, and steep walls stand bare.",
+      "Today's glaciers and ice caps follow survey outlines, so their size and place match the real ones.",
+      "Ice sheets have sharp margins, outlet glaciers and faint flow lines, and the land beneath no longer shows through.",
+      "Sea ice is solid inside, breaks into swirls and brash at its edge, and has thin cracks.",
+      "The snowball ages show smooth, slow-moving sea ice, bluer near the equator, with few cracks."
+     ]
+    },
+    {
+     "name": "Zooming and moving",
+     "items": [
+      "A fast zoom is sharp within about half a second of stopping. It took more than two seconds.",
+      "A resting view no longer sharpens in the middle after it looks finished.",
+      "The dark spot at the poles in close views is gone."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.37",
    "date": "31 December 2026",
    "title": "Close ground that keeps up",
