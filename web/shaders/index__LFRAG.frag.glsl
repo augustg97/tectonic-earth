@@ -10,11 +10,12 @@ uniform sampler2D tile; uniform float uTileOn, uWinDraw; uniform vec4 uWin; unif
    height and drift maps bound are this pair's own. */
 uniform sampler2D miniA, miniB; uniform vec2 uFull; uniform float uPair;
 /* THE CARRIED GROUND (3.33). What the finished close ground of another age had over its world picture, kept as a
-   difference, and laid over this age's picture where its plates have taken it: car0 and car1 are two such ages,
-   each seen from straight above C with E and N across it, W its corner and size, K its weight. uCarQ turns a point
-   of each plate to where that crust was then (w 2: a plate that age does not have). */
-uniform sampler2D slotT, car0, car1;
-uniform vec4 uCarW0, uCarW1, uCarK, uCarQ0[48], uCarQ1[48];
+   difference, and laid over this age's picture where its crust has gone: car0 and car1 are two such ages,
+   each seen from straight above C with E and N across it, W its corner and size, K its weight. trc0 and trc1 say, for
+   the crust of the pair's younger keyframe, where it was then (3.40: along the same paths as the picture; it used to be
+   turned plate by plate, and slid over the picture wherever a plate bends). */
+uniform sampler2D trc0, trc1, car0, car1;
+uniform vec4 uCarW0, uCarW1, uCarK;
 uniform vec3 uCarC0, uCarE0, uCarN0, uCarC1, uCarE1, uCarN1;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
@@ -67,7 +68,6 @@ vec4 sheetTap(sampler2D t, vec2 uv, float mag, vec2 px){
   c.a=b.a;                        // the land/water flag stays the bilinear one
   return mix(b,c,mag);
 }
-vec3 turned(vec4 q, vec3 v){ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 /* the difference the carried ground makes at p, for land (1) or sea (0) here */
 vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, float strict, float k){
   float up=dot(p,C); if(up<0.02) return vec3(0.0);
@@ -115,12 +115,21 @@ void main(){
   float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
   float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
+  /* THE GROUND RENEWS ITSELF PIECE BY PIECE (3.40). Two finished pictures of the same crust differ in their fine
+     grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
+     years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
+     of each place's own, and is sharp before and after. */
+  if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
+    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
+    float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
+    float vA=(1.0-gd)*mA, vB=gd*mB, vs=vA+vB;
+    if(vs>1e-4){ vec3 low=mix(lA,lB,gm), sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
+  }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
-    float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo)), d=vec3(0.0);
-    int sl=int(texture2D(slotT,uv).r*255.0+0.5); float here=smoothstep(0.55,0.95,alp);
-    if(uCarK.x>0.004){ vec4 q=uCarQ0[sl]; if(q.w<1.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,turned(q,p),here,uCarK.z,uCarK.x); }
-    if(uCarK.y>0.004){ vec4 q=uCarQ1[sl]; if(q.w<1.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,turned(q,p),here,uCarK.w,uCarK.y); }
+    vec3 d=vec3(0.0); float here=smoothstep(0.55,0.95,alp);
+    if(uCarK.x>0.004){ vec4 at=mvRead(trc0,ua); if(at.w>0.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,normalize(at.xyz),here,uCarK.z,uCarK.x); }
+    if(uCarK.y>0.004){ vec4 at=mvRead(trc1,ua); if(at.w>0.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,normalize(at.xyz),here,uCarK.w,uCarK.y); }
     col=clamp(col+d,0.0,1.0);
   }
   if(uTileOn>0.5){

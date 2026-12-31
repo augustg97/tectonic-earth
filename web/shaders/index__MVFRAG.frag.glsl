@@ -19,7 +19,15 @@ precision highp float;
    for from thirteen sides. Where two plates both claim the point, the higher
    ground rides over the lower and the sea goes under. Written as the way back
    to that crust at the younger keyframe (xy) and on to it at the older (zw),
-   east and north, as the sine of the arc (_motion.glsl reads it). */
+   east and north, as the sine of the arc (_motion.glsl reads it).
+
+   uPass 3 to 6 keep the trace of a piece of carried ground: for every point of
+   a keyframe, where its crust was at the age the ground was drawn. 3 starts one
+   from the present moment (uM below 0: at the keyframe itself), 4 takes it to
+   the next older keyframe, 5 to the next younger, along the same paths the
+   picture moves on; 6 makes one from the plates' own rotations, for a drag
+   that passes ages whose drift has not come. w is 0 where there is none. */
+uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
 uniform float uPass, uM; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
 varying vec2 vUv;
@@ -48,7 +56,7 @@ void main(){
     vec3 a0=0.5*(w+mix(w,b,uHave.x)), a1=0.5*(w+mix(w,n,uHave.y));
     float m=uM, m2=m*m, m3=m2*m;
     gl_FragColor=vec4(w*(3.0*m2-2.0*m3)+a0*(m3-2.0*m2+m)+a1*(m3-m2),c.w);
-  } else {
+  } else if(uPass<2.5){
     vec3 E=mvE(p), N=mvN(p), best=p; float top=-1e9, far=radians(1.5)+radians(9.0)*uM;
     for(int k=0;k<13;k++){
       float a=float(k)*1.04719755+(k>6?0.5236:0.0), r=k==0?0.0:(k>6?far:far*0.45); vec3 cr=p; vec4 d;
@@ -59,5 +67,8 @@ void main(){
     }
     vec3 xb=normalize(p+go(wC,best)-go(stepT,best)), xa=normalize(p-go(stepT,best));
     gl_FragColor=vec4(dot(xa,E),dot(xa,N),dot(xb,E),dot(xb,N));
-  }
+  } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
+  else if(uPass<4.5){ vec4 v=mvRead(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
+  else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
+  else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }

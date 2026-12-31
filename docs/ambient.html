@@ -454,7 +454,7 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
    and the side with more weight is read by itself: the line stays a line, and smooth. */
 vec4 mvRead(sampler2D t, vec2 q){
-  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
@@ -7133,11 +7133,12 @@ uniform sampler2D tile; uniform float uTileOn, uWinDraw; uniform vec4 uWin; unif
    height and drift maps bound are this pair's own. */
 uniform sampler2D miniA, miniB; uniform vec2 uFull; uniform float uPair;
 /* THE CARRIED GROUND (3.33). What the finished close ground of another age had over its world picture, kept as a
-   difference, and laid over this age's picture where its plates have taken it: car0 and car1 are two such ages,
-   each seen from straight above C with E and N across it, W its corner and size, K its weight. uCarQ turns a point
-   of each plate to where that crust was then (w 2: a plate that age does not have). */
-uniform sampler2D slotT, car0, car1;
-uniform vec4 uCarW0, uCarW1, uCarK, uCarQ0[48], uCarQ1[48];
+   difference, and laid over this age's picture where its crust has gone: car0 and car1 are two such ages,
+   each seen from straight above C with E and N across it, W its corner and size, K its weight. trc0 and trc1 say, for
+   the crust of the pair's younger keyframe, where it was then (3.40: along the same paths as the picture; it used to be
+   turned plate by plate, and slid over the picture wherever a plate bends). */
+uniform sampler2D trc0, trc1, car0, car1;
+uniform vec4 uCarW0, uCarW1, uCarK;
 uniform vec3 uCarC0, uCarE0, uCarN0, uCarC1, uCarE1, uCarN1;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
@@ -7279,7 +7280,7 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
    and the side with more weight is read by itself: the line stays a line, and smooth. */
 vec4 mvRead(sampler2D t, vec2 q){
-  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
@@ -7323,7 +7324,6 @@ vec4 sheetTap(sampler2D t, vec2 uv, float mag, vec2 px){
   c.a=b.a;                        // the land/water flag stays the bilinear one
   return mix(b,c,mag);
 }
-vec3 turned(vec4 q, vec3 v){ return v+2.0*cross(q.xyz,cross(q.xyz,v)+q.w*v); }
 /* the difference the carried ground makes at p, for land (1) or sea (0) here */
 vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, float strict, float k){
   float up=dot(p,C); if(up<0.02) return vec3(0.0);
@@ -7371,12 +7371,21 @@ void main(){
   float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
   float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
+  /* THE GROUND RENEWS ITSELF PIECE BY PIECE (3.40). Two finished pictures of the same crust differ in their fine
+     grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
+     years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
+     of each place's own, and is sharp before and after. */
+  if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
+    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
+    float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
+    float vA=(1.0-gd)*mA, vB=gd*mB, vs=vA+vB;
+    if(vs>1e-4){ vec3 low=mix(lA,lB,gm), sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
+  }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
-    float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo)), d=vec3(0.0);
-    int sl=int(texture2D(slotT,uv).r*255.0+0.5); float here=smoothstep(0.55,0.95,alp);
-    if(uCarK.x>0.004){ vec4 q=uCarQ0[sl]; if(q.w<1.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,turned(q,p),here,uCarK.z,uCarK.x); }
-    if(uCarK.y>0.004){ vec4 q=uCarQ1[sl]; if(q.w<1.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,turned(q,p),here,uCarK.w,uCarK.y); }
+    vec3 d=vec3(0.0); float here=smoothstep(0.55,0.95,alp);
+    if(uCarK.x>0.004){ vec4 at=mvRead(trc0,ua); if(at.w>0.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,normalize(at.xyz),here,uCarK.z,uCarK.x); }
+    if(uCarK.y>0.004){ vec4 at=mvRead(trc1,ua); if(at.w>0.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,normalize(at.xyz),here,uCarK.w,uCarK.y); }
     col=clamp(col+d,0.0,1.0);
   }
   if(uTileOn>0.5){
@@ -7418,7 +7427,7 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
    and the side with more weight is read by itself: the line stays a line, and smooth. */
 vec4 mvRead(sampler2D t, vec2 q){
-  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
@@ -8259,7 +8268,15 @@ MVFRAG:`precision highp float;
    for from thirteen sides. Where two plates both claim the point, the higher
    ground rides over the lower and the sea goes under. Written as the way back
    to that crust at the younger keyframe (xy) and on to it at the older (zw),
-   east and north, as the sine of the arc (_motion.glsl reads it). */
+   east and north, as the sine of the arc (_motion.glsl reads it).
+
+   uPass 3 to 6 keep the trace of a piece of carried ground: for every point of
+   a keyframe, where its crust was at the age the ground was drawn. 3 starts one
+   from the present moment (uM below 0: at the keyframe itself), 4 takes it to
+   the next older keyframe, 5 to the next younger, along the same paths the
+   picture moves on; 6 makes one from the plates' own rotations, for a drag
+   that passes ages whose drift has not come. w is 0 where there is none. */
+uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
 uniform float uPass, uM; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
 varying vec2 vUv;
@@ -8274,7 +8291,7 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
    and the side with more weight is read by itself: the line stays a line, and smooth. */
 vec4 mvRead(sampler2D t, vec2 q){
-  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
@@ -8310,7 +8327,7 @@ void main(){
     vec3 a0=0.5*(w+mix(w,b,uHave.x)), a1=0.5*(w+mix(w,n,uHave.y));
     float m=uM, m2=m*m, m3=m2*m;
     gl_FragColor=vec4(w*(3.0*m2-2.0*m3)+a0*(m3-2.0*m2+m)+a1*(m3-m2),c.w);
-  } else {
+  } else if(uPass<2.5){
     vec3 E=mvE(p), N=mvN(p), best=p; float top=-1e9, far=radians(1.5)+radians(9.0)*uM;
     for(int k=0;k<13;k++){
       float a=float(k)*1.04719755+(k>6?0.5236:0.0), r=k==0?0.0:(k>6?far:far*0.45); vec3 cr=p; vec4 d;
@@ -8321,7 +8338,10 @@ void main(){
     }
     vec3 xb=normalize(p+go(wC,best)-go(stepT,best)), xa=normalize(p-go(stepT,best));
     gl_FragColor=vec4(dot(xa,E),dot(xa,N),dot(xb,E),dot(xb,N));
-  }
+  } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
+  else if(uPass<4.5){ vec4 v=mvRead(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
+  else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
+  else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }
 `,
 CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
@@ -8967,7 +8987,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-1534';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1537';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */

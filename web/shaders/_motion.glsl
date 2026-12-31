@@ -8,7 +8,7 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
    and the side with more weight is read by itself: the line stays a line, and smooth. */
 vec4 mvRead(sampler2D t, vec2 q){
-  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
