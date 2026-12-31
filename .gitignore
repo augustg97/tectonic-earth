@@ -3,6 +3,7 @@ data/
 venv/
 build/__pycache__/
 build/*.png
+!build/present_*.png
 
 # Generated intermediates. docs/ holds the deployable copy of the fields, and
 # that is the one GitHub Pages serves -- tracking both meant every field rebuild
@@ -15,6 +16,7 @@ web/fields/
 # sheets/ is the 4096 set the app draws from, sheets2048/ the lean set the ambient page keeps.
 web/sheets/
 web/sheets2048/
+web/sheets1024/
 web/frames/
 web/artifact.html
 web/bluemarble.jpg

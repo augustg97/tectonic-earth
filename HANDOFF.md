@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,29 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.27 this round (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.28 this round (the timeline in motion, coasts, the sea floor), §5.27 the round before (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: steady close views, real ground (3.32, 2026-12-30)
+## The latest round: the timeline in motion (3.33, 2026-12-30)
+
+README §5.28, traps 7.106-7.107. Items 5, 6, 7 and 9 of the approved nine (coasts and lakes, deserts, snowball ages, the sea floor), and August's report that detail popped out and old textures in whenever the slider moved.
+
+- `app.js`: "THE TIMELINE IN MOTION". New files: `web/platetrack.json`, `web/slots.bin`, `web/sheets1024/`, from `build_platetracks.py`, `build_slotpack.py`, `build_minis.py`. `APP.motion()`.
+- Fields: `_w` of every age (shelf and coast distances), `_e` and `_w` at 0 Ma from the survey (`present_coast.py`, which must be run after any rebuild of phan_0000_e or _w).
+- All 251 world sheets baked afresh, with the small sheets, the lean set and the timeline preview.
+- Tested on August's Mac (Apple M5 Ultra): slider moves at 5 to 130 Myr/s and playback at 3 and 10 Myr/s, from zoom 1.5 to 2.9, at a median 4 to 5 ms a frame, with no old picture at any point. Above about 20 Myr/s the colours and coasts come from the small sheets (40 km a pixel) and sharpen about half a second after the slider stops.
+- **Next:** item 8, closer zoom (about twice as near; the clamp is 1.35).
+- **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: steady close views, real ground (3.32, 2026-12-30)
 
 README §5.27, trap 7.104. August found the close views unusable for moving about, and that went ahead of the rest of 3.32.
 
@@ -32,7 +43,7 @@ README §5.27, trap 7.104. August found the close views unusable for moving abou
 - **Next, the rest of the approved nine:** lakes, inland seas and coasts (blocky islets at river mouths; at 420 Ma stepped shelf edges with a white thread along them, 40 W 10 N; the hard tooth of coasts drawn from 10 km data); then deserts, plant cover, closer zoom, the sea floor (stray dark strokes at 185 Ma, 60 E 20 S).
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
-## The round before: land carved by water (3.31, 2026-12-30)
+## Two rounds before: land carved by water (3.31, 2026-12-30)
 
 README §5.26, traps 7.102-7.103. Items 1-2 of the third review, the road to Google Earth's realism (https://claude.ai/artifact/3e1bDATv7ne5rwpFyXFH26). August approved all nine in order: 3.32 is real satellite ground, natural colour and light, lakes and coasts; 3.33 is deserts, plant cover, closer zoom, the sea floor.
 

@@ -371,13 +371,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-2215';
-const FIELD_V='20261230-329';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261230-2343';
+const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261230-332';
+const IMAGERY_V='20261230-333';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -389,15 +389,17 @@ const IMAGERY_V='20261230-332';
    ?fieldbase= and ?sheetbase= override either for a test. */
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
 const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE');
+const SLOT_URL=_base('slotbase','SLOT_BASE')+'slots.bin';
+const MINI_BASE=_base('minibase','MINI_BASE')||'sheets1024/';
 async function loadAll(){
-  const files=['timeline','boundaries','plates','hotspots','labels','plates_time','eras','life','art','photos','platerot'];
+  const files=['timeline','boundaries','plates','hotspots','labels','plates_time','eras','life','art','photos','platerot','platetrack'];
   if(window.INLINE_JSON){files.forEach(f=>DATA[f]=window.INLINE_JSON[f]);}
   else{const res=await Promise.all(files.map(f=>fetch(f+'.json?v='+DATA_V).then(r=>r.json()).catch(()=>null)));files.forEach((f,i)=>DATA[f]=res[i]);}
   DATA.eras=DATA.eras||{intervals:[],supercontinents:[]};
   DATA.life=DATA.life||{biomes:[],life:[],regional:{}};
   DATA.art=DATA.art||{art:{},byType:{}};
   DATA.photos=DATA.photos||{};
-  DATA.platerot=DATA.platerot||{slots:48,rot:{}};
+  DATA.platerot=DATA.platerot||{slots:48,rot:{}}; DATA.platetrack=DATA.platetrack||{older:{},younger:{}};
   /* Shipped world sheets, if the bake script has run (WP-10 plan A3). Optional,
      and nothing waits on it: the app bakes its own sheets until it arrives.
      Two sets since the port's second round (2026-09-07): sheets/ is 4096 wide
@@ -413,6 +415,7 @@ async function loadAll(){
         SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; break;
       }catch(e){}
     }
+    loadMinis(); loadSlots();
   })();
   // Present-day lakes MINUS the Holocene glacial ones. See youngLakeWeight().
   // Seven kilobytes, and the lake swap can be asked for at any age, so it is the
@@ -1058,7 +1061,7 @@ function initGL(){
     uPlatK:{value:+(_sq.get('plat')||0)},      // DEM-driven plateau envelope on the atlas: OFF by default (see FRAG reliefEnv), ?plat=1 to try
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
-    uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),+(_sq.get('coastkm')??6))},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
+    uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),COAST_KM)},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
     uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.85),+(_sq.get('grP')??0.55),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
     uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
     uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
@@ -1099,6 +1102,10 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
+    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},       // the timeline in motion (3.33)
+    car0:{value:null},car1:{value:null},uCarK:{value:new THREE.Vector4(0,0,0,0)},uCarW0:{value:new THREE.Vector4(0,0,1,1)},uCarW1:{value:new THREE.Vector4(0,0,1,1)},
+    uCarC0:{value:new THREE.Vector3()},uCarE0:{value:new THREE.Vector3()},uCarN0:{value:new THREE.Vector3()},uCarC1:{value:new THREE.Vector3()},uCarE1:{value:new THREE.Vector3()},uCarN1:{value:new THREE.Vector3()},
+    uCarQ0:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},uCarQ1:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},
     tile:{value:null},uTileOn:{value:0},uWinDraw:{value:0},uWin:{value:new THREE.Vector4(0,0,1,1)},uWinC:{value:new THREE.Vector3()},uWinE:{value:new THREE.Vector3()},uWinN:{value:new THREE.Vector3()}},   // the ground pyramid's window (3.32)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
@@ -3183,7 +3190,7 @@ function coreReadyOrTired(f){
   if(key!==_coreWaitKey){_coreWaitKey=key;_coreWaitAt=performance.now();}
   return performance.now()-_coreWaitAt>CORE_PATIENCE;
 }
-const _bound={eA:-1,eB:-1,rA:-1,rB:-1};   // the keyframe each essential sampler holds
+const _bound={eA:-1,eB:-1,rA:-1,rB:-1,p:-1};   // the keyframe each essential sampler holds
 function _surfaceSet(mode,f,shown){
   if(mode!==_surface.mode||shown[0]!==_surface.shown[0]||shown[1]!==_surface.shown[1])_surface.since=performance.now();
   _surface.mode=mode; _surface.req[0]=f.i; _surface.req[1]=f.j;
@@ -3221,6 +3228,9 @@ function bindTex(kind,i,essential){
 }
 function bindTextures(){
   const f=curFrame();
+  /* A drag of the slider is drawn from the small pictures (3.33), and asks for
+     no fields at all, so the age it stops on has the line to itself. */
+  if(_scrubbing&&_mo.pic&&liteMode==='auto'){bindClimate(f);_surfaceSet('sheets',f,[f.i,f.j]);return {i:f.i,j:f.j,t:f.t,preview:true};}
   /* Ask for whatever this age needs, every frame. loadField is a no-op once a
      file has settled or is already in flight, so the steady-state cost is a
      dozen Map lookups -- and putting it here rather than on each of the many
@@ -3276,7 +3286,7 @@ function bindTextures(){
     mat.uniforms.uWarp.value=0.0;                    // a still, not an interval
     const ps=gT('p'), pr=DATA.platerot&&DATA.platerot.rot[String(DATA.timeline[bi].age)];
     if(ps&&pr){
-      mat.uniforms.plateA.value=ps;
+      mat.uniforms.plateA.value=ps; _bound.p=bi;
       const Q=mat.uniforms.uPlateQ.value;
       for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
       mat.uniforms.uMat.value=1.0;
@@ -3344,7 +3354,7 @@ function bindTextures(){
      up to hundreds of kilometres in deep time -- the mountains' pop-in. */
   const pa=bindTex('p',f.i,true), prot=DATA.platerot&&DATA.platerot.rot[String(DATA.timeline[f.i].age)];
   if(pa&&prot){
-    mat.uniforms.plateA.value=pa;
+    mat.uniforms.plateA.value=pa; _bound.p=f.i;
     const Q=mat.uniforms.uPlateQ.value;
     for(let k=0;k<Q.length;k++){const q=prot[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     mat.uniforms.uMat.value=1.0;
@@ -3406,6 +3416,8 @@ function bindClimate(f,ageOv,dryOv){
   mat.uniforms.uSeaT.value=L('seaT');
   // Snowball intensity (render.snowball_at): 1 when the era's ice line reaches
   // the equator. Gates the Cryogenian refugia — nothing else in the record does.
+  // today's waterline is surveyed (present_coast.py): it wanders a quarter as far as a reconstructed one
+  mat.uniforms.uCoast.value.y=COAST_KM*(0.25+0.75*Math.min(1,Math.abs(age)/2));
   mat.uniforms.uSnowball.value=(A.snowball||0)+(((B.snowball||0)-(A.snowball||0))*t);
   mat.uniforms.uSchem.value=state.shade==='schem'?0.92:0;
   /* Sea colour slides from an ancient green ocean toward the modern blue. The
@@ -3479,6 +3491,7 @@ function airFor(near,lean){
    (default auto: on once a screen pixel covers most of a sheet texel), and
    ?bakefull=1 renders a whole sheet in one frame (verification only). */
 const _sq=new URLSearchParams(location.search);
+const COAST_KM=+(_sq.get('coastkm')??6);   // how far a reconstructed waterline wanders from the field's own
 const SHEET_W=(()=>{const v=+_sq.get('sheet');if(v>=256&&v<=8192)return v;
   return ((navigator.deviceMemory||8)<8)?2048:4096;})();
 const SHEET_H=SHEET_W/2;
@@ -3494,7 +3507,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20261230-329';
+const SHEET_V='20261230-333';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 function _shippedSheet(i){
@@ -3638,7 +3651,7 @@ function bindStill(i){
   const os=T('o'); if(os){u.oceanA.value=os;u.oceanB.value=os;}
   u.uWarp.value=0.0;
   const ps=T('p'), pr=DATA.platerot&&DATA.platerot.rot[String(DATA.timeline[i].age)];
-  if(ps&&pr){u.plateA.value=ps;const Q=u.uPlateQ.value;
+  if(ps&&pr){u.plateA.value=ps;_bound.p=i;const Q=u.uPlateQ.value;
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
   const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
@@ -3704,6 +3717,7 @@ function pumpBakes(f,rawMs){
   }
   pumpSheetStrips(rawMs,urgent);
   if(_bakeJob){_bakeStrips();return;}
+  if(_scrubbing&&_mo.pic)return;                      // a drag passes these by
   const want=_sheetWanted(f);
   /* Shipped sheets used to accumulate for every keyframe visited -- 11 MB of
      GPU texture each, 2.7 GB for one pass of the timeline -- because only the
@@ -3735,16 +3749,12 @@ function footprintKm(){
    with hysteresis, so the threshold never flaps. A scrub keeps the live path:
    its stepping binds one keyframe as a still and the sheets would not match. */
 function useLite(f){
-  if(liteMode==='off'||_scrubbing)return false;
-  // The quality button's "Full" pins the live terrain shader at every zoom;
-  // Auto, Balanced and Perf take the sheets whenever the footprint allows.
-  const pyr=pyrWanted();
-  if(liteMode==='auto'&&state.quality==='full'&&!pyr)return false;
-  if(!(sheetReady(f.i)&&sheetReady(f.j)))return false;
-  /* Close in, moving or still: the sheets with the ground pyramid over them
-     (3.32). Coming from playback the live shader holds the picture until the
-     pyramid covers the view, so a pause never goes soft first. */
-  if(pyr){ if(_pyr.hold&&(dragging||_glide.on||_glide.zoom!==null||_pyr.rough===0&&_pyr.fresh===_pyr.key||footprintKm()>5))_pyr.hold=false; return !_pyr.hold; }
+  if(liteMode==='off')return false;
+  /* Close in, and wherever the timeline is moving: the pictures, with the ground
+     pyramid over them or the detail carried from the last one (3.32, 3.33). */
+  if(liteMode==='auto'&&(pyrHere()||timeMoving()))return !!_mo.pic;
+  if(_scrubbing||liteMode==='auto'&&state.quality==='full')return false;
+  if(!(sheetReady(f.i)&&sheetReady(f.j)))return liteMode==='auto'&&f.preview&&!!_mo.pic;
   if(liteMode==='on')return true;
   const texel=40030/Math.min(SHEETS.get(f.i).w,SHEETS.get(f.j).w);
   const r=footprintKm()/texel;
@@ -3822,7 +3832,7 @@ function groundKey(){
   const u=mat.uniforms, L=liteMat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.shade,tex,
+  return [state.age,state.shade,tex,_picKey(),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
@@ -3882,10 +3892,11 @@ const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clo
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
 /* Is the ground pyramid the picture for this view? */
-function pyrWanted(){
-  return TILE_ON&&typeof TectonicCarve!=='undefined'&&liteMode==='auto'&&state.view==='globe'&&!state.playing&&!_scrubbing&&
+function pyrHere(){
+  return TILE_ON&&typeof TectonicCarve!=='undefined'&&liteMode==='auto'&&state.view==='globe'&&
     state.shade!=='schem'&&renderer.capabilities.isWebGL2&&footprintKm()<PYR_FAR;
 }
+function pyrWanted(){return pyrHere()&&!timeMoving();}
 /* What the ground is, whatever the camera does. */
 function pyrKey(){
   const u=mat.uniforms;
@@ -3942,6 +3953,7 @@ function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:3;}
 function pyrRes(L,px){return L===3&&px<1.3?2:1;}
 function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
 function pyrClear(lost){
+  if(lost){_mo.car=[];_mo.spare=[];_mo.lay=null;_mo.roll=null;for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true;for(const m of MINIS.values())m.tex=null;}
   for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); }
   _pyr.tiles.clear(); _pyr.jobs.clear(); _pyr.dirty=true; if(lost){_pyr.bytes=0;_pyr.spare.length=0;_pyr.pbos.length=0;_pyr.reads.length=0;_pyr.win=null;}
 }
@@ -4072,6 +4084,7 @@ function _pyrTrim(){
 function pumpPyramid(rawMs){
   _pyr.busy=false;
   if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
+  if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
   if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
   const v=_pyr.view; if(!v)return;
   if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
@@ -4115,12 +4128,12 @@ function _layTile(w,t,a){
 /* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
-  if(!pyrWanted()){_pyr.fresh='';return;}
-  { const f=curFrame(); if(!(sheetReady(f.i)&&sheetReady(f.j)))return; const a=SHEETS.get(f.i), b=SHEETS.get(f.j), sw=_sq.get('bicubic')==='0'?0:Math.min(a.w||SHEET_W,b.w||SHEET_W); U.sheetA.value=a.tex; U.sheetB.value=b.tex; U.uSheetPx.value.set(sw,sw/2); }
+  if(!pyrHere()||!_mo.pic){_pyr.fresh='';return;}
+  if(timeMoving())return;                             // the sheet material draws the globe itself, with the carried ground
   cam.updateMatrixWorld(); globe.updateMatrixWorld();
   const v=pyrView(); if(!v)return; _pyr.view=v;
   if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
-  const now=performance.now(), wk=_pyr.key+'|'+U.sheetA.value.id+','+U.sheetB.value.id+','+U.mixf.value;
+  const now=performance.now(), wk=_pyr.key+'|'+_picKey();
   const live=_pyr.key===pyrKey();                     // the tiles are of the age on screen; between two ages the window is sheets alone
   let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.8||v.px>w.px*1.5;
   if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
@@ -4144,12 +4157,212 @@ function pyrWindow(){
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
       if(live)for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
-      _pyr.laid++;
+      _pyr.laid++; _pyr.winLive=false;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
+    if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
     for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
     _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<3); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   }
   U.tile.value=w.rt.texture; U.uTileOn.value=1;
+}
+/* ================= THE TIMELINE IN MOTION (3.33) =================
+   Two things used to happen the moment the age changed. The close ground was
+   thrown away, since it belongs to one age, and came back over seconds once
+   time stood still. And a drag of the slider, whose ages go by faster than
+   their pictures load, was drawn from thumbnails 256 texels wide.
+
+   Now the sheet material draws the globe whenever time moves, from three
+   things. The world sheets, where the pair's are here. Until then the same
+   pictures a quarter as wide (sheets1024/, about 60 KB each), which are fetched
+   for every age in the background after the opening, nearest first, kept as
+   files and decoded as the slider reaches them; a full sheet takes over from
+   its small one in a quarter of a second. And THE CARRIED GROUND: what the last
+   finished close view had over its world sheets, kept as a difference and laid
+   over the moving picture where its plates have taken it (web/platetrack.json
+   says which slot of one keyframe is which of the next). It fades over some
+   tens of millions of years, as the ground it was drawn from goes out of date,
+   and lies under the new tiles until they have come.
+
+   In playback the ground ahead is cut and drawn while the globe moves, for a
+   keyframe the clock has yet to reach, and takes over from the last in a slow
+   blend, so close detail never runs out. ?carry=0 and ?roll=0 turn these off. */
+const MINI_KEEP=20, CARRY_ON=_sq.get('carry')!=='0', ROLL_ON=_sq.get('roll')!=='0';
+const MINIS=new Map(); let _miniFiles=null, _miniBusy=0, _miniDec=0, _miniClock=0;
+const _mo={at:-1e9,age:null,pic:null,lvl:new Map(),pk:1,car:[],mix:0,spare:[],busy:false,li:0,slot:-1,quatKey:'',roll:null,rollS:5.5,wait:0,log:[],took:0,rolled:0};
+function timeMoving(){return state.playing||_scrubbing||performance.now()-_mo.at<160;}
+async function loadMinis(){
+  if(_sq.has('nominis')||!_BITMAPS)return;
+  try{const r=await fetch(MINI_BASE+'manifest.json?v='+SHEET_V); if(!r.ok)return; const m=await r.json(); _miniFiles=m&&m.files||null; setTimeout(pumpMinis,1500);}catch(e){}
+}
+function pumpMinis(){
+  if(!_miniFiles)return;
+  const n=DATA.timeline.length, lim=_lean||navigator.connection&&navigator.connection.saveData?20:n;
+  while(_miniBusy<4){
+    const c=curFrame().i; let i=-1;
+    for(let d=0;d<lim&&i<0;d++)for(const k of [c+d,c-d])if(k>=0&&k<n&&!MINIS.has(k)&&_miniFiles[String(DATA.timeline[k].age)]){i=k;break;}
+    if(i<0){ if(lim<n)setTimeout(pumpMinis,2000); return; }
+    const m={blob:null,tex:null,busy:false,u:0}; MINIS.set(i,m); _miniBusy++;
+    fetch(MINI_BASE+_miniFiles[String(DATA.timeline[i].age)]+'?v='+SHEET_V,{priority:'low'}).then(r=>{if(!r.ok)throw r.status;return r.blob();})
+      .then(b=>{m.blob=b;_miniBusy--;pumpMinis();}).catch(()=>{_miniBusy--; setTimeout(()=>{MINIS.delete(i);pumpMinis();},8000);});
+  }
+}
+/* The plate slots of every keyframe, 512 wide, 666 KB in all (build/build_slotpack.py): a drag passes ages whose own raster never comes. */
+const SLOTS=new Map(); let _slotPack=null, _slotDec=0;
+async function loadSlots(){
+  if(typeof DecompressionStream==='undefined')return;
+  try{ const r=await fetch(SLOT_URL+'?v='+DATA_V); if(!r.ok)return; const b=await r.arrayBuffer(), n=new DataView(b).getUint32(0,true); _slotPack={b,o:4+n,...JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))}; }catch(e){}
+}
+function slotAsk(i){                     // the texture, or null and it is unpacked for a later frame
+  const s=SLOTS.get(i); if(s)return s.tex||null; const P=_slotPack, a=P&&P.at[String(DATA.timeline[i].age)]; if(!a||_slotDec>5)return null;
+  const e={tex:null,px:null}; SLOTS.set(i,e); _slotDec++;
+  new Response(new Blob([new Uint8Array(P.b,P.o+a[0],a[1])]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer().then(b=>{
+    e.px=new Uint8Array(b); const t=new THREE.DataTexture(e.px,P.w,P.h,THREE.RedFormat,THREE.UnsignedByteType); t.minFilter=t.magFilter=THREE.NearestFilter; t.wrapS=THREE.RepeatWrapping; t.generateMipmaps=false; t.unpackAlignment=1; t.needsUpdate=true; e.tex=t;
+    if(SLOTS.size>40){const f=curFrame(); for(const [k,v] of SLOTS)if(v.tex&&k!==f.i&&k!==i){v.tex.dispose();SLOTS.delete(k);break;}}
+  }).catch(()=>{}).finally(()=>{_slotDec--;});
+  return null;
+}
+function miniTex(i){const m=MINIS.get(i); return m&&m.tex||null;}
+function miniAsk(i){
+  const m=MINIS.get(i); if(!m)return; m.u=++_miniClock;
+  if(!m.blob||m.tex||m.busy||_miniDec>=4)return;
+  m.busy=true; _miniDec++;
+  createImageBitmap(m.blob,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}).then(bm=>{
+    const t=new THREE.Texture(bm); t.flipY=false; t.premultiplyAlpha=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false;
+    t.minFilter=t.magFilter=THREE.LinearFilter; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.needsUpdate=true;
+    renderer.initTexture(t); bm.close(); m.tex=t;
+    const held=[...MINIS.entries()].filter(e=>e[1].tex); if(held.length>MINI_KEEP){ const p=_mo.pic;
+      const v=held.filter(e=>!(p&&(e[0]===p.i||e[0]===p.j))).sort((a,b)=>a[1].u-b[1].u)[0]; if(v){v[1].tex.dispose();v[1].tex=null;} }
+  }).catch(()=>{m.blob=null;}).finally(()=>{m.busy=false;_miniDec--;});
+}
+/* Which pictures can stand for this age now: its own pair, or while the slider
+   outruns them the nearest one held, within three keyframes. */
+function choosePicture(f,rawMs){
+  const n=DATA.timeline.length, has=i=>sheetReady(i)||!!miniTex(i);
+  miniAsk(f.i); miniAsk(f.j);
+  const v=f.i-_mo.li; _mo.li=f.i; slotAsk(f.i); if(v)slotAsk(Math.max(0,Math.min(n-1,f.i+v)));
+  if(v||state.playing){ const s=state.playing?(state.dir<0?-1:1):Math.sign(v), far=Math.min(6,Math.max(1,Math.abs(v)));
+    for(const k of [f.i+s*far,f.i+s*(far+1),f.i+s*2*far])if(k>=0&&k<n)miniAsk(k); }
+  else { miniAsk(Math.max(0,f.i-1)); miniAsk(Math.min(n-1,f.j+1)); }
+  if(has(f.i)&&has(f.j)){_mo.wait=0;_mo.pic={i:f.i,j:f.j,t:f.t,own:true};return;}
+  let b=-1,bd=4; for(const k of [...SHEETS.keys(),...MINIS.keys()])if(has(k)){const d=Math.min(Math.abs(k-f.i),Math.abs(k-f.j)); if(d<bd){bd=d;b=k;}}
+  /* A jump to an age whose small picture is here but not yet unpacked: the last
+     picture stays for the frame or two that takes. */
+  const m=MINIS.get(f.i), t=performance.now();
+  if(b<0&&_mo.pic&&m&&m.blob&&(!_mo.wait||t-_mo.wait<250)){_mo.wait=_mo.wait||t; _mo.pic={..._mo.pic,own:false,hold:true}; return;}
+  _mo.wait=0; _mo.pic=b<0?null:{i:b,j:b,t:0,own:false};
+}
+function showPicture(f,rawMs){
+  const L=liteMat.uniforms, p=_mo.pic||{i:f.i,j:f.j,t:f.t,own:true}, lv=new Map(), dt=Math.min(rawMs||16,60); let busy=false;
+  for(const i of [p.i,p.j]){
+    if(lv.has(i))continue; let v=1;
+    if(!sheetReady(i))v=0; else if(miniTex(i)){ const o=_mo.lvl.get(i); v=o===undefined?1:Math.min(1,o+dt/260); }
+    if(sheetReady(i)&&v<1)busy=true; lv.set(i,v);
+    const S=SHEETS.get(i); if(S)S.u=++_sheetClock;
+  }
+  _mo.lvl=lv;
+  const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
+  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
+  const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
+  L.mixf.value=p.t;
+  const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
+  _mo.pk=own?Math.min(1,_mo.pk+dt/300):0; if(own&&_mo.pk<1)busy=true; L.uPair.value=_mo.pk;
+  if(p.hold)busy=true; else if(showCarry(dt))busy=true;
+  _mo.busy=busy;
+}
+function _picKey(){ const L=liteMat.uniforms, id=x=>x.value?x.value.id:-1;
+  return [id(L.sheetA),id(L.sheetB),id(L.miniA),id(L.miniB),L.uFull.value.x,L.uFull.value.y,L.uPair.value,L.mixf.value,id(L.car0),id(L.car1),L.uCarK.value.x,L.uCarK.value.y].join(','); }
+/* ---- where a plate's crust was ---- */
+/* The turn that takes today's place of the crust to its place at keyframe k, in the sheets' own frame. */
+function _slotTurn(k,s,q){ const r=((DATA.platerot.rot[String(DATA.timeline[k].age)]||[])[s])||[0,0,1,0], h=-r[3]/2, l=Math.hypot(r[0],r[1],r[2])||1, n=Math.sin(h)/l; return q.set(r[0]*n,r[2]*n,-r[1]*n,Math.cos(h)); }
+/* The same for the crust that is in slot s at keyframe k, at any age. */
+const _q1=new THREE.Quaternion(), _q2=new THREE.Quaternion();
+function _crustTurn(k,s,age,out){
+  const g=frameAt(age), T=DATA.platetrack, A=DATA.timeline; let c=k, d=s;
+  while(c<g.i&&d>=0){d=(T.older[String(A[c].age)]||[])[d]??-1;c++;}
+  while(c>g.j&&d>=0){d=(T.younger[String(A[c].age)]||[])[d]??-1;c--;}
+  if(d<0)return false;
+  _slotTurn(c,d,out); if(g.i===g.j)return true;
+  const o=c===g.i?g.j:g.i, e=(T[c===g.i?'older':'younger'][String(A[c].age)]||[])[d]??-1; if(e<0)return true;
+  out.slerp(_slotTurn(o,e,_q2),c===g.i?g.t:1-g.t); return true;
+}
+function _carryQuats(c,U,k){          // for each slot of keyframe k's raster: from its place now to its place at c.age
+  const a=new THREE.Quaternion();
+  for(let s=0;s<48;s++){ if(_crustTurn(k,s,c.age,a)&&_crustTurn(k,s,state.age,_q1)){a.multiply(_q1.invert());U.value[s].set(a.x,a.y,a.z,Math.min(1,a.w));} else U.value[s].set(0,0,0,2); }
+}
+function showCarry(dt){
+  const L=liteMat.uniforms, K=L.uCarK.value, C=_mo.car, A=DATA.timeline, g=curFrame(), lo=_bound.p===g.i?null:slotAsk(g.i); let busy=false, k=_bound.p;
+  if(lo){k=g.i;_mo.slot=k;L.slotT.value=lo;} else if(_bound.p!==g.i&&_mo.slot>=0&&L.slotT.value&&Math.abs(_mo.slot-g.i)<Math.abs(_bound.p-g.i))k=_mo.slot; else {_mo.slot=-1;L.slotT.value=mat.uniforms.plateA.value;}
+  if(C.length>1){ _mo.mix=Math.min(1,_mo.mix+dt/1400); busy=true; if(_mo.mix>=1){_mo.spare.push(C.shift().rt);_mo.mix=0;} }
+  K.set(0,0,0,0); if(!C.length||k<0||!DATA.platetrack.older||!pyrHere())return busy;
+  const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);}, near=1-sm(12,40,Math.abs(A[k].age-state.age));
+  const w=c=>near*(1-sm(0.02,0.35,Math.abs(c.snow-mat.uniforms.uSnowball.value)))*Math.max(      // a frozen sea's cracks are not the open sea's
+    1-sm(6,45,Math.abs(c.age-state.age)),0.6*(1-sm(150,600,Math.abs(c.age-state.age)))), st=c=>sm(1,6,Math.abs(c.age-state.age)), m=sm(0,1,_mo.mix);
+  K.set(w(C[0])*(C[1]?1-m:1),C[1]?w(C[1])*m:0,st(C[0]),C[1]?st(C[1]):0);
+  const key=[k,state.age,...C.map(c=>c.n)].join();
+  for(let i=0;i<C.length;i++){ const c=C[i]; L['car'+i].value=c.rt.texture; if(key!==_mo.quatKey)_carryQuats(c,L['uCarQ'+i],k); L['uCarW'+i].value.copy(c.W); L['uCarC'+i].value.copy(c.C); L['uCarE'+i].value.copy(c.E); L['uCarN'+i].value.copy(c.N); }
+  _mo.quatKey=key; return busy;
+}
+let _carN=0;
+function _carryFrom(w,age){            // the window w, laid at `age`, less the world picture under it; the sheet uniforms still stand as they did when it was laid
+  if(!_layMat)_pyrWindowMats();
+  let rt=null; for(let i=_mo.spare.length-1;i>=0;i--){ const s=_mo.spare[i]; if(!rt&&s.width===w.W&&s.height===w.H){rt=s;_mo.spare.splice(i,1);} else if(_mo.spare.length>2){s.dispose();_mo.spare.splice(i,1);} }
+  if(!rt){ rt=new THREE.WebGLRenderTarget(w.W,w.H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
+  const U=liteMat.uniforms, B=_baseMat.uniforms, prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false;
+  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
+  B.tile.value=w.rt.texture; B.uTileOn.value=1; B.uWinDraw.value=2; _flat(_baseMat,rt,0,0,w.W,w.H); B.tile.value=null; B.uTileOn.value=0; B.uWinDraw.value=1;
+  renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  return {rt,age,snow:mat.uniforms.uSnowball.value,n:++_carN,C:w.C.clone(),E:w.E.clone(),N:w.N.clone(),W:new THREE.Vector4(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0)};
+}
+/* The age is about to leave where it stood: keep what the close ground had. Runs before anything of the new age is bound. */
+function ageStep(){
+  if(state.age===_mo.age)return;
+  const first=_mo.age===null; _mo.age=state.age; _mo.at=first?-1e9:performance.now(); if(first)return;
+  if(CARRY_ON&&_pyr.winLive&&_pyr.win&&_pyr.winAge!==state.age){ const c=_carryFrom(_pyr.win,_pyr.winAge); for(const o of _mo.car)_mo.spare.push(o.rt); _mo.car=[c]; _mo.mix=0; _mo.took++; }
+  _pyr.winLive=false; if(!state.playing)_mo.roll=null;
+}
+/* ---- the ground ahead, in playback ---- */
+const _slotCv=document.createElement('canvas'); let _slotAt=-1,_slotPx=null;
+function _slotUnder(k,p){              // the plate slot under p at keyframe k, read once a keyframe
+  if(_slotAt!==k){ const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return -1; _slotCv.width=512; _slotCv.height=256; const g=_slotCv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingEnabled=false; g.drawImage(e.bm,0,0,512,256); _slotPx=g.getImageData(0,0,512,256).data; _slotAt=k; }
+  const u=(Math.atan2(p.z,-p.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,p.y)))/Math.PI+0.5;
+  return _slotPx[(Math.min(255,Math.floor(v*256))*512+Math.min(511,Math.floor(u*512)))*4];      // the bitmap is decoded south row first, as the texture is
+}
+function pumpRoll(rawMs){
+  if(!ROLL_ON||!CARRY_ON||!_mo.pic||state.speed>14)return;
+  const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), A=DATA.timeline;
+  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(3e6,_pyr.px*1.08);
+  _pyrHarvest();
+  let R=_mo.roll;
+  if(R&&(A[R.k].age-state.age)*dir<-8){_mo.log.push([A[R.k].age,'late',Math.round(R.t?R.t-R.at:-1),Math.round(now-R.at)]); if(R.t)_mo.rollS=Math.min(8,_mo.rollS+1.5); R=_mo.roll=null;}                     // the clock has passed it by
+  if(!R){
+    if(_mo.car.length>1)return;                                              // the last one is still blending in
+    const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(3,Math.round(state.speed*_mo.rollS/5))), k=Math.max(0,Math.min(n-1,e+dir*ahead)); 
+    if(_mo.car[0]&&Math.abs(_mo.car[0].age-A[k].age)<2)return;
+    R=_mo.roll={k,at:now,v:null,want:null,L:0,res:1}; pyrClear(); _pyr.key='roll'+k;
+  }
+  if(!_sheetKindsResident(R.k)||!sheetReady(R.k))return;
+  if(!R.v){
+    cam.updateMatrixWorld(); globe.updateMatrixWorld(); const v=pyrView(); if(!v)return;
+    const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, a=new THREE.Quaternion();
+    if(s>=0&&_crustTurn(_bound.p,s,A[R.k].age,a)&&_crustTurn(_bound.p,s,state.age,_q1)){ a.multiply(_q1.invert()); for(const x of [v.C,v.E,v.N])x.applyQuaternion(a); }
+    const m=0.16, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; v.x0=Math.max(-1,v.x0-gx); v.x1=Math.min(1,v.x1+gx); v.y0=Math.max(-1,v.y0-gy); v.y1=Math.min(1,v.y1+gy);
+    R.v=v; R.L=pyrLevel(v.px); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
+  }
+  bindStill(R.k);                                                            // bindTextures() puts the pair on screen back before the next frame
+  _pyr.mark=_pyr.clock+1; let room=_pyr.px, left=0;
+  for(const q of R.want){ const c=_pyrStep(q,1); if(c<0)continue; left++; if(c>0){room-=c;if(room<=0)break;} }
+  if(left){_pyrTrim();return;}
+  // all there: lay them over that age's own sheet, and keep the difference
+  const v=R.v, U=liteMat.uniforms, X=(v.x1-v.x0)*6371, Y=(v.y1-v.y0)*6371, cap=Math.min(4096,renderer.capabilities.maxTextureSize), km=Math.max(v.px*0.9,X/cap,Y/cap,Math.sqrt(X*Y/(PYR_WIN_PX/2)));
+  const W=Math.ceil(X/km/64)*64, H=Math.ceil(Y/km/64)*64; let rt=_mo.lay; if(!rt||rt.width!==W||rt.height!==H){ if(rt)rt.dispose(); rt=_mo.lay=new THREE.WebGLRenderTarget(W,H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
+  const w={rt,W,H,C:v.C,E:v.E,N:v.N,x0:v.x0,x1:v.x1,y0:v.y0,y1:v.y1}, S=SHEETS.get(R.k);
+  if(!_layMat)_pyrWindowMats();
+  U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; U.uCarK.value.set(0,0,0,0);
+  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false;
+  _flat(_baseMat,rt,0,0,W,H); for(let l=1;l<=R.L;l++)for(const q of pyrIn(l,w,w,0.02)){ const t=_pyr.tiles.get(q.id); if(t&&t.img)_layTile(w,t,1); }
+  renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  _mo.car.push(_carryFrom(w,A[R.k].age)); _mo.log.push([A[R.k].age,R.want.length,Math.round(R.t-R.at),Math.round(now-R.at),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); _mo.mix=0; _mo.rolled++; _mo.rollS=Math.max(1.5,Math.min(8,(now-R.at)/1000+1)); _mo.roll=null;
 }
 /* The fourth plane: the real ground of 3.32, laid over the same window by the
    terrain shader itself (uCarveIn 3 to 5), which has the pieces on the atlas's
@@ -4370,7 +4583,7 @@ function loop(now,force){
   const cloudFading=!!clouds&&TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&
     ((loop._cloudFade||0)<1||(_cloudTex&&clouds.material.uniforms.uCloudDetailBlend.value<1)||(_stormTex&&clouds.material.uniforms.uStormN.value.y<1));
   const moving=state.playing||dragging||_glide.on||_glide.zoom!==null||_scrubbing||_bakeJob!==null||cloudFading||
-               (state.layers.rotate&&state.spin>0)||_pyr.busy||_upQ.length>0||_bmPending.size>0;
+               (state.layers.rotate&&state.spin>0)||_pyr.busy||_mo.busy||timeMoving()||_upQ.length>0||_bmPending.size>0;
   if(idleSig!==loop._sig){loop._sig=idleSig;loop._sigAt=now;}
   const idle=!force&&!moving&&(now-loop._sigAt)>1000;
   /* Idle draws at the sea-sheen's five a second as before; with the weather
@@ -4393,7 +4606,8 @@ function loop(now,force){
   _texMakeBudget=2;   // cold-texture creations this frame; jumps defer the rest
   // Sheet bakes render through the terrain material and leave it bound to a
   // still; bindTextures() below rebinds the live pair, so bakes go first.
-  if(DATA.timeline){const f0=curFrame();retargetLoads(f0);pumpBakes(f0,rawMs);}
+  ageStep();
+  if(DATA.timeline){const f0=curFrame();if(!(_scrubbing&&_mo.pic))retargetLoads(f0);pumpBakes(f0,rawMs);}
   if(state.playing){
     /* THE LONGEST STEP (the port's second round). dtT keeps the slider's
        Myr/s honest against the wall clock, but at 10 Myr/s a 300 ms frame
@@ -4418,7 +4632,7 @@ function loop(now,force){
     const nf=frameAt(state.age+step);
     if(globe.material===liteMat&&!(sheetReady(nf.i)&&sheetReady(nf.j))){
       if(!loop._holdAt)loop._holdAt=now;
-      hold=(now-loop._holdAt)<HOLD_MS;
+      hold=(now-loop._holdAt)<(miniTex(nf.i)&&miniTex(nf.j)?700:HOLD_MS);
       if(hold)_liteHolds++;
     }
     if(!hold&&!coreResident(nf)){
@@ -4453,7 +4667,9 @@ function loop(now,force){
   // Drives only the sea-surface sheen; nothing about world state depends on it,
   // so scrubbing time and this clock stay independent.
   mat.uniforms.uTime.value=now*0.001;
+  ageStep();
   const f=bindTextures();
+  choosePicture(f,rawMs);
   queueUploads(f);   // warm the next keyframe's textures, one upload a frame
   /* THE PATH DECISION (WP-10, A4). Sheets for the bound pair and a footprint
      wide enough -> the lite material; otherwise the terrain shader as before.
@@ -4462,7 +4678,6 @@ function loop(now,force){
      colour is the requested keyframes; the stale height can at worst turn a
      coastline pixel into a plain blend), and the preview atlas elsewhere. */
   const lite=useLite(f);
-  if((state.playing||_scrubbing)&&!lite&&footprintKm()<5)_pyr.hold=true;
   const wantMat=(f.preview&&!lite)?previewMat:(lite?liteMat:mat);
   if(globe.material!==wantMat){globe.material=wantMat;mapMesh.material=wantMat;}
   if(f.preview){
@@ -4471,10 +4686,7 @@ function loop(now,force){
     if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
   }
   if(lite){
-    const sa=SHEETS.get(f.i), sb=SHEETS.get(f.j);
-    liteMat.uniforms.sheetA.value=sa.tex; liteMat.uniforms.sheetB.value=sb.tex;
-    { const sw=_sq.get('bicubic')==='0'?0:Math.min(sa.w||SHEET_W, sb.w||SHEET_W); liteMat.uniforms.uSheetPx.value.set(sw, sw/2); }   // ?bicubic=0: plain bilinear (A/B)
-    sa.u=++_sheetClock; sb.u=++_sheetClock; _liteFrames++;
+    showPicture(f,rawMs); _liteFrames++;
   }
   // overlays visibility & fade
   const fade=presentFade();
@@ -4515,7 +4727,10 @@ function loop(now,force){
      does not need the requested pair, only SOME pair for its land and rain
      (uRainReady says whether the rain matches), so it stays once any pair is
      bound, and leaves as smoothly as it arrives when it does go. */
-  const cloudsWanted=TectonicPolicy.cloudsVisible(state)&&_surface.mode==='full'&&_bound.eA>=0;
+  /* A FAST DRAG KEEPS ITS CLOUDS (3.33): thinned to under half while the land
+     under them is another age's, so that their new arrangement does not jump. */
+  const cloudsMay=TectonicPolicy.cloudsVisible(state)&&_bound.eA>=0, cloudsFull=_surface.mode==='full', cloudsWanted=cloudsMay&&(cloudsFull||!!_mo.pic&&loop._cloudFade>0);
+  const cloudGoal=!cloudsWanted?0:cloudsFull?1:0.45, cf0=loop._cloudFade||0, cfd=Math.min(rawMs,100);
   if(cloudsWanted){loadCloudImage();loadStorms();}
   const cu=clouds.material.uniforms;
   if(_stormTex&&cu.uStormN.value.y<1)cu.uStormN.value.y=Math.min(1,cu.uStormN.value.y+Math.min(rawMs,100)/2500);
@@ -4525,11 +4740,10 @@ function loop(now,force){
      when it is known not to be coming (a failed fetch, no bitmap support). */
   const cloudHold=!_cloudTex&&_cloudPending&&!_cloudRetryAt&&!(loop._cloudFade>0);
   if(_cloudTex)cu.uCloudDetailBlend.value=!(loop._cloudFade>0)?1:Math.min(1,cu.uCloudDetailBlend.value+Math.min(rawMs,100)/1400);
-  loop._cloudFade=cloudHold?0:cloudsWanted?Math.min(1,(loop._cloudFade||0)+Math.min(rawMs,100)/1400)
-                              :Math.max(0,(loop._cloudFade||0)-Math.min(rawMs,100)/900);
+  loop._cloudFade=cloudHold?0:cf0<cloudGoal?Math.min(cloudGoal,cf0+cfd/1400):Math.max(cloudGoal,cf0-cfd/900);
   cu.uEra.value=state.age;
   cu.uRainReady.value=(_bound.eA>=0&&_bound.rA===_bound.eA&&_bound.rB===_bound.eB)?1:0;
-  const cloudsOn=cloudsWanted&&loop._cloudFade>0.001;
+  const cloudsOn=cloudsMay&&loop._cloudFade>0.001;
   clouds.visible=cloudsOn&&isGlobe; cloudShadow.visible=clouds.visible;
   mapClouds.visible=cloudsOn&&!isGlobe;
   mapClouds.material.uniforms.uCloud.value=loop._cloudFade;
@@ -4625,6 +4839,7 @@ function loop(now,force){
     pyrWindow(); drawScene(cam,weatherMoving); pumpPyramid(rawMs);
   }else{
     layoutMap();
+    liteMat.uniforms.uTileOn.value=0;                   // the globe's window is not the map's
     drawScene(orthoCam,weatherMoving);
     drawMapOverlays();
   }
@@ -5231,6 +5446,9 @@ function buildLegend(){
                         layers:{clouds:state.layers.clouds!==false,weather:state.layers.weather!==false},
                         extraMB:Math.round(_extraBytes/1048576)};},
               carveInputs,
+              /* The timeline in motion: which pictures stand for the age, the carried ground, and what is held. */
+              motion(){const p=_mo.pic,L=liteMat.uniforms,K=L.uCarK.value; return {s:[_surface.mode,p?A5(p.i)+'/'+A5(p.j)+(p.own?'':'!'):'-',L.uFull.value.x.toFixed(1)+L.uFull.value.y.toFixed(1),'p'+L.uPair.value.toFixed(1),'c'+K.x.toFixed(1)+K.y.toFixed(1)].join(' '),
+                minis:[MINIS.size,[...MINIS.values()].filter(m=>m.blob).length,[...MINIS.values()].filter(m=>m.tex).length],files:_miniFiles?Object.keys(_miniFiles).length:0,sheets:[...SHEETS.keys()].filter(sheetReady).map(A5),log:_mo.log,took:_mo.took,rolled:_mo.rolled,roll:_mo.roll&&[A5(_mo.roll.k),_mo.roll.L,!!_mo.roll.v],car:_mo.car.map(c=>c.age),mode:_surface.mode,tracks:!!DATA.platetrack.older,p:_bound.p<0?null:A5(_bound.p),slot:_mo.slot<0?null:A5(_mo.slot),K:K.toArray().map(x=>+x.toFixed(2)),q:L.uCarQ0.value.slice(0,24).map(q=>q.toArray().map(x=>+x.toFixed(3)).join())}; function A5(k){return DATA.timeline[k].age;} },
               /* The ground pyramid: what the view needs, what it has, and how the window stands. */
               pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--)for(const t of pyrLattice(l)){ const d=p.x*t.x+p.y*t.y+p.z*t.z; if(d<Math.cos(t.rad/1.15))continue;
                     const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
