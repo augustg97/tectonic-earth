@@ -683,11 +683,12 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
+vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
 /* The satellite's mean colour for this mixture, to the power GEXP. */
 vec3 groundMean(vec3 c, float T, float h){
   float w[6]; groundKinds(c,T,h,w);
   float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 sd=sandMean(cold,redS);
   vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
@@ -730,6 +731,18 @@ float seamNoise(vec3 m, float f, float o){
   float a=vnoise3(m*f+o);
   if(gMatW>0.004) a=mix(a,vnoise3(gM2*f+o),gMatW);
   return a;
+}
+/* TODAY'S SAND SEAS (3.36): middle, half length and half breadth in degrees. A
+   mask made of noise put sand in Niger and left the Rub al Khali bare rock. */
+const vec4 ERGS[27]=vec4[27](vec4(8.0,31.0,3.0,2.0),vec4(1.0,30.5,2.3,1.1),vec4(-4.5,26.3,5.0,2.0),vec4(13.0,24.8,2.0,1.3),vec4(12.5,27.4,2.2,0.7),vec4(21.5,26.3,2.6,2.8),vec4(26.4,26.8,1.7,2.4),
+  vec4(28.0,21.3,3.0,1.5),vec4(13.0,18.3,3.8,2.2),vec4(-14.5,20.3,2.0,1.6),vec4(-8.0,20.5,5.0,2.2),vec4(50.3,19.7,5.2,2.5),vec4(41.5,28.4,1.8,0.8),vec4(83.0,38.8,5.4,1.7),vec4(102.3,40.2,1.6,0.9),vec4(104.2,38.2,1.0,0.8),
+  vec4(87.5,45.1,2.6,0.8),vec4(60.0,39.6,4.6,1.8),vec4(63.8,42.5,3.0,1.5),vec4(71.0,27.0,2.4,2.0),vec4(137.3,-24.7,1.8,2.3),vec4(124.5,-20.6,4.2,1.8),vec4(129.0,-28.3,5.2,1.7),vec4(15.1,-24.6,0.55,2.0),vec4(21.0,-24.8,2.6,3.0),vec4(64.5,30.3,1.7,0.7),vec4(58.7,22.0,0.6,0.8));
+vec2 ergToday(vec2 uv, vec3 m){       // how far this is sand, and how deep inside
+  vec2 q=vec2(uv.x*360.0-180.0,uv.y*180.0-90.0); float b=9.0;
+  q+=(vec2(vnoise3(m*9.0+3.0),vnoise3(m*9.0+31.0))-0.5)*3.4+(vec2(vnoise3(m*23.0+7.0),vnoise3(m*23.0+41.0))-0.5)*1.9+(vec2(vnoise3(m*64.0+11.0),vnoise3(m*64.0+53.0))-0.5)*0.8;
+  for(int i=0;i<27;i++){ vec2 d=(q-ERGS[i].xy)/ERGS[i].zw; b=min(b,length(d)); }
+  b+=0.5*(fbm3(m*40.0+7.0)-0.5);
+  return vec2(1.0-smoothstep(0.70,1.30,b),1.0-smoothstep(0.35,1.05,b));
 }
 /* Per-octave level of detail. In the stretched domain the octaves span roughly
    23 km down to 1.2 km, which brackets the 2-5 km of real abyssal hills -- but
@@ -996,11 +1009,15 @@ float reliefEnv(float z, float rug){
   float plateau=smoothstep(2500.0,3500.0,z)*uPlatK;
   return mix(1.0, 0.15+0.85*smoothstep(0.35,0.85,rug), plateau);
 }
+/* Each octave is turned against the last (3.36). They had stood on one lattice,
+   and where the globe cuts it at a slant all five lined up in rows: plains and
+   deserts were corrugated for a thousand kilometres. */
 float detail3(vec3 p, float rug){
-  float sm=0.0, a=0.5;
+  const mat3 TR=mat3(0.0,-0.8,-0.6, 0.8,0.36,-0.48, 0.6,-0.48,0.64);
+  float sm=0.0, a=0.5; p=TR*p;
   for(int i=0;i<5;i++){
     sm+=a*vnoise3(p);
-    p*=2.07; a*=0.5;
+    p=TR*p*2.07; a*=0.5;
   }
   return sm-0.5;
 }
@@ -2233,6 +2250,16 @@ void main(){
       vec4 q2=uPlateQ[clamp(int(texture2D(plateA,wA(uv)).g*255.0+0.5),0,47)];
       vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
       gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
+      /* A RAGGED EDGE (3.36). What rides on the plate's own frame alone (the
+         finer tones, the pieces of real ground) changed hands along the cells
+         of a 39 km raster, a staircase across any plain. The line now wanders
+         some 60 km either way: past it a pixel takes the neighbour's frame for
+         its own, and the blend above stays as it was with the two exchanged. */
+      int s2=int(texture2D(plateA,wA(uv)).g*255.0+0.5); float sg=slot<s2?1.0:-1.0; vec3 sd0=dirFromUv(uv);
+      float wan=(vnoise3(sd0*70.0+5.0)-0.5)*0.36+(vnoise3(sd0*190.0+9.0)-0.5)*0.18+(vnoise3(sd0*600.0+3.0)-0.5)*0.07;
+      if(sg*(0.5-gMatW)*sg+sg*wan<0.0){
+        vec3 own=matRot(d2); gMatAxis=a2; gMatAng=q2.w; gM2=own; gMatW=1.0-gMatW;
+      }
     }
   }
   if(gTrW>0.001){
@@ -3953,28 +3980,27 @@ void main(){
          which is why the Grand Erg and the Tanezrouft are smooth sheets while
          the Hoggar and Tibesti stand out of them as dark massifs. */
       float still=1.0-smoothstep(0.06,0.26,drain);
-      float lowrel=1.0-smoothstep(0.03,0.38,rugT);   // 'flat' is a GLSL reserved word
-      /* AN ERG IS A BODY, NOT A SPECKLE. Gating on relief alone scattered sand
-         wherever the ground happened to be locally smooth, and the first render
-         came back mottled. Real sand seas are a few named things the size of
-         countries -- the Grand Erg Oriental, the Ténéré, the Rub al Khali --
-         because sand needs a basin to collect in over millions of years. A
-         low-frequency crust-locked mask supplies that: it decides WHERE a sand
-         sea is, while relief and drainage decide how far it reaches. */
-      float ergBody=smoothstep(0.40,0.66, seamFbm(mdc,3.4,53.0));
-      /* AND A BASIN TO COLLECT IN. Flat, dry and undrained also describes the
-         top of a range where the relief happens to be gentle, and the crest
-         of a desert orogen came out as orange dune fields at 3 km. A sand sea
-         is a basin's fill -- sand is swept off ground that stands above its
-         surroundings and gathers in ground that sits below them (the Rub al
-         Khali, the Tarim) -- so it fades out where this point
-         stands 100-400 m above the mean of the four +-137 km taps -- and
-         with height: a belt's crest can be a plateau wider than those taps,
-         and every large sand sea on Earth lies below ~1.5 km (the Rub al
-         Khali, the Sahara's, the Taklamakan at 1-1.4, the Badain Jaran at
-         1.2-1.5); the Qaidam's and the Altiplano's dune fields are small. */
+      /* SAND LIES ON FLAT GROUND (3.36). The gate had wandered by half its range
+         so as not to show the map's cells, and let dunes climb whole ranges. It
+         wanders a little, and where the ground is carved the slope itself
+         decides: sand fills the floor and stops at the foot of the hill. */
+      float rugS=max(rugC+0.12*(seamFbm(mdc,34.0,67.0)-0.5)+0.10*(fbm3(mdc*150.0+41.0)-0.5),0.0);
+      float lowrel=1.0-smoothstep(0.07,0.24,rugS);
+      /* AN ERG IS A BODY, NOT A SPECKLE. Real sand seas are a few named things
+         the size of countries -- the Grand Erg Oriental, the Tenere, the Rub al
+         Khali -- because sand needs a basin to collect in over millions of
+         years. A low-frequency crust-locked mask decides WHERE one is, while
+         relief and drainage decide how far it reaches; and in the last few
+         million years they are where they are today (ergToday). */
+      float ergRaw=seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
+      float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
+      if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); lowrel*=mix(1.0,1.0-smoothstep(0.035,0.085,sc),gCv); }
+      /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
+         surroundings and gathers below them, so it fades out where this point
+         stands 100-400 m above the mean of the four +-137 km taps, and with
+         height: every large sand sea on Earth lies below ~1.5 km. */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp));
-      float erg=desert*still*lowrel*ergBody*sink;
+      float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;     // the veil: thin sand round the body
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball);   // under a snowball's thin ice it showed as dark worms
       /* DUNE LINEATION FROM THE WIND (WP-10, B5: the erg half). A sand sea is
          not a wash of colour, it is a corduroy, and that anisotropy is the
@@ -4004,46 +4030,46 @@ void main(){
          because at 6 km a pixel it can only alias. Crests light and
          interdune corridors dark, as the reference reads; the crests'
          across-slope reaches the shading normal below. */
-      float dune=0.0;
-      gErg=erg;
+      /* WHAT A SAND SEA LOOKS LIKE FROM UP HERE (3.36), read off Sentinel-2 at a
+         kilometre a pixel over the Sahara, Arabia, Namibia and the Simpson. The
+         body is smooth: its dunes stand 1 to 3 km apart and move the tone by two
+         parts in a hundred. The streaks are at the margins, where long tails of
+         sand lie down the wind over the darker floor. And the colour grades over
+         hundreds of kilometres, cream in the middle of the young ones, orange
+         where the sand is old or thin over its rim, brick red in old cratons. */
+      float dune=0.0, ergC=smoothstep(0.25,0.95,erg);
       if(erg>0.01 && uErgK>0.0){
         float wlat=asin(clamp(sdir.y,-1.0,1.0));
-        /* 3.33: the line bends through the sand sea, and a sand sea is not all
-           linear dunes: stretches of smooth sheet lie between the stripes. */
         float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+(vnoise3(mdc*7.0+11.0)-0.5)*1.1+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
         float lin=smoothstep(0.34,0.70,vnoise3(mdc*11.0+47.0)*0.65+vnoise3(mdc*37.0+7.0)*0.35);
         vec3 dT=matRot(normalize(Eax*cos(wth)+Nax*sin(wth)));   // the line, in the material frame
         vec3 dA=normalize(cross(mdc,dT));                       // across it
-        float ergFine=clamp((gFineFade-0.55)*2.2,0.0,1.0);
-        /* corridor octave: 11 km cells, +-3.6 cells along the line. Its
-           smeared value has a spread of 0.074 (numpy emulation of these
-           taps), so x3 put +-0.2 into the tone factor below, about what
-           the term this replaces carried; the display review of 2026-09-03
-           chose twice that (?erg=2 then), so x6, the crest x1.0 and the
-           normal 4.4 below are the baked pair. */
+        float ergFine=clamp((gFineFade-0.55)*2.2,0.0,1.0)*(1.0-smoothstep(1.3,2.4,gPxKm));
+        /* the tails: 11 km across and some 80 long; close in a second set, 4 by 30 */
         float vc; float gc=licPair9(mdc, dT, dA, 560.0, 0.9/560.0, 0.35/560.0, vc);
-        dune=(vc-0.5)*2.2;
-        float slope=gc*0.75;
+        float tail=(vc-0.5)*3.4;
+        dune=(vc-0.5)*0.14;
+        float slope=gc*0.02;
         if(ergFine>0.01){
-          /* dune octave: 5.8 km cells smeared +-5.1 cells, ridged about the
-             smeared median (spread 0.064, so 0.10 is 1.5 sigma) into sharp
-             crests with rounded interdunes -- a linear dune's profile. */
-          /* Real ones stand 1 to 3 km apart: as fine as the pixel can carry. */
+          float vt; licPair9(mdc+vec3(0.0,1.7,0.0), dT, dA, 1500.0, 0.9/1500.0, 0.35/1500.0, vt); tail+=(vt-0.5)*2.2*ergFine;
+          /* the dunes, as fine as a pixel can carry down to the real spacing */
           float df=gPxKm<0.9 ? 3600.0 : gPxKm<1.8 ? 2300.0 : 1300.0;
           float vd; float gd=licPair13(mdc+vec3(3.1,0.0,0.0), dT, dA, df, 0.85/df, 0.35/df, vd);
-          float off=(vd-0.5)/0.10;
-          float crest=1.0-min(abs(off),1.0);
-          float gcr=(abs(off)<1.0 ? -sign(off)*gd/0.10 : 0.0);
-          dune+=(crest-0.5)*0.75*ergFine;
-          slope+=gcr*0.38*ergFine;
+          float off=(vd-0.5)/0.10, crest=1.0-min(abs(off),1.0), gcr=(abs(off)<1.0 ? -sign(off)*gd/0.10 : 0.0);
+          float star=vnoise3(mdc*df*0.9+17.0)-0.5;               // between the lines: star dunes and domes, no direction
+          dune+=((crest-0.5)*0.20*lin+star*0.16*(1.0-lin))*ergFine;
+          slope+=gcr*0.07*ergFine*lin;
         }
-        lin=mix(0.12,1.0,lin);
-        gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK*lin;
-        dune*=uErgK*lin;
+        erg=smoothstep(0.26,0.60,erg+tail*0.42*(1.0-ergC)*smoothstep(0.02,0.20,erg));
+        gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK;
+        dune*=uErgK;
       }
-      vec3 ergCol=mix(vec3(0.884,0.800,0.616), vec3(0.867,0.592,0.310),
-                      clamp(0.30+erg*0.95,0.0,1.0));
-      ergCol*=(1.0+dune*0.20)*(0.93+0.14*fbm3(mdc*46.0+19.0));
+      gErg=erg;
+      float iron=smoothstep(0.52,0.66,seamFbm(mdc,2.3,19.0)), rim=clamp(1.5*(seamFbm(mdc,5.2,71.0)-0.42)+0.75*(1.0-deep)*smoothstep(0.34,0.58,seamFbm(mdc,7.0,3.0)),0.0,1.0);
+      if(ergNow>0.0) iron=mix(iron,smoothstep(100.0,125.0,uv.x*360.0-180.0)*step(uv.y,0.5),ergNow);
+      vec3 ergCol=mix(mix(vec3(0.650,0.572,0.458), vec3(0.735,0.500,0.325), smoothstep(0.0,0.62,rim)), vec3(0.560,0.322,0.208), iron*0.9);
+      ergCol*=(1.0+dune*0.20)*(0.97+0.06*fbm3(mdc*46.0+19.0));
+      if(gCv>0.0){ float sm=1.0-0.85*erg; gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
       /* PALE BASIN FLOORS (the colour round). A desert from orbit is bright
          floors between dark ranges -- the Great Basin's bajadas and playas,
@@ -4061,7 +4087,7 @@ void main(){
       vec3 alluv=mix(vec3(0.745,0.690,0.576), vec3(0.851,0.824,0.757), smoothstep(-150.0,-520.0,zp-gMac));
       alluv*=1.0+(fine*0.10+duri*0.08);
       col=mix(col, alluv, clamp(bfloor*0.55,0.0,0.55));
-      col=mix(col, ergCol, clamp(erg*0.82,0.0,0.82));
+      col=mix(col, ergCol, clamp(max(erg*0.90,veil*0.50),0.0,0.90));
       col=mix(col, hamCol, clamp(ham*0.58,0.0,0.58));
     }
     /* Trunk-river corridors: the broad valley ribbon, darker and greener where
@@ -5030,7 +5056,7 @@ void main(){
        is lit as relief and not only painted. Same east/north convention as
        the atlas slopes above. */
     if(gErg>0.01 && uErgK>0.0){
-      float ampE=gErg*4.4;                 // x2 with the corridor and crest above (review 2026-09-03)
+      float ampE=gErg*4.4;
       nx+=gDuneN.x*ampE; ny+=gDuneN.y*ampE;
     }
     /* CARVE THE DRAINAGE (fidelity round, 2026-07-31). The valley network has
