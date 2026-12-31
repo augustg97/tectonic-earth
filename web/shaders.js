@@ -1775,8 +1775,9 @@ float axisKm(vec3 e, float L){ return (3.14159265-acos(clamp(e.x,-1.0,1.0)))*0.1
    a coast of rias to 1 a coast of fjords. side: the world direction in which
    the ground rises away from the nearest water, for the walls. */
 vec3 gDrDbg=vec3(0.0);
+float gDrW=0.0;     // the half width of the water nearest
 float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
-  side=vec3(0.0);
+  side=vec3(0.0); gDrW=0.0;
   /* Up-valley is down the guide's gradient: square to the smoothed coast. */
   vec3 e0=normalize(cross(vec3(0.0,1.0,0.0),sd3)+vec3(1e-6,0.0,0.0)), n0=cross(sd3,e0);
   float h=17.0/6371.0;
@@ -1800,7 +1801,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
   /* Each stretch of coast has its own reach: some valleys are flooded to
      their heads, some hardly at all. hd is the km left to this one's head. */
   float rv=smoothstep(0.20,0.78,vnoise3(mw*105.0+vec3(8.8,1.1,6.6)));
-  float hd=(F-mix(mix(0.86,0.86-0.66*ria,rv), mix(0.70,-0.05,rv), fj))*DROWN_KM;
+  float hd=(F-mix(mix(0.90,0.90-0.34*ria,rv), mix(0.72,0.10,rv), fj))*DROWN_KM;
   float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
   /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
      by ice); a ria narrows all the way (a valley cut by a river). Close in,
@@ -1808,7 +1809,8 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
      fjord three to five. They had stood at two to three times that, so that a
      coast seen from afar still showed them. */
   float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
-  float w1=mix(mix(3.2,1.15,nrw)*ria*open1, (1.9+1.4*rv)*mix(1.0,0.68,nrw)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
+  float w1=mix(0.85*ria*open1, (0.65+1.05*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);     // to scale from any height (3.36)
+  gDrW=w1;
   float s=hd>0.0 ? w1-a1 : -99.0;
   vec3 sN=s1*n;
   /* Arms: up-valley and away from the trunk, both sides. */
@@ -1818,16 +1820,16 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
     vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
     float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
-    float w2=mix(mix(1.3,0.60*open1,nrw)*ria,mix(1.7,1.15,nrw),fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
-    if(w2>0.05 && w2-a2>s){ s=w2-a2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
+    float w2=mix(0.35*open1*ria,0.80,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    if(w2>0.05 && w2-a2>s){ s=w2-a2; gDrW=w2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
   }
   /* Sounds along a glaciated shore, where F is near its value at the coast. */
   if(fj>0.02 && F>0.62){
     const float L3=17.0;
     vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
     float a3=axisKm(e3,L3);
-    float w3=mix(1.9,1.3,nrw)*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
-    if(w3>0.05 && w3-a3>s){ s=w3-a3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
+    float w3=0.95*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    if(w3>0.05 && w3-a3>s){ s=w3-a3; gDrW=w3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
   }
   gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
   side=matDirInv(-sN);
@@ -6530,14 +6532,17 @@ void main(){
       plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
     }
     if(min(ra.x,rb.x)<28.0){
-      vec2 hw=0.28*exp2(1.12*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
+      /* Half widths to scale (3.36): 130 m across for the least drawn, 350 m for a
+         Rhine, a kilometre for a Mississippi, 3 for an Amazon. They had stood at
+         four times that. From far off the share of the pixel still finds them. */
+      vec2 hw=0.065*exp2(1.50*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
       float px=max(gPxKm,0.02), thin=(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd);   // it ends in its estuary, not across it
       vec2 dd=vec2(ra.x,rb.x), kf=vec2(1.0-mixf,mixf);
-      vec2 fill=min(vec2(1.0), hw/px*mix(2.0,3.6,smoothstep(2.0,9.0,px)));
+      vec2 fill=min(vec2(1.0), hw/px*mix(2.4,9.0,smoothstep(0.4,6.0,px)));
       float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
       float frag=vnoise3(rm*420.0+9.0);
       float plain=smoothstep(45.0,6.0,z-wl)*(1.0-smoothstep(0.06,0.20,rugC));                     // the delta plain: the river's own ground, watered from side to side
-      vec2 fw=(2.8+4.2*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)))*plainC*mix(0.55,1.0,uVeg);
+      vec2 fw=(1.1+3.4*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)))*plainC*mix(0.55,1.0,uVeg);
       float belt=dot((1.0-smoothstep(hw+0.45*fw,hw+fw+0.8*px,dd))*min(vec2(1.0),(hw+fw)/px*1.15), kf)*thin*rise;   // from far off, the share of the pixel it fills
       float lit=clamp(shade,0.70,1.20);
       vec3 gal=mix(vec3(0.255,0.350,0.135), vec3(0.175,0.275,0.100), frag);            // the oasis and the gallery forest
@@ -6551,7 +6556,7 @@ void main(){
       vf=mix(mix(vec3(0.640,0.560,0.430),vec3(0.470,0.440,0.300),0.55*smoothstep(0.45,0.70,frag)), vf, live);   // a dry bed: pale sand, a little scrub
       sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
       col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
-      float bankK=dot(clamp((hw+0.55-dd)/max(0.3,px)+0.5,vec2(0.0),vec2(1.0)),kf)*(1.0-smoothstep(0.8,2.4,px));
+      vec2 bw_=0.05+0.45*hw; float bankK=dot(clamp((hw+bw_-dd)/max(0.1,px)+0.5,vec2(0.0),vec2(1.0))*min(vec2(1.0),2.0*bw_/px),kf)*(1.0-smoothstep(0.8,2.4,px));
       col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
@@ -6592,6 +6597,10 @@ void main(){
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
     float wenc=mix(texture2D(waterA,wA(uv+lw)).r, texture2D(waterB,wB(uv+lw)).r, mixf);
     float lakeDepth=wenc*wenc*LAKE_DMAX;
+    /* TO SCALE (3.36). Today's lakes were drawn on 10 km cells, and a cell that a
+       lake touches is all lake: 3 km too much on every side. Superior hid it,
+       Baikal was a fifth too big and Lough Derg three times its width. */
+    lakeDepth=max(lakeDepth-8.0*(1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0)),0.0);
     /* AND NO LAKE STANDS IN THE SURF (3.36). The lake maps of old ages, solved on
        10 km cells, hold hollows that lie across the shore, and those drew as a
        string of dark beads along it. Within ~20 km of the sea a hollow is the
@@ -6772,14 +6781,15 @@ void main(){
          pixel -- the guide already knows the coast -- except where the ground
          is far too high for a valley floor under the sea. */
       float zbD=baseElev(uv);
-      float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(7.0,12.5,T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
-      float riD=uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
+      float nowD=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);     // today only where the ice truly cut them: Norway, the west Highlands, Patagonia; the survey has the rest
+      float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(mix(7.0,4.5,nowD),mix(12.5,9.0,nowD),T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
+      float riD=(1.0-nowD)*uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
       vec3 sideD;
       float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
       float inD=(1.0-FD)*DROWN_KM;
       float pxD=max(gPxKm,0.02);
       float farD=(1.0-smoothstep(4.0,7.0,gPxKm))*(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
-      float covD=clamp(sD/pxD+0.5,0.0,1.0)*farD;
+      float covD=clamp(sD/pxD+0.5,0.0,1.0)*min(1.0,2.6*gDrW/pxD)*farD;     // a pixel is as wet as the water in it
       float fjS=smoothstep(0.10,0.45,fjD);
       /* THE WALLS. A fjord's sides stand a kilometre over two: the one facing
          the sun is lit and the other is in shade, over the first few km. */
