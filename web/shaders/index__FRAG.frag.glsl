@@ -1645,8 +1645,12 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
   float hd=(F-mix(mix(0.86,0.86-0.66*ria,rv), mix(0.70,-0.05,rv), fj))*DROWN_KM;
   float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
   /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
-     by ice); a ria narrows all the way (a valley cut by a river). */
-  float w1=mix(3.2*ria*open1, (1.9+1.4*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
+     by ice); a ria narrows all the way (a valley cut by a river). Close in,
+     their true widths (3.35): a ria a kilometre or two across at the mouth, a
+     fjord three to five. They had stood at two to three times that, so that a
+     coast seen from afar still showed them. */
+  float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
+  float w1=mix(mix(3.2,1.15,nrw)*ria*open1, (1.9+1.4*rv)*mix(1.0,0.68,nrw)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
   float s=hd>0.0 ? w1-a1 : -99.0;
   vec3 sN=s1*n;
   /* Arms: up-valley and away from the trunk, both sides. */
@@ -1656,7 +1660,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
     vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
     float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
-    float w2=mix(1.3*ria,1.7,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    float w2=mix(mix(1.3,0.60*open1,nrw)*ria,mix(1.7,1.15,nrw),fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
     if(w2>0.05 && w2-a2>s){ s=w2-a2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
   }
   /* Sounds along a glaciated shore, where F is near its value at the coast. */
@@ -1664,7 +1668,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     const float L3=17.0;
     vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
     float a3=axisKm(e3,L3);
-    float w3=1.9*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    float w3=mix(1.9,1.3,nrw)*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
     if(w3>0.05 && w3-a3>s){ s=w3-a3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
   }
   gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
@@ -3173,16 +3177,25 @@ void main(){
      bare rock and the treeline follow the spurs and valleys; its SLOPE is kept
      apart and joins the normal where the normal is built, because the ice
      sheet decided further down has to be able to take it back off. */
-  float gEroE=0.0, gEroN=0.0;
+  float gEroE=0.0, gEroN=0.0, gCvB=0.0, gPxKm0=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));
   gEroOwn=0.0; gEroD=0.0;
   carveAt(uv);
   if(gCv>0.0 && z>=wl){
     /* CARVED GROUND (3.31) stands where the drawn-in gullies stood. */
     float hc=cvS(gCv0.b,1500.0)*gCv*uCarveK.y;
     hc=max(hc,-(z-wl)*0.85); z+=hc; gEroH=hc; gEroA=600.0;
-    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*14.0*uCarveK.x;
+    /* ONE SCALE OF LIGHT (3.35). The slope is the whole slope of the ground, a
+       range's flank and its smallest ridge alike, and close in it alone is lit:
+       gCvB hands over from the broad hillshade above, which tilts a 47 km slope
+       some 150 times and so drew every range as a few huge folds. Real ground is
+       steepest at its smallest ridges, so the finer the picture the less the
+       light has to help: 14 times the true slope at 5 km a pixel, 5 at half a
+       kilometre. Eax and Nax point west and south on the map, hence the signs:
+       the two lights had stood on opposite sides of every ridge. */
+    float fk=clamp(log2(4.9/max(gPxKm0,0.3))/3.0,0.0,1.0);
+    vec2 gc=vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))*gCv*mix(14.0,5.0,fk)*uCarveK.x;
     gc/=sqrt(1.0+0.35*dot(gc,gc));
-    gEroE=gc.x*300.0; gEroN=gc.y*300.0; gEroOwn=gCv;
+    gEroE=-gc.x*300.0; gEroN=-gc.y*300.0; gEroOwn=gCv; gCvB=gCv*mix(0.35,1.0,smoothstep(0.0,0.67,fk));
   }
   if(z>=wl && uEroK.x>0.0 && gCv<0.98){
     float zb=baseElev(uv);
@@ -3404,8 +3417,26 @@ void main(){
   if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
-    vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
-      +vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5;
+    /* The noises ride on the crust, so they jump where two plates meet, and any
+       jump is cut into a ruled cliff. The seam channel marks only the seams a
+       broad tone shows; here every one counts, so the noise is read in the frame
+       of each plate among the four nearest cells and mixed by nearness (3.35). */
+    vec3 cm[4]; vec4 cw=vec4(1.0,0.0,0.0,0.0); cm[0]=matDir(sdir); cm[1]=cm[0]; cm[2]=cm[0]; cm[3]=cm[0];
+    if(uMat>0.5){
+      vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=smoothstep(0.0,1.0,fract(sp)), sk=floor(sp)+0.5;
+      vec3 dcv=normalize(sdir+gMatOff); float sl[4]; cw=vec4(0.0);
+      for(int c=0;c<4;c++){
+        vec2 o=vec2(c==1||c==3?1.0:0.0, c>1?1.0:0.0); float w=(o.x>0.5?sf.x:1.0-sf.x)*(o.y>0.5?sf.y:1.0-sf.y);
+        float s=floor(texture2D(plateA,vec2(fract((sk.x+o.x)/1024.0),(sk.y+o.y)/512.0)).r*255.0+0.5); sl[c]=s; int at=c;
+        for(int b=0;b<c;b++) if(sl[b]==s){at=b;break;}
+        cw[at]+=w; if(at!=c)continue;
+        vec4 q=uPlateQ[clamp(int(s),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9));
+        cm[c]=dcv*cos(q.w)+cross(ax,dcv)*sin(q.w)+ax*(dot(ax,dcv)*(1.0-cos(q.w)));
+      }
+    }
+    vec2 wv=vec2(0.0);
+    for(int c=0;c<4;c++) if(cw[c]>0.0){ vec3 mw=cm[c];
+      wv+=cw[c]*(vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0+vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5); }
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
@@ -3416,9 +3447,10 @@ void main(){
     }
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
     float lrC=max(length(gEnv3)*60000.0, zc-gMac);
-    vec3 mc=matDir(sdir)*6371.0/uCarveKm;
     float n=0.0, a=1.0, f=1.0/48.0;
-    for(int k=0;k<5;k++){ n+=(vnoise3(mc*f+float(k)*vec3(7.3,3.1,5.5))-0.5)*a; f*=2.0; a*=0.56; }
+    for(int k=0;k<5;k++){
+      for(int c=0;c<4;c++) if(cw[c]>0.0) n+=cw[c]*(vnoise3(cm[c]*(6371.0/uCarveKm*f)+float(k)*vec3(7.3,3.1,5.5))-0.5)*a;
+      f*=2.0; a*=0.56; }
     gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
   }
   vec3 col;
@@ -4686,6 +4718,7 @@ void main(){
     vec2 gSm=gMacD*(2.4/14.0+0.5)*mix(1.0,0.05,gIceDeep);
     gE=mix(gE, gSm.x, fIce); gN=mix(gN, gSm.y, fIce);
   }
+  gE*=1.0-gCvB*eroIce; gN*=1.0-gCvB*eroIce;
   vec3 nrm=normalize(vec3(-(gE+gEroE*eroIce), gN+gEroN*eroIce, vex));
   vec3 nrmS=normalize(vec3(-gE, gN, vex));   // without the erosion relief: the flank its gullies are cut into (the shadow term, below)
 
@@ -6249,19 +6282,21 @@ void main(){
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
     /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
-       shade: the steepest line of sight to the light over the next 24 km. The
-       heights are true and the sun is drawn low, as it is for a morning pass. */
+       shade: the steepest line of sight to the light over the next 8 km. The
+       heights are true and the sun stands 7 to 17 degrees up, as for an early
+       pass; it stood lower until 3.35, and whole ranges threw one shadow. */
     if(uGround.x>0.5){
-      vec2 su=normalize(Lh)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=1.7;
-      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.62; }
-      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.85*smoothstep(0.045,0.17,m));
+      vec2 su=normalize(vec2(-Lh.x,Lh.y))/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0); float h0=baseElev(uv)+carveH(uv), m=0.0, dk=0.8;
+      for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.58; }
+      col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.80*smoothstep(0.12,0.30,m));
     }
+    float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
-    col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
+    col*=1.0+k*(mix(0.16,0.07,fkT)*high*(1.0-0.7*bare)-mix(0.20,0.14,fkT)*low*(1.0-0.6*bare));
     col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
     col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
-    float rock=smoothstep(0.10,0.42,sl)*smoothstep(-20.0,90.0,tp);
+    float rock=smoothstep(mix(0.30,0.12,bare),mix(0.75,0.45,bare),sl)*smoothstep(-20.0,60.0,tp);   // forest holds on up to 35 degrees
     col=mix(col, mix(vec3(0.400,0.365,0.320),vec3(0.470,0.400,0.320),dry)*clamp(shade,0.60,1.15), k*rock*mix(0.38,0.22,bare)*(1.0-0.5*step(0.0,-T)));
   }
 
