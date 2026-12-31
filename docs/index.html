@@ -9417,6 +9417,54 @@ void main(){
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
 `,
+SKYFRAG:`precision highp float;
+/* THE LAND AS THE SKY FEELS IT (3.40). The clouds used to ask the 10 km height
+   map about the ground under them, so every rule that reads "over land" or "off
+   this coast" switched along the coastline, or along copies of it a few degrees
+   off: a bank that stopped along a line a hundred kilometres from Chile, a fog
+   that ended at the beach. Air does not know a coast that well. This pass
+   gathers, for the whole globe on a small grid, what the ground does to the air
+   over some hundreds of kilometres, and the clouds read only that.
+   uPass 0, from the pair's heights and rain: x land, y rain weighted by land,
+   z the cold-water deck's place off a west-facing shore, w height (km).
+   uPass 1, that spread out: x and y by about 300 km, z by 250, w by 90. */
+uniform sampler2D elevA, elevB, rainA, rainB, sky;
+uniform float mixf, uPass;
+varying vec2 vUv;
+const float PI=3.14159265359;
+float hAt(vec2 q){
+  q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
+  float a=texture2D(elevA,q).r*2.0-1.0, h=sign(a)*a*a*8000.0;
+  if(mixf>0.00001){ float b=texture2D(elevB,q).r*2.0-1.0; h=mix(h,sign(b)*b*b*8000.0,mixf); }
+  return h;
+}
+float slope(vec2 q){ return smoothstep(-2500.0,300.0,hAt(q)); }
+void main(){
+  float lat=(vUv.y-0.5)*PI, cs=1.0/max(0.10,cos(lat));
+  if(uPass<0.5){
+    float h=hAt(vUv), land=smoothstep(-80.0,160.0,h);
+    vec2 q=vec2(vUv.x,clamp(vUv.y,0.001,0.999));
+    float rain=texture2D(rainA,q).r; if(mixf>0.00001) rain=mix(rain,texture2D(rainB,q).r,mixf);
+    /* A deck lies over the cold current at the eastern edge of an open ocean: a coast to the east, open water to the west. */
+    float c2=1.0/max(0.35,cos(lat)), lW=0.0, lE=0.0;
+    if(abs(lat)<0.95){
+      for(int k=0;k<8;k++){ float f=float(k); lW+=slope(vUv-vec2((7.0+4.6*f)/360.0*c2,(fract(f*0.618)-0.5)*5.0/180.0)); }
+      for(int k=0;k<10;k++){ float f=float(k); lE+=slope(vUv+vec2((1.0+2.0*f)/360.0*c2,(fract(f*0.618)-0.5)*3.0/180.0)); }
+    }
+    gl_FragColor=vec4(land,rain*land,(1.0-smoothstep(0.06,0.34,lW/8.0))*smoothstep(0.02,0.45,lE*0.1),max(h,0.0)*0.001);
+    return;
+  }
+  vec4 s=vec4(0.0), w=vec4(0.0);
+  for(int k=0;k<72;k++){                                   // an even scatter over a disc, in degrees of arc
+    float f=(float(k)+0.5)/72.0, r=7.0*sqrt(f), a=float(k)*2.39996323;
+    vec2 q=vUv+vec2(cos(a)*r/360.0*cs,sin(a)*r/180.0);
+    if(q.y>1.0){ q.y=2.0-q.y; q.x+=0.5; } else if(q.y<0.0){ q.y=-q.y; q.x+=0.5; }
+    vec4 g=exp(-0.5*r*r/vec4(7.3,7.3,5.0,0.7)), t=texture2D(sky,vec2(fract(q.x),q.y));
+    s+=g*t; w+=g;
+  }
+  gl_FragColor=s/w;
+}
+`,
 CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
     void main(){ vUv=uv; vN=normalize(normalMatrix*normal);
       vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;} 
@@ -10737,7 +10785,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1527';
+const DATA_V='20261231-1531';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
