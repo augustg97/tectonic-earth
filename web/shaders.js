@@ -4142,7 +4142,7 @@ void main(){
              the look the more the dunes are the picture: two parts in a hundred
              at a kilometre a pixel, ten at a quarter of that, crest and floor
              each with its own colour. */
-          float near=1.0+3.2*smoothstep(1.1,0.30,gPxKm);
+          float near=1.0+2.6*smoothstep(1.1,0.30,gPxKm);
           float star=smoothstep(0.30,0.75,vnoise3(mdc*df*0.62+17.0)*0.7+vnoise3(mdc.zxy*df*1.35+5.0)*0.3)-0.5;
           float dn=mix(star*0.16,(crest-0.5)*0.20,0.25+0.75*lin)*ergFine*near*mix(0.55,1.15,vnoise3(mdc*90.0+23.0));
           dune+=dn; duneC=dn*smoothstep(1.1,0.30,gPxKm);
