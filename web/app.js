@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-2343';
+const DATA_V='20261231-0050';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1170,7 +1170,7 @@ function initGL(){
       uNz:mat.uniforms.uNz,   // the baked noise lattice, shared with the terrain
       uWeatherTime:{value:0}, uEra:{value:state.age}, uRainReady:{value:0},
       uAir:mat.uniforms.uAir,   // one light for ground and cloud
-      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0},
+      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0}, uCloudFine:{value:+(_sq.get('cfine')??1)},
       uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
       uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
@@ -1230,7 +1230,7 @@ function initGL(){
       const[a,b]=[...ptrs.values()];
       const d=Math.hypot(a.x-b.x,a.y-b.y);
       if(pinchD>0&&d>0)
-        state.zoom=Math.max(1.35,Math.min(5,state.zoom*(pinchD/d)));
+        state.zoom=Math.max(ZOOM_IN,Math.min(5,state.zoom*(pinchD/d)));
       pinchD=d; return;
     }
     if(!dragging)return;
@@ -1280,7 +1280,7 @@ function initGL(){
   // to leap past whole zoom levels of visible span.
   cv.addEventListener('wheel',e=>{e.preventDefault();
     const ws=.0016*Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10);
-    _glide.zoom=Math.max(1.35,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
+    _glide.zoom=Math.max(ZOOM_IN,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
 }
 
 function lineSeg(list,color,width,rBase){
@@ -3883,7 +3883,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261230-331';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-334';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -3949,8 +3949,9 @@ function pyrIn(L,v,b,g){
   return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
 /* The finest level the picture can show, and how finely a tile of it is drawn. */
-function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:3;}
-function pyrRes(L,px){return L===3&&px<1.3?2:1;}
+const PYR_TOP=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
+function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:px>1.05*q?3:4;}
+function pyrRes(L,px){return L===4&&px<0.55?2:1;}
 function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
 function pyrClear(lost){
   if(lost){_mo.car=[];_mo.spare=[];_mo.lay=null;_mo.roll=null;for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true;for(const m of MINIS.values())m.tex=null;}
@@ -3960,7 +3961,7 @@ function pyrClear(lost){
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return;
-    t.px=t.L<3&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
+    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -4071,7 +4072,7 @@ function _pyrDraw(t,res){
   _pyrCopy(_pyrF[res].texture); img.texture.generateMipmaps=true; _flat(_copyMat,img,0,0,S,S);
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
   const had=!!t.img; _pyrDrop(t); t.img=img; t.res=res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
-  if(!had){t.a=0;t.born=performance.now();if(t.L<3)_pyr.soft=true;} _pyr.dirty=true;
+  if(!had){t.a=0;t.born=performance.now();if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
   return cost;
 }
 function _pyrTrim(){
@@ -4091,16 +4092,16 @@ function pumpPyramid(rawMs){
   _pyrHarvest();
   const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
   const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
-  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<3)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
+  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<PYR_TOP)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
   /* Wide views: the rest of the planet too, nearest first, so a turn of the
      globe meets finished ground. As much of it as three quarters of the memory holds. */
   if(L===1&&_pyr.bytes<PYR_BYTES*0.75){ const C=v.C, seen=new Set(want); want.push(...pyrLattice(1).filter(q=>!seen.has(q)).sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z)); }
   let room=_pyr.px, left=0, n=0, first=0, rough=0;
   for(const q of want){
-    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
+    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<L)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
   }
-  if(n<want.length&&want[n].L<3&&n<_pyr.need)rough++;      // stopped short of them
+  if(n<want.length&&want[n].L<L&&n<_pyr.need)rough++;      // stopped short of them
   _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   _pyrTrim();
@@ -4161,7 +4162,7 @@ function pyrWindow(){
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
     for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
-    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<3); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<PYR_TOP); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   }
   U.tile.value=w.rt.texture; U.uTileOn.value=1;
 }
@@ -4346,7 +4347,7 @@ function pumpRoll(rawMs){
     const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, a=new THREE.Quaternion();
     if(s>=0&&_crustTurn(_bound.p,s,A[R.k].age,a)&&_crustTurn(_bound.p,s,state.age,_q1)){ a.multiply(_q1.invert()); for(const x of [v.C,v.E,v.N])x.applyQuaternion(a); }
     const m=0.16, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; v.x0=Math.max(-1,v.x0-gx); v.x1=Math.min(1,v.x1+gx); v.y0=Math.max(-1,v.y0-gy); v.y1=Math.min(1,v.y1+gy);
-    R.v=v; R.L=pyrLevel(v.px); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
+    R.v=v; R.L=Math.min(3,pyrLevel(v.px)); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
   }
   bindStill(R.k);                                                            // bindTextures() puts the pair on screen back before the next frame
   _pyr.mark=_pyr.clock+1; let room=_pyr.px, left=0;
@@ -4384,7 +4385,7 @@ function _groundPlane(rt,win,W,H){
     rt.scissorTest=false; renderer.setClearColor(cc,ca); return;
   }
   const w=Math.ceil(W/2), h=Math.ceil(H/2);
-  if(!_grRT)_grRT=[0,1,2].map(()=>new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
+  if(!_grRT)_grRT=[0,1,2].map(k=>new THREE.WebGLRenderTarget(w,h,{type:k<2?THREE.HalfFloatType:THREE.FloatType,minFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,magFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
   const keep=[u.uAtlasOn.value,u.uCarveOn.value]; u.uAtlasOn.value=0; u.uCarveOn.value=0;
   for(let k=0;k<3;k++){ u.uCarveIn.value=3+k; drawWindow(_grRT[k],win,null,false); }
   u.uCarveIn.value=0; [u.uAtlasOn.value,u.uCarveOn.value]=keep;
@@ -5225,14 +5226,14 @@ function buildLegend(){
                 state.rot = -((lon + 90) * DEG);
                 state.tilt = lat * DEG;
                 /* CLAMP TO WHAT THE UI CAN REACH. The wheel and pinch handlers
-                   both clamp to [1.35, 5]; this path wrote state.zoom raw, so a
+                   both clamp to [ZOOM_IN, 5]; this path wrote state.zoom raw, so a
                    verification shot could render a camera no user can get to.
-                   Below about 1.35 the terrain smears into long radial spikes,
+                   At 1.0 the terrain smears into long radial spikes,
                    and a whole round was spent measuring "whole-globe interiors"
                    from shots taken at zoom 1.0 -- which were not globes at all
                    but streaked close-ups. An instrument that can reach states
                    the app cannot will keep reporting defects that do not exist. */
-                if (o.zoom != null) state.zoom = Math.max(1.35, Math.min(5, o.zoom));
+                if (o.zoom != null) state.zoom = Math.max(ZOOM_IN, Math.min(5, o.zoom));
                 if (o.gtilt != null) state.gtilt = o.gtilt;
                 if (o.head != null) state.head = o.head;
                 if (o.age != null) jumpTo(o.age);

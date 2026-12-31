@@ -876,6 +876,18 @@ In playback `pumpRoll()` cuts and draws the ground for a keyframe the clock has 
 
 **Land.** Rock, plain and dune tones are keyed to a relief measure whose threshold wanders with the crust (`rugT`), sand seas have dune fields and smooth sheet, forests have bays and tongues, dykes run in swarms. Snowball dry valleys have rock of their own. **Sea floor.** Long low swells lead and the abyssal hills are a fine tooth on them; knolls are round and of many sizes.
 
+### 5.29 Closer in (3.34, 2026-12-31)
+
+**Why.** The last of the nine approved steps toward Google Earth's detail: the camera stopped at zoom 1.35, about 2,000 km up. It now goes to 1.16 (`ZOOM_IN`), about 1,000 km.
+
+- *A fourth size of carved ground.* `carve.js` has `LEVELS=4`, a cell of 0.61 km, and the pyramid `PYR_TOP=4`. It is cut from its parent like the others. The playback's rolled view stays at three.
+- *Real ground blends* (`GRFRAG`). Which piece of ground a place wears was a hard choice per pixel from 10 km fields, which showed as flat patches with square corners. The line is now ragged, and one kind thins into the next.
+- *Cloud up close* (`CFRAG`, `cloudFine`). The observed sky has a point every 10 km. Between them the edge of a cloud is worn into heaps from 27 km down to 2, each size only when a pixel can hold it, and riding the piece of sky it belongs to. Off above 4.5 km a pixel. `?cfine=0` turns it off.
+- *The sea floor.* The trench distance is read through a quadratic spline (`trTapS`), because four texels gave a flat facet per 39 km cell and every fold turned a corner there. A shelf's edge is at least 9 km wide. Its outer part takes the blue of the slope beside it.
+- *Lake margins* are patches of meadow and mud.
+
+The shelf colour and the lake margins change only below 2.4 km a pixel, so the world sheets of 3.33 still match and were not baked again.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1825,6 +1837,10 @@ A change to `FRAG` shows at once on a still globe and not at all on a moving one
 ### 7.107 A plate's slot changes at every keyframe
 
 Slot 16 at 25 Ma is slot 17 at 20. Anything that follows crust from one keyframe to another has to go through `web/platetrack.json`; taking the same number at both puts Africa's ground on whatever plate stands there. Run `build_platetracks.py` and `build_slotpack.py` after any rebuild of the `_p` rasters.
+
+### 7.108 A hard choice made from a coarse field shows its cells up close
+
+`if(k<w)` per pixel, with `w` from a 10 km field, draws the field's stairs as soon as the camera is near enough. It looked like a fault in the carving, whose cells are the same shape; switching `uGround.x` off showed it was the real ground. Choose softly, and roughen the threshold at a scale finer than the field.
 
 ## 8. Sources
 
