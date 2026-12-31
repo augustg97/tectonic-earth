@@ -3499,8 +3499,9 @@ void main(){
   if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
-    vec3 mw=matDir(sdir); vec2 wv=vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0
-      +vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5;
+    vec3 mw=matDir(sdir);          // seamNoise: a plain read jumps where two plates meet, and the jump was cut as a ruled cliff (3.35)
+    vec2 wv=vec2(seamNoise(mw,170.0,2.0)-0.5, seamNoise(mw,170.0,41.0)-0.5)*9.0
+      +vec2(seamNoise(mw,430.0,7.0)-0.5, seamNoise(mw,430.0,61.0)-0.5)*4.5;
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
@@ -3511,9 +3512,8 @@ void main(){
     }
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
     float lrC=max(length(gEnv3)*60000.0, zc-gMac);
-    vec3 mc=matDir(sdir)*6371.0/uCarveKm;
     float n=0.0, a=1.0, f=1.0/48.0;
-    for(int k=0;k<5;k++){ n+=(vnoise3(mc*f+float(k)*vec3(7.3,3.1,5.5))-0.5)*a; f*=2.0; a*=0.56; }
+    for(int k=0;k<5;k++){ n+=(seamNoise(mw,6371.0/uCarveKm*f,float(k)*7.3+3.1)-0.5)*a; f*=2.0; a*=0.56; }
     gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
   }
   vec3 col;
