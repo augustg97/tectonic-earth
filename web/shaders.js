@@ -8254,6 +8254,9 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
      and a little raggedness; only the kind of stone is still chosen a piece at a time. */
   float mid=4.0*w[5]*(1.0-w[5]), mp=clamp(w[5]+mid*(clamp(0.95*(c.g/max(c.r,0.05)-1.12),-0.5,0.5)+0.55*(vnoise3(mk/38.0+9.0)-0.5)+0.40*(vnoise3(mk/13.0+27.0)-0.5)+0.8*rag),0.0,1.0);
   for(int j=0;j<5;j++)w[j]/=max(1.0-w[5],0.001);
+  /* The stones differ in their mean, and a brown one among pale ones was a brown disc on the Sahara: each is brought most of
+     the way to the mean of what lies here, and keeps its own grain. */
+  vec3 bm=vec3(0.0); float bw=1e-4; for(int j=1;j<5;j++)if(w[j]>0.01){ vec3 r=vec3(0.0); for(int v=0;v<6;v++)r+=GM[j*6+v]; bm+=r/6.0*w[j]; bw+=w[j]; } bm=max(bm/bw,vec3(0.05));
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
@@ -8272,7 +8275,7 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
         float col=v==0?ca1:ca0, mv=m*(v==0?f:1.0-f)*g; if(mv<0.002*g)continue;
         vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb;
         // a sand sea keeps the colour FRAG gave it and takes only the grain: a red piece beside a cream one showed as blots 90 km wide (3.36)
-        acc+=(j==0 ? t/GM[int(col)]*sandC : t*pow(GM[j*6+int(col)],vec3(GEXP-1.0)))*mv; sum+=mv;
+        vec3 gm=GM[j*6+int(col)]; acc+=(j==0 ? t/GM[int(col)]*sandC : t/gm*pow(j==5?gm:mix(gm,bm,0.7),vec3(GEXP)))*mv; sum+=mv;
       }
     }
   }
