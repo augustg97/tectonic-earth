@@ -1295,7 +1295,7 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
     float on=1.0-smoothstep(0.22,0.45,gPxC/L);
     if(on<=0.0) break;
     float n=vnoise3(p)-0.5, fold=(0.17-abs(n))*1.9;
-    float amp=L*lush*(i<1 ? 0.42*crO : i<2 ? mix(0.34,0.62,kind)*crO : mix(0.16,0.72,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
+    float amp=L*lush*(i<1 ? mix(0.55,0.95,kind)*crO : i<2 ? mix(0.45,1.10,kind)*crO : mix(0.18,0.90,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
     f+=amp*on*mix(mix(n,fold,0.75), mix(n,-fold,0.55), smoothstep(0.25,0.6,kind));
     p=TR*p*2.13+3.1; L/=2.13;
   }
@@ -1318,8 +1318,8 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
      (3.33), which the baked line, smooth over 15 km, cannot have. Today's is
      surveyed and takes only what is finer than the survey. */
   float crO=clamp((uCoast.y-1.5)/4.5,0.0,1.0);
-  vec3 wvC=(vec3(vnoise3(mcC*150.0), vnoise3(mcC*150.0+vec3(31.7,5.2,11.3)), vnoise3(mcC*150.0+vec3(7.9,23.1,3.3)))-0.5)*mix(1.5,14.0,crO)*rkC;
-  if(crO>0.0) wvC+=(vec3(seamNoise(mcC,60.0,3.0), seamNoise(mcC,60.0,33.0), seamNoise(mcC,60.0,73.0))-0.5)*56.0*crO*mix(0.55,1.0,rkC);
+  vec3 wvC=(vec3(vnoise3(mcC*150.0), vnoise3(mcC*150.0+vec3(31.7,5.2,11.3)), vnoise3(mcC*150.0+vec3(7.9,23.1,3.3)))-0.5)*mix(1.5,26.0,crO)*rkC;
+  if(crO>0.0) wvC+=(vec3(seamNoise(mcC,60.0,3.0), seamNoise(mcC,60.0,33.0), seamNoise(mcC,60.0,73.0))-0.5)*118.0*crO*mix(0.60,1.0,rkC);
   wvC*=uCoast.x*(1.0/6371.0);
   vec2 uvp=uvFromDir(normalize(sd3+wvC-sd3*dot(wvC,sd3)));
   vec4 ca=texture2D(waterA,wA(uvp)), cb=texture2D(waterB,wB(uvp));
