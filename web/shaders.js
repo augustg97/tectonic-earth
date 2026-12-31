@@ -1365,19 +1365,20 @@ float gShoreSd=1000.0, gShoreTr=0.0;   // the coast distance here (km, + on land
      out, broken by inlets, with a lagoon behind.
    It rides the crust, so it holds still while the sea and the clock move, and
    an octave goes before the pixel would turn it to dust. km, + is land. */
-float gPxC=10.0, gCape=0.0, gBar=0.0;
+float gPxC=10.0, gCape=0.0, gBar=0.0, gKind=0.5;
 float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
   gCape=0.0; gBar=0.0;
   if(abs(sd)>30.0) return 0.0;
   const mat3 TR=mat3(0.0,-0.8,-0.6, 0.8,0.36,-0.48, 0.6,-0.48,0.64);
   float kind=smoothstep(0.15,0.75,rk*0.9+(seamNoise(m,19.0,63.0)-0.5)*1.6);      // 0 sand, 1 rock
-  float lush=mix(0.55,1.0,smoothstep(0.35,0.65,seamNoise(m,41.0,29.0)));        // some stretches are plainer than others
+  gKind=kind;
+  float lush=mix(0.70,1.0,smoothstep(0.35,0.65,seamNoise(m,41.0,29.0)));        // some stretches are plainer than others
   float f=0.0, L=54.0; vec3 p=TR*m*(12742.0/54.0)+7.7;
   for(int i=0;i<6;i++){
     float on=1.0-smoothstep(0.22,0.45,gPxC/L);
     if(on<=0.0) break;
     float n=vnoise3(p)-0.5, fold=(0.17-abs(n))*1.9;
-    float amp=L*lush*(i<1 ? mix(0.55,0.95,kind)*crO : i<2 ? mix(0.45,1.10,kind)*crO : mix(0.18,0.90,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
+    float amp=L*lush*(i<1 ? mix(0.55,0.95,kind)*crO : i<2 ? mix(0.45,1.10,kind)*crO : mix(0.30,0.95,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
     f+=amp*on*mix(mix(n,fold,0.75), mix(n,-fold,0.55), smoothstep(0.25,0.6,kind));
     p=TR*p*2.13+3.1; L/=2.13;
   }
@@ -1385,13 +1386,25 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
   float s=sd+f;
   /* the bars: only where a pixel can hold one */
   float bw=1.0-smoothstep(0.45,1.5,gPxC);
-  if(bw>0.0 && crO>0.0 && kind<0.45 && s<-0.3 && sd>-16.0){
-    float off=4.0+5.0*seamNoise(m,88.0,51.0), here=smoothstep(0.50,0.62,seamNoise(m,33.0,91.0))*smoothstep(0.45,0.20,kind)*smoothstep(3.0,1.2,gm);
+  if(bw>0.0 && crO>0.0 && kind<0.60 && s<-0.3 && sd>-16.0){
+    float off=4.0+5.0*seamNoise(m,88.0,51.0), here=smoothstep(0.40,0.54,seamNoise(m,33.0,91.0))*smoothstep(0.60,0.30,kind)*smoothstep(5.0,2.0,gm);
     float gap=smoothstep(0.34,0.44,vnoise3(m*560.0+19.0)), w=(0.35+1.1*vnoise3(m*300.0+5.0))*here*gap*bw;
     float b=w-abs(sd+0.35*f+off+1.2*(vnoise3(m*900.0+3.0)-0.5));
     if(w>0.05 && b>s){ gBar=smoothstep(0.0,0.3,b); s=max(s,b); }
   }
   return s-sd;
+}
+/* THE MOUTHS (3.36). Where a river comes out, the shore is its work: a rocky
+   coast is flooded up the valley as an estuary, a funnel from the sea; a soft
+   one is built out as a delta, a fan with the channel through it. km added. */
+float mouthKm(vec3 m, float s, float sd, vec2 rv, float soft){
+  if(rv.x>27.0 || rv.y<0.25 || sd>24.0 || sd<-22.0) return 0.0;
+  float inl=max(sd,0.0), out_=max(-sd,0.0), big=rv.y, n1=vnoise3(m*1500.0+2.0), n2=vnoise3(m*640.0+8.0);
+  float fun=(0.5+1.7*big)*(0.55+0.9*n2)*exp(-inl/(4.0+5.0*big))*(1.0-smoothstep(1.0,3.0,gPxC/max(big,0.3)));
+  float e=min(s, rv.x-fun)-s;
+  float R=(3.0+6.5*big)*(0.45+0.70*n2+0.55*n1), d=length(vec2(rv.x,out_*0.85));
+  float t=max(s, R-d); t=min(t, max(rv.x-0.35*fun, s-3.0));
+  return mix(e, t-s, soft);
 }
 float shoreZ(vec3 sd3, float z, float z0, float gmC){
   float rkC=mix(0.35,1.0,gHard)*mix(0.55,1.0,smoothstep(1.5,12.0,gmC));
@@ -1413,6 +1426,12 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
   if(wa+wb>1e-4){
     sdk=((wa*ca.g+wb*cb.g)/(wa+wb)*255.0-126.0)*(32.0/124.0);
     float sd0=sdk; sdk+=shoreRough(mcC,sd0,rkC,gmC,crO)*uCoast.x;
+    if(crO>0.0 && abs(sd0)<24.0){
+      float so=smoothstep(0.62,0.40,gKind)*smoothstep(0.35,0.55,seamNoise(mcC,37.0,17.0)), e=0.0;
+      if(mixf<0.995) e+=(1.0-mixf)*mouthKm(mcC,sdk,sd0,rivAt(surfA,wA(uvFromDir(sd3))),so);
+      if(mixf>0.005) e+=mixf*mouthKm(mcC,sdk,sd0,rivAt(surfB,wB(uvFromDir(sd3))),so);
+      sdk+=e*crO*uCoast.x;
+    }
     trC=1.0-smoothstep(8.0,14.0,min(abs(sd0),abs(sdk)+4.0));
   }
   float tC0=baseElev(uvp);
