@@ -125,7 +125,7 @@
 </div>
 
 <div id="info">
-  <h3><span id="infoName">—</span><span class="close" id="infoClose">×</span></h3>
+  <div class="cardhead"><h3 id="infoName">—</h3><button class="cardx" id="infoClose" aria-label="Close card">×</button></div>
   <div class="tag" id="infoTag"></div>
   <div id="infoRows"></div>
   <div id="infoArt" hidden></div>
@@ -134,15 +134,13 @@
 </div>
 
 <div id="updatelog">
-  <div class="ax" id="ulClose">×</div>
-  <h2>Update Log</h2>
+  <div class="cardhead"><h2>Update Log</h2><button class="cardx" id="ulClose" aria-label="Close update log">×</button></div>
   <p class="ulsub">What has changed in this model, newest first.</p>
   <div id="ulBody"></div>
 </div>
 
 <div id="about">
-  <div class="ax" id="aboutClose">×</div>
-  <h2>Tectonic Earth</h2>
+  <div class="cardhead"><h2>Tectonic Earth</h2><button class="cardx" id="aboutClose" aria-label="Close about">×</button></div>
   <p>An interactive reconstruction of Earth's surface across 1.25 billion years — from the supercontinent <b>Rodinia</b> through <b>Pangaea</b> to the projected future supercontinent <b>Pangaea&nbsp;Proxima</b>. Land, mountains, shelves and inland seas come from published paleo-elevation data at 5-million-year steps.</p>
   <h3>How it animates</h3>
   <p>The page doesn't ship pictures of each era — it ships <b>physical fields</b>, six of them per keyframe (elevation, rainfall, plate motion, lake depth, surface processes and ocean structure), and builds the world in a shader as you scrub. Because it interpolates the height field, a coastline genuinely <b>migrates</b> between keyframes instead of one image dissolving into another, so motion stays smooth at any playback speed. Relief is shaded per pixel, so terrain keeps its bite at any zoom. The future is the present-day map carried by rigid plate rotations, which is why it holds the same detail as today and leaves no seam at the present.</p>

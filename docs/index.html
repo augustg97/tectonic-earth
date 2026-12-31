@@ -36,8 +36,7 @@ canvas{display:block}
   transform:translateY(6px);pointer-events:none;transition:.25s;
   max-height:calc(100vh - 160px);overflow-y:auto}
 #updatelog.show{opacity:1;transform:none;pointer-events:auto}
-#updatelog .ax{position:absolute;top:14px;right:16px;cursor:pointer;color:var(--dim2);font-size:18px;line-height:1}
-#updatelog h2{font-size:15px;letter-spacing:.06em;margin-bottom:6px}
+#updatelog h2{font-size:15px;letter-spacing:.06em}
 #updatelog .ulsub{font-size:10.5px;color:var(--dim2);margin-bottom:4px}
 .ulrel{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 .ulrel:first-child{border-top:none;margin-top:6px}
@@ -54,8 +53,7 @@ canvas{display:block}
 #aboutBtn:hover{color:var(--accent)}
 #about{position:fixed;left:20px;top:70px;width:340px;max-width:calc(100vw - 40px);background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:14px;padding:20px;z-index:40;opacity:0;transform:translateY(6px);pointer-events:none;transition:.25s;max-height:calc(100vh - 160px);overflow-y:auto}
 #about.show{opacity:1;transform:none;pointer-events:auto}
-#about .ax{position:absolute;top:14px;right:16px;cursor:pointer;color:var(--dim2);font-size:18px;line-height:1}
-#about h2{font-size:15px;letter-spacing:.06em;margin-bottom:10px}
+#about h2{font-size:15px;letter-spacing:.06em}
 #about h3{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim2);margin:14px 0 7px}
 #about p{font-size:11.5px;line-height:1.65;color:var(--dim)}
 #about p b{color:var(--ink);font-weight:600}
@@ -253,8 +251,15 @@ input[type=range].mini::-moz-range-thumb{width:12px;height:12px;border:none;bord
 #info{position:fixed;right:218px;top:172px;bottom:158px;width:290px;overflow-y:auto;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:12px;padding:15px;z-index:25;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .25s,transform .25s}
 #info.show{opacity:1;transform:none;pointer-events:auto}
 #info.wide{width:300px}
-#info h3{font-size:14px;letter-spacing:.03em;margin-bottom:2px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-#info .close{cursor:pointer;color:var(--dim2);font-size:16px;line-height:1;flex:none}
+#info h3{font-size:14px;letter-spacing:.03em}
+/* THE HEAD OF A CARD (3.37): its name and the x, which stay at the top while the
+   rest scrolls under them. --cp is the card's own padding: the head carries it
+   at the top and the sides, so it reaches the edges and nothing shows above. */
+#info{--cp:15px} #about,#updatelog{--cp:20px} #info,#about,#updatelog{padding-top:0}
+.cardhead{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
+  margin:0 calc(-1*var(--cp));padding:var(--cp) var(--cp) 10px;background:linear-gradient(rgba(17,21,28,.985) calc(100% - 9px),rgba(17,21,28,0))}
+.cardx{flex:none;width:30px;height:30px;margin:-7px -9px -7px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--dim2);font-family:inherit;font-size:18px;line-height:30px;text-align:center;cursor:pointer}
+.cardx:hover,.cardx:focus-visible{color:var(--ink);background:rgba(255,255,255,.08);outline:none}
 #info .tag{font-size:10px;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
 #info .row{display:flex;justify-content:space-between;gap:10px;font-size:11.5px;padding:4px 0;border-top:1px solid var(--line);color:var(--dim)}
 #info .row b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
@@ -750,7 +755,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
 </div>
 
 <div id="info">
-  <h3><span id="infoName">—</span><span class="close" id="infoClose">×</span></h3>
+  <div class="cardhead"><h3 id="infoName">—</h3><button class="cardx" id="infoClose" aria-label="Close card">×</button></div>
   <div class="tag" id="infoTag"></div>
   <div id="infoRows"></div>
   <div id="infoArt" hidden></div>
@@ -759,15 +764,13 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
 </div>
 
 <div id="updatelog">
-  <div class="ax" id="ulClose">×</div>
-  <h2>Update Log</h2>
+  <div class="cardhead"><h2>Update Log</h2><button class="cardx" id="ulClose" aria-label="Close update log">×</button></div>
   <p class="ulsub">What has changed in this model, newest first.</p>
   <div id="ulBody"></div>
 </div>
 
 <div id="about">
-  <div class="ax" id="aboutClose">×</div>
-  <h2>Tectonic Earth</h2>
+  <div class="cardhead"><h2>Tectonic Earth</h2><button class="cardx" id="aboutClose" aria-label="Close about">×</button></div>
   <p>An interactive reconstruction of Earth's surface across 1.25 billion years — from the supercontinent <b>Rodinia</b> through <b>Pangaea</b> to the projected future supercontinent <b>Pangaea&nbsp;Proxima</b>. Land, mountains, shelves and inland seas come from published paleo-elevation data at 5-million-year steps.</p>
   <h3>How it animates</h3>
   <p>The page doesn't ship pictures of each era — it ships <b>physical fields</b>, six of them per keyframe (elevation, rainfall, plate motion, lake depth, surface processes and ocean structure), and builds the world in a shader as you scrub. Because it interpolates the height field, a coastline genuinely <b>migrates</b> between keyframes instead of one image dissolving into another, so motion stays smooth at any playback speed. Relief is shaded per pixel, so terrain keeps its bite at any zoom. The future is the present-day map carried by rigid plate rotations, which is why it holds the same detail as today and leaves no seam at the present.</p>
@@ -10512,7 +10515,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0440';
+const DATA_V='20261231-0443';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -14262,7 +14265,7 @@ function pumpPyramid(rawMs){
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
   if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
   const v=_pyr.view; if(!v)return;
-  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
+  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.12);      // about 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed
   const p0=performance.now(); _pyrHarvest();
   const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
   const sig=[_pyr.key,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,A.on].join();
@@ -14346,8 +14349,8 @@ function pyrWindow(){
     w=_pyr.win={rt,W,H,C:v.C,E:v.E,N:v.N,x0,x1,y0,y1,km,px:v.px,key:wk};
   }
   U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
-  if(whole||_pyr.dirty){
-    if(!_layMat)_pyrWindowMats();
+  if(whole||(_pyr.dirty&&now-(_pyr.laidAt||0)>22)){                         // tiles fade in at 45 steps a second, which leaves the card a frame in two for cutting more
+    _pyr.laidAt=now; if(!_layMat)_pyrWindowMats();
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=pyrLevel(w.px); renderer.autoClear=false;
     let fresh=[], over=0;
     if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
@@ -14530,7 +14533,7 @@ function _slotUnder(k,p){              // the plate slot under p at keyframe k, 
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||state.speed>14)return;
   const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), A=DATA.timeline;
-  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(3e6,_pyr.px*1.08);
+  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.08);
   _pyrHarvest();
   let R=_mo.roll;
   if(R&&(A[R.k].age-state.age)*dir<-8){_mo.log.push([A[R.k].age,'late',Math.round(R.t?R.t-R.at:-1),Math.round(now-R.at)]); if(R.t)_mo.rollS=Math.min(8,_mo.rollS+1.5); R=_mo.roll=null;}                     // the clock has passed it by

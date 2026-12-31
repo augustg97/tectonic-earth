@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0440';
+const DATA_V='20261231-0443';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4121,7 +4121,7 @@ function pumpPyramid(rawMs){
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
   if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
   const v=_pyr.view; if(!v)return;
-  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
+  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.12);      // about 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed
   const p0=performance.now(); _pyrHarvest();
   const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
   const sig=[_pyr.key,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,A.on].join();
@@ -4205,8 +4205,8 @@ function pyrWindow(){
     w=_pyr.win={rt,W,H,C:v.C,E:v.E,N:v.N,x0,x1,y0,y1,km,px:v.px,key:wk};
   }
   U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
-  if(whole||_pyr.dirty){
-    if(!_layMat)_pyrWindowMats();
+  if(whole||(_pyr.dirty&&now-(_pyr.laidAt||0)>22)){                         // tiles fade in at 45 steps a second, which leaves the card a frame in two for cutting more
+    _pyr.laidAt=now; if(!_layMat)_pyrWindowMats();
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=pyrLevel(w.px); renderer.autoClear=false;
     let fresh=[], over=0;
     if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
@@ -4389,7 +4389,7 @@ function _slotUnder(k,p){              // the plate slot under p at keyframe k, 
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||state.speed>14)return;
   const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), A=DATA.timeline;
-  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(3e6,_pyr.px*1.08);
+  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.08);
   _pyrHarvest();
   let R=_mo.roll;
   if(R&&(A[R.k].age-state.age)*dir<-8){_mo.log.push([A[R.k].age,'late',Math.round(R.t?R.t-R.at:-1),Math.round(now-R.at)]); if(R.t)_mo.rollS=Math.min(8,_mo.rollS+1.5); R=_mo.roll=null;}                     // the clock has passed it by
