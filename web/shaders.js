@@ -6596,11 +6596,19 @@ void main(){
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
     vec4 wtA=texture2D(waterA,wA(uv+lw)), wtB=texture2D(waterB,wB(uv+lw));
     float wenc=mix(wtA.r,wtB.r,mixf);
+    /* Today's cells are full to their corners, and the shore stepped round them:
+       it is read as the mean of four half-turned taps, which cuts the corners off. */
+    float laN=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);
+    if(laN>0.0 && mixf<0.5){
+      vec2 lt=uTexel; float w4=0.25*(texture2D(waterA,wA(uv+lw+lt*vec2(0.85,0.35))).r+texture2D(waterA,wA(uv+lw-lt*vec2(0.85,0.35))).r
+                                     +texture2D(waterA,wA(uv+lw+lt*vec2(-0.35,0.85))).r+texture2D(waterA,wA(uv+lw-lt*vec2(-0.35,0.85))).r);
+      wenc=mix(wenc,0.35*wenc+0.65*w4,laN);
+    }
     float lakeDepth=wenc*wenc*LAKE_DMAX;
     /* TO SCALE (3.36). Today's lakes were drawn on 10 km cells, and a cell that a
        lake touches is all lake: 3 km too much on every side. Superior hid it,
        Baikal was a fifth too big and Lough Derg three times its width. */
-    lakeDepth=max(lakeDepth-8.0*(1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0)),0.0);
+    lakeDepth=max(lakeDepth-5.0*laN,0.0);
     /* AND NO LAKE STANDS IN THE SURF (3.36). The lake maps of old ages, solved on
        10 km cells, hold hollows that lie across the shore, and those drew as a
        string of dark beads along it. Within ~20 km of the sea a hollow is the
