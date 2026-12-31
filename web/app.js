@@ -257,13 +257,13 @@ function getTex(kind,i){
    documented at the FRAG uniforms (stkFore, stkTect, foldTaps): _f rows 0-511
    full width; _t rows 512-767 twice side by side, so the right-hand copy wraps
    at the dateline; _q at (0,768), _x at (512,768). A stack is a TEXCACHE entry
-   ('s'+i, 4 MB, no bitmap), so the budget and eviction treat it like a field;
+   ('s'+i, 8 MB, no bitmap), so the budget and eviction treat it like a field;
    `have` records the bands filled so far, and bindStacks() sends a band that
    one keyframe of the pair lacks to the other, which is the per-field fallback
    the separate samplers had. Terrain shader: 20 units -> 16; check_shader.py
    counts them. */
-const STK_W=1024, STK_H=1536, STK_BYTES=STK_W*STK_H*4;
-const STK_BANDS={f:[[0,0]], t:[[0,512],[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024],[512,1024]]};   // _i, the ice map (3.28): 512x512, sea below land, twice across
+const STK_W=1024, STK_H=2048, STK_BYTES=STK_W*STK_H*4;
+const STK_BANDS={f:[[0,0]], t:[[0,512],[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024]]};   // _i, the ice map (3.28): 1024x1024, sea below land, full width (3.38)
 let _stkZero=null; const _stkPos=new THREE.Vector2();
 function stackEntry(i){
   const key='s'+i; let e=TEXCACHE.get(key);
@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0450';
+const DATA_V='20261231-0530';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1037,7 +1037,7 @@ function initGL(){
   orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
   mat=new THREE.ShaderMaterial({uniforms:{
     elevA:{value:null},elevB:{value:null},rainA:{value:null},rainB:{value:null},
-    uIceMap:{value:new THREE.Vector2(0,0)},waterA:{value:null},waterB:{value:null},
+    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},waterA:{value:null},waterB:{value:null},
     surfA:{value:null},surfB:{value:null},
     oceanA:{value:null},oceanB:{value:null},
     dispA:{value:null},uWarp:{value:0},
@@ -3413,6 +3413,7 @@ function bindClimate(f,ageOv,dryOv){
      : a<=70 ? 0.55*(1.0-(a-40)/30.0)
      : 0.0;}
   mat.uniforms.uIceT.value=L('iceT');
+  mat.uniforms.uIceNow.value=Math.max(0,1-Math.abs(age)/5);
   mat.uniforms.uSeaT.value=L('seaT');
   // Snowball intensity (render.snowball_at): 1 when the era's ice line reaches
   // the equator. Gates the Cryogenian refugia — nothing else in the record does.
