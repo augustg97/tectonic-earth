@@ -11547,7 +11547,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2138';
+const DATA_V='20261231-2141';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -15698,7 +15698,7 @@ function _tileOver(r,N,Lv){                   // the tiles of r that no ground o
     if(all)out.add(t); }
   return out;
 }
-function _refW(r){ return r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(150,600,Math.abs(r.age-state.age)))); }      // a frozen sea's cracks are not the open sea's
+function _refW(r){ return r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(60,140,Math.abs(r.age-state.age)))); }      // a frozen sea's cracks are not the open sea's, and after a long jump today's Great Lakes are not Pangaea's (3.42.1; it was 150 to 600)
 /* The older ground that still has something to show, oldest first. */
 function _oldRefs(Lv){
   const out=[], N=[];
@@ -15788,7 +15788,7 @@ function pyrWindow(){
    In playback the ground ahead is cut and drawn while the globe moves, for a
    keyframe the clock has yet to reach, and takes over from the last in a slow
    blend, so close detail never runs out. ?carry=0 and ?roll=0 turn these off. */
-const MINI_KEEP=20, CARRY_ON=_sq.get('carry')!=='0', ROLL_ON=_sq.get('roll')!=='0';
+const miniKeep=()=>_bigGpu&&!_lean?90:20, CARRY_ON=_sq.get('carry')!=='0', ROLL_ON=_sq.get('roll')!=='0';
 const MINIS=new Map(); let _miniFiles=null, _miniBusy=0, _miniDec=0, _miniClock=0;
 const _mo={at:-1e9,age:null,pic:null,lvl:new Map(),pk:1,busy:false,li:0,rollS:3,wait:0,log:[],took:0,rolled:0};
 function timeMoving(){return state.playing||_scrubbing||performance.now()-_mo.at<160;}
@@ -15850,9 +15850,15 @@ function miniAsk(i){
     const t=new THREE.Texture(bm); t.flipY=false; t.premultiplyAlpha=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false;
     t.minFilter=t.magFilter=THREE.LinearFilter; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping; t.needsUpdate=true;
     renderer.initTexture(t); bm.close(); m.tex=t;
-    const held=[...MINIS.entries()].filter(e=>e[1].tex); if(held.length>MINI_KEEP){ const p=_mo.pic;
+    const held=[...MINIS.entries()].filter(e=>e[1].tex); if(held.length>miniKeep()){ const p=_mo.pic;
       const v=held.filter(e=>!(p&&(e[0]===p.i||e[0]===p.j))).sort((a,b)=>a[1].u-b[1].u)[0]; if(v){v[1].tex.dispose();v[1].tex=null;} }
-  }).catch(()=>{m.blob=null;}).finally(()=>{m.busy=false;_miniDec--;});
+  }).catch(()=>{m.blob=null;}).finally(()=>{m.busy=false;_miniDec--; if(!_miniDec)setTimeout(miniAhead,20);});
+}
+/* At rest a strong card unpacks the small pictures of forty keyframes either way, 2 MB each, so that a pull on the slider finds
+   every age it passes and the land does not stand still and jump (3.42.1). */
+function miniAhead(){
+  if(!_bigGpu||_lean||_miniDec||timeMoving())return; const c=curFrame().i;
+  for(let d=1;d<=40;d++)for(const k of [c-d,c+d]){ const m=MINIS.get(k); if(m&&m.blob&&!m.tex&&!m.busy){miniAsk(k);return;} }
 }
 /* Which pictures can stand for this age now: its own pair, or while the slider
    outruns them the nearest one held, within three keyframes. */
@@ -15862,7 +15868,7 @@ function choosePicture(f,rawMs){
   const v=f.i-_mo.li; _mo.li=f.i; slotAsk(f.i); if(v)slotAsk(Math.max(0,Math.min(n-1,f.i+v)));
   if(v||state.playing){ const s=state.playing?(state.dir<0?-1:1):Math.sign(v), far=Math.min(6,Math.max(1,Math.abs(v)));
     for(const k of [f.i+s*far,f.i+s*(far+1),f.i+s*2*far])if(k>=0&&k<n)miniAsk(k); }
-  else { miniAsk(Math.max(0,f.i-1)); miniAsk(Math.min(n-1,f.j+1)); }
+  else { miniAsk(Math.max(0,f.i-1)); miniAsk(Math.min(n-1,f.j+1)); miniAhead(); }
   if(has(f.i)&&has(f.j)){_mo.wait=0;_mo.pic={i:f.i,j:f.j,t:f.t,own:true};return;}
   let b=-1,bd=4; for(const k of [...SHEETS.keys(),...MINIS.keys()])if(has(k)){const d=Math.min(Math.abs(k-f.i),Math.abs(k-f.j)); if(d<bd){bd=d;b=k;}}
   /* A jump to an age whose small picture is here but not yet unpacked: the last
