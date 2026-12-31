@@ -1444,6 +1444,18 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
     vec2 uw=uvFromDir(normalize(sd3+wc-sd3*dot(wc,sd3)));
     tC0=mix(0.25*(baseElev(uw+uTexel*vec2(0.8,0.3))+baseElev(uw-uTexel*vec2(0.8,0.3))+baseElev(uw+uTexel*vec2(-0.3,0.8))+baseElev(uw-uTexel*vec2(-0.3,0.8))), tC0, sdk<0.0 ? 0.0 : smoothstep(0.80,0.98,trC));
   }
+  /* STRIPS INTO ISLANDS (3.36). Where the heights keep land that the coast line
+     puts at sea, the map's cells left it as an unbroken ribbon at one distance
+     from the shore, or as a row of beads. Narrow land out there is broken the way
+     tides and sills break it: gaps every 40-120 km, each island widest where the
+     ground stands highest, and scraps a metre or two high go under. */
+  if(crO>0.0 && sdk<0.0 && tC0>wl-6.0){
+    vec2 r1=uTexel*vec2(1.45,0.55), r2=uTexel*vec2(-0.55,1.45);
+    float wide=0.25*(step(wl,baseElev(uvp+r1))+step(wl,baseElev(uvp-r1))+step(wl,baseElev(uvp+r2))+step(wl,baseElev(uvp-r2)));
+    float slim=(1.0-smoothstep(0.55,0.95,wide))*smoothstep(-2.0,-7.0,sdk)*crO;
+    float gp=smoothstep(0.50,0.66,seamNoise(mcC,105.0,71.0)*0.55+seamNoise(mcC,210.0,17.0)*0.45), nw=vnoise3(mcC*430.0+27.0)*0.6+vnoise3(mcC*1150.0+9.0)*0.4;
+    tC0-=slim*uCoast.x*(1.6+3.5*nw+(6.0+1.6*max(tC0-wl,0.0))*max(gp,smoothstep(0.52,0.74,nw)*0.75));
+  }
   /* A pool of a few cells just under zero, cut off from the sea, is not in
      the field (coast_edge.py, 3.33): there the distance is right, however far. */
   if(sdk>0.0 && tC0<wl) trC=max(trC, smoothstep(-170.0,-90.0,tC0-wl));
