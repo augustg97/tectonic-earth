@@ -8250,10 +8250,9 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
   /* PLANTS OR BARE GROUND IS THE PIXEL'S CHOICE (3.42.1). It was the piece's: where the cover is half, half of the pieces were
      forest and half stone, and as a piece is round and 90 km wide, dry margins and the thin forests after a mass extinction
-     were dotted with brown discs. Now each pixel is one or the other, by its own colour first and by ragged noise from 38 km
-     down to 3; only the kind of stone is still chosen a piece at a time. */
-  float wp=w[5], kp=clamp(0.5+2.7*(0.46*(vnoise3(mk/38.0+9.0)-0.5)+0.30*(vnoise3(mk/13.0+27.0)-0.5)+0.9*rag),0.02,0.98);
-  wp=clamp(wp+4.0*wp*(1.0-wp)*clamp(0.55*(c.g/max(c.r,0.05)-1.12),-0.45,0.45),0.0,1.0); float mp=w[5]>0.995?1.0:w[5]<0.005?0.0:smoothstep(-0.13,0.13,wp-kp);
+     were dotted with brown discs. Now each pixel takes its share of both, more of the forest's the greener its own colour is,
+     and a little raggedness; only the kind of stone is still chosen a piece at a time. */
+  float mid=4.0*w[5]*(1.0-w[5]), mp=clamp(w[5]+mid*(clamp(0.95*(c.g/max(c.r,0.05)-1.12),-0.5,0.5)+0.55*(vnoise3(mk/38.0+9.0)-0.5)+0.40*(vnoise3(mk/13.0+27.0)-0.5)+0.8*rag),0.0,1.0);
   for(int j=0;j<5;j++)w[j]/=max(1.0-w[5],0.001);
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
