@@ -7310,6 +7310,14 @@ vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, fl
   dd=mix(dd,min(dd,vec3(0.035)),strict*(1.0-here));             // surf stays at the shore it broke on
   return dd*in_;
 }
+/* Ground that has been drawn out or sheared since its picture was taken would show it as combed streaks: how far the
+   piece is from its own shape (1 = kept), from the two surfaces' own metrics, and how much of it still counts. */
+float kept(vec3 a, vec3 p){
+  vec3 ax=dFdx(a), ay=dFdy(a), px=dFdx(p), py=dFdy(p);
+  float a1=dot(ax,ax), a2=dot(ax,ay), a3=dot(ay,ay), p1=dot(px,px), p2=dot(px,py), p3=dot(py,py), da=max(a1*a3-a2*a2,0.0), dp=max(p1*p3-p2*p2,1e-30);
+  float dt=sqrt(da/dp), tr=(a1*p3-2.0*a2*p2+a3*p1)/dp;                  // the two stretches multiplied, and their squares added
+  return (1.0-smoothstep(1.10,1.55,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.6,2.8,max(dt,1.0/max(dt,1e-3))));
+}
 void main(){
   gMx=mixU();
   vec2 uv=vUv;
@@ -7358,9 +7366,9 @@ void main(){
   }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
-    vec3 d=vec3(0.0); float here=smoothstep(0.55,0.95,alp);
-    if(uCarK.x>0.004){ vec4 at=mvRead(trc0,ua); if(at.w>0.5) d+=carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,normalize(at.xyz),here,uCarK.z,uCarK.x); }
-    if(uCarK.y>0.004){ vec4 at=mvRead(trc1,ua); if(at.w>0.5) d+=carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,normalize(at.xyz),here,uCarK.w,uCarK.y); }
+    vec3 d=vec3(0.0), gp=mvDir(uv); float here=smoothstep(0.55,0.95,alp);
+    if(uCarK.x>0.004){ vec4 at=mvRead(trc0,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); float kp=kept(ap,gp); if(at.w>0.5) d+=kp*carried(car0,uCarW0,uCarC0,uCarE0,uCarN0,ap,here,uCarK.z,uCarK.x); }
+    if(uCarK.y>0.004){ vec4 at=mvRead(trc1,ua); vec3 aq=normalize(at.xyz+vec3(0.0,1e-9,0.0)); float kq=kept(aq,gp); if(at.w>0.5) d+=kq*carried(car1,uCarW1,uCarC1,uCarE1,uCarN1,aq,here,uCarK.w,uCarK.y); }
     col=clamp(col+d,0.0,1.0);
   }
   if(uTileOn>0.5){

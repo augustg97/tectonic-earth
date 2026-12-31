@@ -84,6 +84,24 @@ def back(D):                            # for each point of the older map the cr
     return x
 
 
+def strain(D):                          # how fast neighbours part, per interval
+    c = np.maximum(np.cos(la), .15)[..., None]; h = np.pi / H
+    x, y = (np.roll(D, -2, 1) - np.roll(D, 2, 1)) / (4 * h * c), (np.roll(D, -2, 0) - np.roll(D, 2, 0)) / (4 * h)
+    return np.sqrt((x ** 2).sum(-1) + (y ** 2).sum(-1))
+
+
+def calm(R, lim=.20):
+    """Where a sea floods a continent's middle the flow makes room for it by drawing
+    the land out, and grain on that land was combed into streaks. Crust gives by a
+    fifth at most in one interval; a correction that asks for more is evened out
+    over a wider neighbourhood until it does not."""
+    f = lambda R, s: np.stack([gaussian_filter(R[..., k], s, mode=("nearest", "wrap")) for k in range(3)], -1)
+    for s in (3, 5, 8, 12):
+        q = np.clip(2.5 * gaussian_filter(np.clip((strain(R) - lim) / lim, 0, 1), s * .6, mode=("nearest", "wrap")), 0, 1)[..., None]
+        R = R * (1 - q) + f(R, s) * q
+    return R
+
+
 def fit(mA, mB):
     v = np.asarray(Image.open(os.path.join(F, mA["v"])).convert("RGB"), np.float32)
     dE, dN = np.radians((v[..., 0] / 127.5 - 1) * V), np.radians((v[..., 1] / 127.5 - 1) * V)
@@ -106,7 +124,7 @@ def fit(mA, mB):
         D = D + at(R * near, unit(P + D)); D = D - P * (D * P).sum(-1, keepdims=True)
         s = score(D)
         if s < best[0]: best = (s, D.copy())
-    D = best[1]
+    D = D0 + calm(best[1] - D0); D = D - P * (D * P).sum(-1, keepdims=True); best = (score(D), D)
     dE, dN = np.degrees((D * E).sum(-1)), np.degrees((D * N).sum(-1))
     out = v.copy(); out[..., 0] = np.clip(np.round((dE / V * .5 + .5) * 255), 0, 255); out[..., 1] = np.clip(np.round((dN / V * .5 + .5) * 255), 0, 255)
     r = np.degrees(np.linalg.norm(D - D0, axis=-1))
