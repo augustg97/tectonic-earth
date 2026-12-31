@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "..", "web")
 APP = os.path.join(WEB, "app.js")
 SOURCES = {"FRAG": "index__FRAG.frag.glsl", "LFRAG": "index__LFRAG.frag.glsl", "VERT": "index__VERT.vert.glsl",
-           "CFRAG": "index__CFRAG.frag.glsl", "GRFRAG": "index__GRFRAG.frag.glsl", "CVERT": "index__CVERT.vert.glsl",
+           "CFRAG": "index__CFRAG.frag.glsl", "GRFRAG": "index__GRFRAG.frag.glsl", "SKYFRAG": "index__SKYFRAG.frag.glsl", "MVFRAG": "index__MVFRAG.frag.glsl", "CVERT": "index__CVERT.vert.glsl",
            # the time preview (the Atlas port, 2026-09-07): thumbnails of the sheets while a seek's fields load
            "PFRAG": "index__PFRAG.frag.glsl", "PVERT": "index__PVERT.vert.glsl",
            # the ambient page (2026-09-08): its globe and its cloud shell, cross-checked against ambient.html
@@ -45,7 +45,7 @@ SOURCES = {"FRAG": "index__FRAG.frag.glsl", "LFRAG": "index__LFRAG.frag.glsl", "
            # the halo (3.23): the air beyond the planet's edge, on both pages
            "HFRAG": "index__HFRAG.frag.glsl", "HVERT": "index__HVERT.vert.glsl"}
 # light shared by every lit surface, spliced here so shaders.js carries it whole
-INCLUDES = {"/*@air*/": "_air.glsl", "/*@icefront*/": "_icefront.glsl", "/*@iceshare*/": "_iceshare.glsl"}
+INCLUDES = {"/*@air*/": "_air.glsl", "/*@icefront*/": "_icefront.glsl", "/*@iceshare*/": "_iceshare.glsl", "/*@motion*/": "_motion.glsl"}
 # the JS source that carries each shader's material (app.js unless named here)
 JS_FOR = {"AFRAG": "ambient.html", "ACFRAG": "ambient.html"}
 MARKERS = {"/*@vnoise*/": "VN_NEW", "/*@cnoise*/": "CN_NEW"}
