@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1717';
+const DATA_V='20261231-1718';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4109,7 +4109,8 @@ function _pyrRead(t){
    machine with many cores: more where frames come at full rate (3.38). */
 function _pyrHarvest(rawMs){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
-  while(_pyr.reads.length&&performance.now()-t0<(rawMs<19?8:rawMs<26?5:3)){
+  const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
+  while(_pyr.reads.length&&performance.now()-t0<most){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     if(!live){_pyr.pbos.push(q.b);_pyr.flight--;continue;}
