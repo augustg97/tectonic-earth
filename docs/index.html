@@ -5671,7 +5671,8 @@ void main(){
        country since. Read off Sentinel-2 over the Harrat Khaybar, the Hadhramaut, the
        Kimberley and the Painted Desert. Under grass a rock still tints the soil. */
     if(rkOn>0.5){
-      float rkB=mix(0.05,1.0,clamp(max(bareG,1.0-uVeg*smoothstep(0.08,0.50,h)),0.0,1.0)), g1=vnoise3(mdc*330.0+27.0), g2=vnoise3(mdc*1300.0+5.0), g3=0.6*g1+0.4*g2, wetR=smoothstep(0.35,1.0,h);
+      float rkB=clamp(max(bareG,1.0-uVeg*smoothstep(0.08,0.55,h)),0.0,1.0), rkF=rkM.x*smoothstep(0.22,0.44,gLand.g)*smoothstep(0.75,0.95,rkA.r),     // new flood lava buries its forest
+        rkS=1.0-0.55*smoothstep(0.55,1.0,h), rkV=max(mix(0.40*rkS,1.0,rkB),0.93*rkF), rkR=mix(0.26*rkS,1.0,rkB), rkC=mix(0.14*rkS,1.0,rkB), g1=vnoise3(mdc*330.0+27.0), g2=vnoise3(mdc*1300.0+5.0), g3=0.6*g1+0.4*g2, wetR=smoothstep(0.35,1.0,h);
       /* limestone: cream and grey-cream country, whiter where it is freshly cut */
       vec3 cL=mix(vec3(0.660,0.600,0.495), vec3(0.805,0.755,0.655), smoothstep(0.30,0.70,g3+0.25*(hardness-0.5)));
       /* red beds: brick to rose, a paler bed among them following the ground's own height */
@@ -5683,8 +5684,8 @@ void main(){
       cV*=1.0+0.30*fr*smoothstep(4.0,1.5,gPxKm)*(lf<0.5?1.0:-0.6)+0.16*(g2-0.5);
       cL*=mix(1.0,0.72,wetR); cR*=mix(1.0,0.80,wetR); cV*=mix(1.0,0.92,wetR);
       vec3 gr=vec3(1.0+fine*0.12+duri*0.10);
-      col=mix(col, cR*gr, rkM.z*rkB*0.74); col=mix(col, cL*gr, rkM.y*rkB*0.66); col=mix(col, cV*gr, rkM.x*rkB*0.90);
-      gRkS=rkB*max(rkM.x*0.95,max(rkM.y,rkM.z)*0.62);
+      col=mix(col, cR*gr, rkM.z*rkR*0.74); col=mix(col, cL*gr, rkM.y*rkC*0.66); col=mix(col, cV*gr, rkM.x*rkV*0.90);
+      gRkS=max(rkM.x*rkV*0.95,max(rkM.y*rkC,rkM.z*rkR)*0.62);
     }
     /* DESERT IS NOT ONE TAN (G6). Measured on the frame, the Sahara's interior
        carries a HUE standard deviation of 3.2 -- its brightness varies, its
@@ -11862,7 +11863,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2325';
+const DATA_V='20261231-2332';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes

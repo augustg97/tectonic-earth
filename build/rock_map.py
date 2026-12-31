@@ -157,7 +157,7 @@ def live(a, S, m, rf):
     for h in HOT:
         if h["k"] == "plume" and h["e0"] <= a <= h["e1"]: v = np.maximum(v, np.exp(-(R * np.arccos((B.P0 @ unit(h["lon"], h["lat"])).clip(-1, 1)) / 230) ** 2))
     for n, pk, p, reach, _ in lips():
-        if -3 < pk - a < 14: v = np.maximum(v, .5 * ss(1.0, .5, R * np.arccos((m @ p).clip(-1, 1)) / reach))
+        if -3 < pk - a < 14: v = np.maximum(v, .6 * ss(14, 1, pk - a) * ss(1.0, .5, R * np.arccos((m @ p).clip(-1, 1)) / reach))
     return np.maximum(v, .62 * ss(.55, .95, rf)) * land
 
 def bake(a, out):
