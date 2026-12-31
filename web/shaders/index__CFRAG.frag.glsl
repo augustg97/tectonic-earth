@@ -83,7 +83,7 @@ float cloudFine(vec2 q){
   float s=0.0,a=0.42,L=27.0;
   for(int i=0;i<5;i++){
     float k=smoothstep(0.55,0.22,gPx/L); if(k<=0.0)break;
-    float n=fn3(p/L+float(i)*7.3); s+=a*k*(0.45-3.9*abs(n-0.5));   // rounded lobes with sharp creases between
+    float n=fn3(p/L+float(i)*7.3); s+=a*k*(i==0?2.3*(n-0.5):mix(2.0*(n-0.5),3.4*abs(n-0.5)-0.46,0.6));   // heaps with creases between them
     L*=0.50; a*=0.72;
   }
   return s*uCloudFine*smoothstep(4.5,1.6,gPx);
