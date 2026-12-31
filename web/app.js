@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1917';
+const DATA_V='20261231-2116';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4496,10 +4496,39 @@ function _gsTarget(W,H){
   const rt=new THREE.WebGLMultipleRenderTargets(W,H,2,{depthBuffer:true,stencilBuffer:false}), hf=renderer.extensions.has('EXT_color_buffer_float');
   rt.texture.forEach((x,i)=>{x.minFilter=x.magFilter=THREE.NearestFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;x.type=i||!hf?THREE.UnsignedByteType:THREE.HalfFloatType;x.format=i?THREE.RedFormat:THREE.RGBAFormat;}); return rt;
 }
+/* ONE GROUND AT A TIME (3.42.1). While time runs, up to four older ages of ground lay in the stack besides the one being
+   made, and all of them were drawn on every frame, each over the last: at the size of a large screen that was 24 to 47 ms of
+   the card, for ground that nobody saw. A tile is left out now when newer ground, whole and at full strength, lies over the
+   place its crust has gone to. The test goes by the plate under the tile, at five points of it, and is made once: when
+   the older ground, the newer ground or the level of the view has changed. */
+const _cq=new THREE.Quaternion();
+function _tileSlots(r){                       // the plate under every tile of a ref, at the keyframe nearest to its age
+  let k=r.k; if(k<0){ const f=frameAt(r.age); k=f.t<0.5?f.i:f.j; } r.sk=k; const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return false;
+  for(const t of r.tiles.values())if(t.sl===undefined){ _fv.copy(_latOf(t)); t.sl=_slotUnder(k,_fv); } return true;
+}
+function _tileOver(r,N,Lv){                   // the tiles of r that no ground of N hides
+  if(!N.length)return null; if(!_tileSlots(r))return null;
+  const G=TectonicCarve, Q=new Map(), out=new Set(), turn=(s,n)=>{ const id=s*8+N.indexOf(n); let q=Q.get(id); if(q===undefined){ const a=new THREE.Quaternion(); q=_crustTurn(r.sk,s,n.age,a)&&_crustTurn(r.sk,s,r.age,_cq)?a.multiply(_cq.invert()):null; Q.set(id,q); } return q; };
+  const hid=(n,v)=>{ const y=Math.asin(Math.max(-1,Math.min(1,v.y)))/Math.PI+0.5, x=(Math.atan2(v.z,-v.x)/(2*Math.PI)+1)%1;
+    for(let L=1;L<=Lv;L++){ const R=G.rows(L), a=Math.min(R-1,Math.floor(y*R)), nc=G.cols(L,a), t=n.tiles.get(L+'_'+a+'_'+Math.min(nc-1,Math.floor(x*nc))); if(t&&t.img&&t.k&&t.k[0]+t.k[1]+t.k[2]+t.k[3]>3.999)return true; } return false; };
+  for(const t of r.tiles.values()){ if(!t.img||t.L>Lv)continue; let all=t.sl>=0; const nc=G.cols(t.L,t.r), R=G.rows(t.L);
+    for(let i=0;i<5&&all;i++){ const lo=(t.c+[0.5,0.04,0.96,0.04,0.96][i])/nc*2*Math.PI, la=((t.r+[0.5,0.04,0.04,0.96,0.96][i])/R-0.5)*Math.PI, cl=Math.cos(la); let h=false;
+      for(const n of N){ const q=turn(t.sl,n); if(!q)continue; _fv.set(-cl*Math.cos(lo),Math.sin(la),cl*Math.sin(lo)).applyQuaternion(q); if(hid(n,_fv)){h=true;break;} } all=h; }
+    if(all)out.add(t); }
+  return out;
+}
+function _refW(r){ return r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(150,600,Math.abs(r.age-state.age)))); }      // a frozen sea's cracks are not the open sea's
+/* The older ground that still has something to show, oldest first. */
+function _oldRefs(Lv){
+  const out=[], N=[];
+  for(let i=_refs.length-1;i>=0;i--){ const r=_refs[i]; if(_refW(r)<0.01||!r.low)continue;
+    const key=r.n+':'+Lv+':'+N.map(n=>n.id).join(); if(r.hk!==key){ r.hk=key; r.hid=_tileOver(r,N,Lv); if(N.length&&!r.hid)r.hk=''; r.left=0; for(const t of r.tiles.values())if(t.img&&t.L<=Lv&&!(r.hid&&r.hid.has(t)))r.left++; }
+    if(!r.left||!_refPlace(r))continue; out.unshift(r); if(r.w>0.97)N.push(r); }
+  return out;
+}
 /* Where a ref's crust is now, and how much its ground still counts. False: nothing to draw. */
 function _refPlace(r){
-  const d=Math.abs(r.age-state.age); r.mov=!(d<1e-6&&_mo.pic.own);
-  r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,d),0.6*(1-_sm(150,600,d)));      // a frozen sea's cracks are not the open sea's
+  const d=Math.abs(r.age-state.age); r.mov=!(d<1e-6&&_mo.pic.own); _refW(r);
   if(r.w<0.01||!r.low)return false; if(!r.mov){r.w=1;r.mk='';return true;}
   r.st=_sm(1,6,d); if(!_traceTo(r,_mo.pic.i))return false;
   const U=liteMat.uniforms, pair=U.uWarp.value>0.5?U.uPair.value:0, key=[_mo.pic.i,pair,_mv.mom,_mv.have[0],_mv.have[1],r.T.rough].join('|');
@@ -4533,7 +4562,7 @@ function pyrWindow(){
   const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1);
   let more=false; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
   if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
-  const old=[]; if(_refs.length&&!(live&&A.done&&!more&&!_pyr.left))for(const r of _refs)if(_refPlace(r))old.push(r);
+  const old=_refs.length&&!(live&&A.done&&!more&&!_pyr.left)?_oldRefs(Lv):[];
   /* anything new? */
   const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
   const step=_pyr.dirty&&now-(_pyr.laidAt||0)>14||old.some(r=>r.mov&&r.it<12)||(live&&A.mov&&A.it<12), pk=e.join()+'|'+old.map(r=>r.id+':'+r.n+':'+r.w.toFixed(3)+':'+r.mk).join()+'|'+(A&&live?A.id+':'+A.mk+':'+A.w:'')+'|'+U.mixf.value+'|'+(old.length||A&&A.mov?_picKey():'');
@@ -4548,7 +4577,7 @@ function pyrWindow(){
     const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2, q=_pyr.stamp; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&l[a].nd!==q&&l[a+1].nd!==q&&l[b].nd!==q&&l[b+1].nd!==q; };
     const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&t.a>0.003&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st;o.push(t);} return sorted(o); };
     if(live)_gsFill(n++,A,'',old.length?act(false):act(null));
-    for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.n+':'+Lv,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!_under(r.tiles,t,Lv)))); }
+    for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.hk,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!(r.hid&&r.hid.has(t))&&!_under(r.tiles,t,Lv)))); }
     if(live&&old.length)_gsFill(n++,A,'',act(true));
     for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
