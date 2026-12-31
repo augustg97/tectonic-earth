@@ -4369,6 +4369,15 @@ void main(){
         col=mix(col, vec3(0.610,0.560,0.470), sRing*desert*flatP*0.60); col=mix(col, vec3(0.905,0.895,0.870)*(0.94+0.10*vnoise3(mdc*900.0)), max(sPan,th2*0.75)*desert*flatP*0.88);
         gRkS=max(gRkS,max(sPan,th2*0.7)*desert*flatP*0.95);
       }
+      /* GRAVEL AT THE MOUNTAIN'S FOOT (3.44). A flood that leaves a dry range spreads its load in a fan, fan runs into fan, and a pale
+         apron lies between the dark rock and the basin floor, with the last floods' beds paler still, parting and meeting down it. */
+      float fanA=desert*(1.0-0.85*erg)*smoothstep(25.0,170.0,gMac-zp+(vnoise3(mdc*150.0+41.0)-0.5)*110.0)*smoothstep(0.020,0.065,rugT)*(1.0-smoothstep(0.13,0.26,rugT))*(1.0-smoothstep(0.10,0.22,rugC))*(1.0-smoothstep(2600.0,3800.0,zp));
+      if(fanA>0.01){
+        float fb0=vnoise3(mdc*85.0+3.0), fb1=abs(vnoise3(mdc*340.0+vec3(fb0*2.6))-0.5), fb2=abs(vnoise3(mdc*920.0+vec3(fb0*4.0,7.0,1.0))-0.5), fbA=0.03*gPxKm;
+        float fbW=max((1.0-smoothstep(0.03,0.09+fbA,fb1))*smoothstep(7.0,2.5,gPxKm), 0.7*(1.0-smoothstep(0.03,0.10+2.0*fbA,fb2))*smoothstep(2.6,0.9,gPxKm));
+        col=mix(col, mix(col,vec3(0.665,0.590,0.475),0.75)*(0.95+0.10*vnoise3(mdc*2400.0)), fanA*0.50);
+        col=mix(col, vec3(0.760,0.700,0.590), fanA*fbW*0.42);
+      }
       /* Old dry ground rusts: the red of the outback is the soil of a craton left
          alone for hundreds of millions of years, and lies far past its dunes. */
       col=mix(col, dot(col,vec3(0.30,0.59,0.11))*vec3(1.42,0.90,0.62), iron*(1.0-max(rkM.x,rkM.y))*smoothstep(0.05,0.55,desert)*(1.0-smoothstep(0.10,0.40,rugS))*(1.0-smoothstep(900.0,2000.0,zp))*(0.30+0.35*smoothstep(0.30,0.70,seamFbm(mdc,9.0,29.0))));

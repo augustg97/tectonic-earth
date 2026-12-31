@@ -34,7 +34,8 @@ taken from dry low floors, carried down the wind that bends round high ground,
 and dropped where the ground rises or the air slows.
 
 THE LARGE SHAPES FOLLOW THE MODEL; no one has mapped the surface rock of a
-vanished land, and MODEL-GAPS says so. Reads what is shipped. About 3 s an age.
+vanished land, and MODEL-GAPS says so. Two records are laid over it: the mapped
+rock of today, fading with age, and the salt beds dated to each age. Reads what is shipped. About 3 s an age.
 """
 import json, os, sys
 import numpy as np
@@ -112,7 +113,7 @@ def history(a):
                 if c: out[0] += w
                 else:
                     g = np.maximum(Q["gain"][y, x], 1e-6)
-                    out[0] += w * .16 * Q["arc"][y, x] / g * .55; out[1] += w * .11 * Q["lime"][y, x] / g; out[2] += w * .05 * Q["red"][y, x] / g
+                    out[0] += w * .16 * Q["arc"][y, x] / g * .55; out[1] += w * .055 * Q["lime"][y, x] / g; out[2] += w * .05 * Q["red"][y, x] / g
             gone = gone + k * np.where(ok, Q["loss"][y, x], 0)
         t = np.where(t >= 0, B.OLD[b][t.clip(0)], -1) if b in B.OLD else t; b += 5
     return out, m, V
@@ -138,6 +139,42 @@ def sand(a, S, u, v):
         q += src * .1; d = q * np.minimum(hold, 1); q -= d
     dep = q * hold * dry * ss(300, 90, S["rough"]) * ss(1900, 1100, S["z"]); return G(dep, .7)
 
+_ev = None
+def recorded_salt(a, S, m):
+    """Where gypsum or salt of this age has been found (Cao et al. 2018, after Boucot et al. 2013), 0..1.
+
+    The table is not ours to pass on, so it is read from build/cache/rocks: www.earthbyte.org/webdav/ftp/Data_Collections/
+    Cao_etal_2018_GM.zip, PresentDay_Evaporites_Matthews2016_410-0Ma.dbf. Without it the bake stops, so that nobody
+    loses these beds unawares; NOSALT=1 goes on without them."""
+    global _ev
+    if _ev is None:
+        _ev = np.zeros((0, 5)); p = os.path.join(B.HERE, "cache", "rocks", "PresentDay_Evaporites_Matthews2016_410-0Ma.dbf")
+        if not os.environ.get("NOSALT"):
+            b = open(p, "rb").read(); n, h, w = (int.from_bytes(b[i:j], "little") for i, j in ((4, 8), (8, 10), (10, 12))); f = {}; o = 32; q = 1
+            while b[o] != 13: f[b[o:o + 11].split(b"\0")[0].decode()] = (q, q + b[o + 16]); q += b[o + 16]; o += 32
+            get = lambda i, k: float(b[h + i * w + f[k][0]:h + i * w + f[k][1]])
+            rows = [(get(i, "ModernLONG"), get(i, "ModernLAT"), get(i, "FROMAGE"), get(i, "TOAGE")) for i in range(n)]; v = np.array([r for r in rows if r[2] > 5]); _ev = np.concatenate([unit(v[:, 0], v[:, 1]), v[:, 2:]], 1)
+    e = _ev[(_ev[:, 3] >= a - 1) & (_ev[:, 4] <= a + 1)]
+    if a < 5 or not len(e): return np.zeros((H, W))
+    d = cKDTree(e[:, :3]).query(m.reshape(-1, 3))[0].reshape(H, W) * R; return np.exp(-(d / 170) ** 2) * (S["s"] >= 0)
+
+_gl = None
+def today(a, g, m):
+    """The mapped rock of today (GLiM at half a degree, Hartmann & Moosdorf 2012, doi 10.1594/PANGAEA.788537, CC BY 3.0), laid over the
+    rule's and riding the crust. It fades with age, a third left at 40 Myr, since the top bed then was another one. Reads build/cache/rocks:
+    epic.awi.de/id/eprint/31092/1/hartmann-moosdorf_2012.zip. Under ice and water the rule stands. Also returns the mapped salt."""
+    global _gl
+    if _gl is None:
+        L = np.loadtxt(os.path.join(B.HERE, "cache", "rocks", "glim_wgs84_0point5deg.txt.asc"), skiprows=6); at = lambda d: np.select([L == k for k in d], list(d.values()), 0.)
+        known = ((L > 0) & ~np.isin(L, (11, 15, 16))).astype(float)      # 1 su 2 vb 3 ss 4 pb 5 sm 6 sc 7 va 8 mt 9 pa 10 vi 11 water 12 py 13 pi 14 ev 15 no data 16 ice
+        blur = lambda c: gaussian_filter(c * known, .75, mode=("nearest", "wrap")); _gl = [blur(x) for x in (known, at({2: 1., 10: .7, 7: .45, 12: .35}), at({6: 1., 5: .28}), at({1: .8, 3: 1., 5: .8, 14: .8}), at({14: 1.}))]
+    w = np.exp(-abs(a) / 40.)
+    if w < .02: return g, 0.
+    y = (.5 - np.arcsin(m[..., 2].clip(-1, 1)) / np.pi) * 360 - .5; x = (np.arctan2(m[..., 1], m[..., 0]) / (2 * np.pi) + .5) * 720 - .5
+    f = [map_coordinates(np.pad(c, ((0, 0), (2, 2)), mode="wrap"), [y, x + 2], order=1, mode="nearest") for c in _gl]; k = f[0] * w * (state(a)["s"] >= 0)
+    n = np.maximum(f[0], 1e-3); lava, lime, sed, ev = (c / n for c in f[1:])
+    return np.stack([g[0] * (1 - k) + k * lava, g[1] * (1 - k) + k * lime, g[2] * (1 - k * (1 - sed))]), k * ev
+
 _pl = None
 def rift(a, S):
     global _pl
@@ -161,8 +198,9 @@ def live(a, S, m, rf):
     return np.maximum(v, .62 * ss(.55, .95, rf)) * land
 
 def bake(a, out):
-    S = state(a); g, m, V = history(a); g = np.stack([G(x, .55) for x in g]); u, v, turn = wind(a); rf = rift(a, S); vo = live(a, S, m, rf); sd = sand(a, S, u, v)
+    S = state(a); g, m, V = history(a); g, ev = today(a, np.stack([G(x, .55) for x in g]), m); u, v, turn = wind(a); rf = rift(a, S); vo = live(a, S, m, rf); sd = sand(a, S, u, v)
     low = S["mean"] - S["z"]; salt = ss(.75, 1., S["dry"]) * ss(60, 330, low) * ss(170, 50, S["rough"]) * ss(0, 5, np.abs(S["z"])) * ss(-50, 5, S["z"]) * ss(2, 12, S["T"])
+    salt = np.maximum.reduce([salt, recorded_salt(a, S, m) * ss(.12, .5, S["dry"]) * ss(320, 110, S["rough"]) * ss(-60, 5, S["z"]) * ss(1600, 700, S["z"]) * ss(0, 8, S["T"]), ev * ss(.3, .8, S["dry"]) * ss(320, 110, S["rough"])])      # found in the rock itself
     big = lambda x, o=1: map_coordinates(np.pad(x, ((0, 0), (4, 4)), mode="wrap"), np.meshgrid((np.arange(H2) + .5) / 2 - .5, (np.arange(W2) + .5) / 2 - .5 + 4, indexing="ij"), order=o, mode="nearest")
     keep = G(ss(-150, 0, S["z"]), 1.5) > .02
     top = np.stack([big(x * keep) for x in g] + [big(np.clip(sd / SAND, 0, 1) * keep)], -1)
