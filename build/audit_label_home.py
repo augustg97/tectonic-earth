@@ -39,6 +39,11 @@ WET = {"Michigan Basin": "a marine basin for all of its life", "Oaxaquia": "a fl
        "Annamia": "a flooded platform", "West Siberian Basin": "a marine basin",
        "Sibumasu": "a terrane at sea", "Avalon Deep-Water Realm": "deep sea floor"}
 
+# Names whose own ground the plate raster gives partly to a neighbour. They are
+# judged by the best witness within 3 degrees of the name, so a name that leaves
+# its island is still caught.
+SPLIT = {"Madagascar": "its eastern half is drawn on the Indian plate, 90 to 80 Ma"}
+
 
 def sep(a, b):
     return math.degrees(math.acos(max(-1.0, min(1.0, float(CF.unit(*a) @ CF.unit(*b))))))
@@ -66,7 +71,8 @@ def main():
             # The small terranes ride plates the shipped raster has no slot for:
             # for those the reference track (pyGPlates) is the better witness.
             ref = {t[0]: t[1:] for t in CF._reference().get("%.2f,%.2f" % (l["lon"], l["lat"]), [])}
-            far = [(min(sep(CF.home(a, x, y), (l["lon"], l["lat"])),
+            near = [(0, 0), (-3, 0), (3, 0), (0, -3), (0, 3)] if name in SPLIT else [(0, 0)]
+            far = [(min(min(sep(CF.home(a, x + i, y + j), (l["lon"], l["lat"])) for i, j in near),
                         sep(ref[a], (x, y)) if a in ref else 999.0), a) for a, x, y in tr if a <= 540]
             bad = [q for q in far if q[0] > reach + MARGIN]
             if len(bad) > max(1, 0.1 * len(far)):

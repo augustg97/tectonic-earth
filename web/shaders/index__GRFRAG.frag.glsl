@@ -22,11 +22,12 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   float sand=smoothstep(0.15,0.55,gErg)*bare, q=bare-sand;
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
+vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
 /* The satellite's mean colour for this mixture, to the power GEXP. */
 vec3 groundMean(vec3 c, float T, float h){
   float w[6]; groundKinds(c,T,h,w);
   float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);
+  vec3 sd=sandMean(cold,redS);
   vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
@@ -38,7 +39,7 @@ float pieceCol(int row, float z, float a, vec3 c, float T, float h){
   return floor(z);
 }
 vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
-  float w[6]; groundKinds(c,T,h,w);
+  float w[6]; groundKinds(c,T,h,w); vec3 sandC=sandMean(smoothstep(11.0,2.0,T),smoothstep(2.0,2.7,c.r/max(c.b,0.05)));
   vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
   wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
   /* WHERE ONE KIND GIVES WAY TO THE NEXT (3.34). The choice is made for every
@@ -63,7 +64,8 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
       for(int v=0;v<2;v++){
         float col=v==0?ca1:ca0, mv=m*(v==0?f:1.0-f)*g; if(mv<0.002*g)continue;
         vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb;
-        acc+=t*pow(GM[j*6+int(col)],vec3(GEXP-1.0))*mv; sum+=mv;
+        // a sand sea keeps the colour FRAG gave it and takes only the grain: a red piece beside a cream one showed as blots 90 km wide (3.36)
+        acc+=(j==0 ? t/GM[int(col)]*sandC : t*pow(GM[j*6+int(col)],vec3(GEXP-1.0)))*mv; sum+=mv;
       }
     }
   }

@@ -624,6 +624,7 @@ HABITAT_SINCE = {
     "Sundaland": (3, {"rainforest", "forest", "river", "wetland", "coast"}),
     "Wallacea": (5, {"rainforest", "forest", "island", "coast"}),
     "Greenland": (2.6, {"tundra", "ice", "coast"}),
+    "Madagascar": (5, {"rainforest", "forest", "grassland", "coast"}),
     "Kolyma-Omolon Terrane": (2.6, {"tundra", "forest"}),
     "Yakutat Terrane": (2.6, {"forest", "ice", "coast", "alpine"}),
     "Doggerland": (1, {"grassland", "wetland", "forest", "river", "tundra"}),
@@ -709,6 +710,7 @@ LABEL_HOME = {
     "East Tasman Plateau": ["pac", "sou", "au"],
     "Argoland": [{"t": [165, 155], "in": ["au"]}, {"t": [155, 0], "in": ["ind", "au"]}],
     "Jan Mayen Microcontinent": [{"t": [55, 25], "in": ["gl"]}, {"t": [25, 0], "in": ["atl", "arc"]}],
+    "Madagascar": ["mg"],
     "Zealandia": ["nz"],
     # --- oceans: a basin, and the crust whose shelves faced it
     "Pacific Ocean": ["pac", "na-w", "ca", "sa-n", "sa-s", "as-e", "as-se", "au", "ng", "nz", "oc", "as-n"], "Atlantic Ocean": ["atl", "na-e", "ca", "gl", "eu", "af-n", "af-w", "af-s", "sa-n", "sa-s"], "Indian Ocean": ["ind", "af-e", "af-s", "mg", "ar", "in", "as-se", "au"],

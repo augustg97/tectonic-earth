@@ -477,6 +477,8 @@ LABELS = [
     ("region", "Broken Ridge", 96, -31, 0, 95),
     ("island", "East Tasman Plateau", 156, -44, 0, 80),
 
+    # India left it at the Marion plume's eruption (Storey et al. 1995): 88 Ma
+    ("island", "Madagascar", 46.7, -19.4, 0, 88),
     ("island", "Zealandia", 172, -43, 0, 80),
     ("island", "Baja Island", -118, 34, -80, -5),
     # -- ocean --
@@ -1487,6 +1489,7 @@ DESCRIPTIONS = {
   "continents.",
  "Kaskaskia Sea": "The Devonian-Mississippian flooding of North America, laying down black shale and then "
   "the crinoid limestone that underlies much of the Midwest.",
+ "Madagascar": "The fourth-largest island on Earth, and one of the longest alone. It left Africa with India and Antarctica about 165 million years ago, and India tore away from its eastern side 88 million years ago. Nearly everything living there now came by sea or by air: the ancestors of the lemurs rafted over from Africa, and most of its plants and animals are found nowhere else.",
  "Mauritia": "A sliver of continental crust stranded between India and Madagascar as they parted, and drowned as the Indian Ocean widened over it. Zircon grains up to three billion years old, dredged from the young basalt of Mauritius that now sits on top of it, are what gave it away.",
  "Jan Mayen Microcontinent": "A ribbon of continental crust rifted from Greenland as the North Atlantic opened, then left behind on the wrong side of the ridge and submerged. The volcanic island of Jan Mayen sits at its northern tip.",
  "Seychelles Microcontinent": "A block of ancient granite that rode between India and Madagascar and was cut loose when India tore away over the Reunion plume. The granite islands of the Seychelles are the only part still above water \u2014 continental rock alone in the middle of an ocean.",

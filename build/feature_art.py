@@ -652,6 +652,22 @@ art("microcontinent",
     "in deep ocean.")
 
 
+art("continental_island",
+    # The same fragment still standing: thick old crust above the waves, with a
+    # shelf, a highland and deep ocean on both sides.
+    f'{_sea(34, 78)}'
+    f'<rect x="0" y="78" width="{W}" height="40" fill="{MANTLE}"/>'
+    f'<path d="M0 78h300v40H0z" fill="{CRUST_D}"/>'
+    f'<path d="M0 82h84v8H0zM216 82h84v8h-84z" fill="{CRUST_D}"/>'
+    f'<path d="M84 70q8-26 22-34h88q14 8 22 34v26q0 10-66 10t-66-10z" fill="{CRUST}"/>'
+    f'<path d="M104 38q14-6 22-14l12 4 12-12 14 10 10-4q8 12 22 16z" fill="{LAND}"/>'
+    f'<path d="M110 62h80M118 76h64M126 90h48" stroke="{CRUST_D}" stroke-width="1.4"'
+    f' opacity=".45"/>',
+    "A continental island: a piece of old, thick continental crust that broke "
+    "from its neighbours and still stands above the sea, with deep ocean on "
+    "both sides. Life aboard is cut off, and goes its own way.")
+
+
 # ------------------------------------------- where the type art is wrong ---
 # A few families of feature are built by a mechanism the generic diagram gets
 # wrong, and there are enough of them to be worth their own drawing.
@@ -790,6 +806,7 @@ for _n in ("Kerguelen Microcontinent", "Mauritia", "Seychelles Microcontinent",
     NAME_ART[_n] = "microcontinent"
 
 
+NAME_ART["Madagascar"] = "continental_island"
 for _n in ("Central Asian Orogenic Belt", "Altai Belt", "Lachlan Orogen",
            "Qilian Belt", "Kunlun Belt", "Tien Shan", "Innuitian Belt",
            "Baikalian Belt", "Timanian Belt", "Verkhoyansk Belt"):
