@@ -1434,7 +1434,16 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
     }
     trC=1.0-smoothstep(8.0,14.0,min(abs(sd0),abs(sdk)+4.0));
   }
+  /* Where the bake kept a small island or a strait as the map has it, the map's
+     own 20 km cells are its corners: those are bent at the cells' own size. */
   float tC0=baseElev(uvp);
+  if(trC<0.98){
+    vec3 wc=((vec3(vnoise3(mcC*560.0+3.0), vnoise3(mcC*560.0+43.0), vnoise3(mcC*560.0+83.0))-0.5)*21.0
+            +(vec3(vnoise3(mcC*1370.0+7.0), vnoise3(mcC*1370.0+47.0), vnoise3(mcC*1370.0+87.0))-0.5)*11.0*(1.0-smoothstep(2.0,5.0,gPxC))
+            +(vec3(vnoise3(mcC*3300.0+7.0), vnoise3(mcC*3300.0+47.0), vnoise3(mcC*3300.0+87.0))-0.5)*5.0*(1.0-smoothstep(0.8,2.0,gPxC)))*mix(0.45,1.0,crO)*uCoast.x/6371.0+wvC;
+    vec2 uw=uvFromDir(normalize(sd3+wc-sd3*dot(wc,sd3)));
+    tC0=mix(0.25*(baseElev(uw+uTexel*vec2(0.45,0.0))+baseElev(uw-uTexel*vec2(0.45,0.0))+baseElev(uw+uTexel*vec2(0.0,0.45))+baseElev(uw-uTexel*vec2(0.0,0.45))), tC0, smoothstep(0.80,0.98,trC));
+  }
   /* A pool of a few cells just under zero, cut off from the sea, is not in
      the field (coast_edge.py, 3.33): there the distance is right, however far. */
   if(sdk>0.0 && tC0<wl) trC=max(trC, smoothstep(-170.0,-90.0,tC0-wl));
@@ -5064,6 +5073,7 @@ void main(){
       col=mix(col, vec3(0.640,0.610,0.540), sabk*(0.20+0.40*smoothstep(0.40,0.70,tcA))*uShore.y);
       // 3. the strand
       float bwS=mix(0.80,0.28,gHard)*(0.65+0.70*tcA)*mix(1.0,0.55,shelt);         // km
+      bwS*=mix(1.55,0.35,smoothstep(-1.2,1.0,gCape)*smoothstep(0.2,0.6,gKind));      // the sand lies in the bays, the points are bare (3.36)
       /* ...and only where there IS water within reach: the terrace's inland
          edge is also ground a few cm above sea level on a slope, and drew a
          second strand 60 km from the sea along the texel stairs. */
@@ -5074,6 +5084,7 @@ void main(){
       vec3 sandc=mix(vec3(0.520,0.460,0.350), vec3(0.780,0.745,0.650), carbS);
       sandc=mix(sandc, vec3(0.310,0.295,0.270), gHard*0.55*(1.0-warmS));
       col=mix(col, sandc, bcovS*(1.0-cliffS)*(1.0-0.80*clamp(tmarsh*1.4,0.0,1.0))*liveS*0.88*uShore.y);
+      if(gBar>0.0) col=mix(col, sandc, gBar*liveS*(0.45+0.45*smoothstep(0.62,0.40,tcA)));     // a barrier is a beach with some dune grass on it
       /* THE WATERLINE, ANTIALIASED. Land or sea is a branch, so the shore was
          a hard stair of pixels at every zoom. A land pixel within one pixel of
          the drawn waterline takes a share of the water it borders -- the
@@ -6438,6 +6449,18 @@ void main(){
       float sw=mix(0.22,0.50,smoothstep(0.35,0.75,s1));
       float cov=clamp((sw-gShoreKm)/max(gPxKm,0.02)+0.5,0.0,1.0)*min(1.0,sw/max(gPxKm,0.02)*1.6);
       float open=1.0-smoothstep(0.52,0.86,gSeaRing);
+      /* THE FLOOR JUST OFF THE SHORE (3.36), a few km of it and close in only: bars
+         of sand along a soft coast, one behind another; ledges of rock and weed
+         off a hard one, broken white where they reach the top. */
+      float nrS=(1.0-smoothstep(0.7,1.8,gPxKm))*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x*step(0.2,gSeaTaps);
+      if(nrS>0.01 && gShoreKm<9.0){
+        vec3 ms=matDir(sdir); float nb=vnoise3(ms*1700.0+4.0), nc=vnoise3(ms*5200.0+9.0);
+        float fall=1.0-smoothstep(1.0,8.0,gShoreKm), bars=smoothstep(0.55,0.95,0.5+0.5*sin(6.2832*(sqrt(gShoreKm*1.3)*1.35+nb*0.9)))*smoothstep(0.30,0.55,nb+0.2*nc);
+        float reef=smoothstep(0.54,0.70,nb*0.55+nc*0.45)*(1.0-smoothstep(0.8,4.5,gShoreKm));
+        col*=1.0+nrS*fall*(1.0-smoothstep(0.35,0.65,gKind))*bars*0.20;
+        col=mix(col, col*vec3(0.62,0.72,0.70), nrS*smoothstep(0.35,0.70,gKind)*reef*0.75);
+        col=mix(col, vec3(0.880,0.930,0.940), nrS*smoothstep(0.45,0.80,gKind)*open*smoothstep(0.66,0.78,nb*0.5+nc*0.5)*(1.0-smoothstep(0.4,2.2,gShoreKm))*0.55);
+      }
       float brk=smoothstep(0.30,0.62,r1*0.55+s2*0.45);
       col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.75,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
     }
