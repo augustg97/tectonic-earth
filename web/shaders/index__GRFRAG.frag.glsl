@@ -170,8 +170,9 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)), g=vec2(uv.x*16.0,(1.0-uv.y)*8.0), gi=floor(g), gt=(5.0+fract(g)*1350.0)/1360.0; float full=3.03;
   for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
   vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
-  float l2=max(0.0,uLod+3.03);
+  float l2=max(0.0,uFlod+3.03);
   vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
+  o*=1.0+0.30*clamp(l2-0.8,0.0,3.2);       // seen from farther out the slopes average away, and the light has to be steeper to say as much
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
 void main(){

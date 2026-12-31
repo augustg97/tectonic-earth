@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1850';
+const DATA_V='20261231-1852';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1080,7 +1080,7 @@ function initGL(){
     uArcK:{value:+(_sq.get('arc')||1)},        // belt type: arcs lose the fold ridges (0 off)
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),COAST_KM)},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
-    uFloor:{value:new THREE.Vector4(+(_sq.get('floor')??1),+(_sq.get('floorC')??1),+(_sq.get('floorL')??11),0)},   // the real sea floor (3.42): relief, colours, light
+    uFloor:{value:new THREE.Vector4(+(_sq.get('floor')??1),+(_sq.get('floorC')??1),+(_sq.get('floorL')??6),0)},   // the real sea floor (3.42): relief, colours, light
     uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.94),+(_sq.get('grP')??0.94),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
     uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
     uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys

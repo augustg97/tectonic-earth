@@ -6431,7 +6431,7 @@ void main(){
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
   if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
     vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
-    q=q<1.0 ? 0.08+0.92*pow(max(q,0.0),1.2) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
+    q=q<1.0 ? 0.14+0.86*exp(-max(1.0-q,0.0)*1.55)*mix(1.0,max(q,0.0),0.35) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
@@ -6517,7 +6517,7 @@ void main(){
          thread at close zoom and fades to nothing as a pixel outgrows it;
          stronger on an open coast than up a bay, and broken along shore by the
          swell, which is what sets where waves are breaking. */
-      float sw=mix(0.22,0.50,smoothstep(0.35,0.75,s1));
+      float sw=mix(0.09,0.26,smoothstep(0.35,0.75,s1));
       float cov=clamp((sw-gShoreKm)/max(gPxKm,0.02)+0.5,0.0,1.0)*min(1.0,sw/max(gPxKm,0.02)*1.6);
       float open=1.0-smoothstep(0.52,0.86,gSeaRing);
       /* THE FLOOR JUST OFF THE SHORE (3.36), a few km of it and close in only: bars
@@ -6533,7 +6533,7 @@ void main(){
         col=mix(col, vec3(0.880,0.930,0.940), nrS*smoothstep(0.45,0.80,gKind)*open*smoothstep(0.66,0.78,nb*0.5+nc*0.5)*(1.0-smoothstep(0.4,2.2,gShoreKm))*0.55);
       }
       float brk=smoothstep(0.30,0.62,r1*0.55+s2*0.45);
-      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.75,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
+      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.62,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
     }
   }
 

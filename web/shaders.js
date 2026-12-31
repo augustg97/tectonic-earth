@@ -340,8 +340,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -6568,7 +6568,7 @@ void main(){
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
   if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
     vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
-    q=q<1.0 ? 0.08+0.92*pow(max(q,0.0),1.2) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
+    q=q<1.0 ? 0.14+0.86*exp(-max(1.0-q,0.0)*1.55)*mix(1.0,max(q,0.0),0.35) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
@@ -6654,7 +6654,7 @@ void main(){
          thread at close zoom and fades to nothing as a pixel outgrows it;
          stronger on an open coast than up a bay, and broken along shore by the
          swell, which is what sets where waves are breaking. */
-      float sw=mix(0.22,0.50,smoothstep(0.35,0.75,s1));
+      float sw=mix(0.09,0.26,smoothstep(0.35,0.75,s1));
       float cov=clamp((sw-gShoreKm)/max(gPxKm,0.02)+0.5,0.0,1.0)*min(1.0,sw/max(gPxKm,0.02)*1.6);
       float open=1.0-smoothstep(0.52,0.86,gSeaRing);
       /* THE FLOOR JUST OFF THE SHORE (3.36), a few km of it and close in only: bars
@@ -6670,7 +6670,7 @@ void main(){
         col=mix(col, vec3(0.880,0.930,0.940), nrS*smoothstep(0.45,0.80,gKind)*open*smoothstep(0.66,0.78,nb*0.5+nc*0.5)*(1.0-smoothstep(0.4,2.2,gShoreKm))*0.55);
       }
       float brk=smoothstep(0.30,0.62,r1*0.55+s2*0.45);
-      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.75,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
+      col=mix(col, vec3(0.880,0.930,0.940), cov*brk*mix(0.0,0.62,open)*smoothstep(uSeaT,uSeaT+2.0,T)*uShore.x);
     }
   }
 
@@ -7243,8 +7243,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -7615,8 +7615,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -8306,8 +8306,9 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)), g=vec2(uv.x*16.0,(1.0-uv.y)*8.0), gi=floor(g), gt=(5.0+fract(g)*1350.0)/1360.0; float full=3.03;
   for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
   vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
-  float l2=max(0.0,uLod+3.03);
+  float l2=max(0.0,uFlod+3.03);
   vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
+  o*=1.0+0.30*clamp(l2-0.8,0.0,3.2);       // seen from farther out the slopes average away, and the light has to be steeper to say as much
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
 void main(){
@@ -8817,8 +8818,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -8946,8 +8947,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -9167,8 +9168,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -9350,8 +9351,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
