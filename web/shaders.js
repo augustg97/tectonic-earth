@@ -6596,7 +6596,7 @@ void main(){
        10 km cells, hold hollows that lie across the shore, and those drew as a
        string of dark beads along it. Within ~20 km of the sea a hollow is the
        sea's or it has drained to it. Today's coast is surveyed, lagoons and all. */
-    lakeDepth*=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0)*(1.0-smoothstep(9.0,24.0,abs(gShoreSd)));
+    lakeDepth*=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0)*max(1.0-smoothstep(9.0,24.0,gShoreSd), gShoreSd<900.0 ? 1.0-smoothstep(0.60,0.97,gSeaRing) : 0.0);
     /* A lake fills the valleys that run into it (3.32): its shore follows the
        carved ground, up the hollows and round the spurs. */
     if(gCv>0.02) lakeDepth+=gCv*smoothstep(0.3,2.5,lakeDepth)*(1.0-smoothstep(14.0,30.0,lakeDepth))
