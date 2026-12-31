@@ -4114,7 +4114,7 @@ function _mvTarget(near){ const t=new THREE.WebGLRenderTarget(MV_W,MV_W/2,{type:
 function _mvDrift(k,wait){                    // the evened drift from keyframe k to the next older one, or null while its files are on their way
   const n=DATA.timeline.length; if(k<0||k>n-2)return null; const w=_mv.W.get(k); if(w){w.u=_frameNo;return w.rt;}
   if(wait){                               // a neighbour of the pair: only once its maps are on the card, which the upload queue does when there is room. Drawn from here they stopped the picture for up to a third of a second.
-    let there=true; for(const kind of ['v','e']){ const q=TEXCACHE.get(kind+k); if(!q||!q.t){there=false; if(!_scrubbing)bindTex(kind,k,false);} } if(!there)return null; }
+    let there=true; for(const kind of ['v','e']){ const q=TEXCACHE.get(kind+k); if(!q||!q.t){there=false; if(!_scrubbing){ if(!q||!q.bm)ensureBitmap(kind,k); else if(!_upQ.some(x=>x.k===kind&&x.i===k))_upQ.push({k:kind,i:k}); }} } if(!there)return null; }
   const v=bindTex('v',k,true), e=bindTex('e',k,true); if(!v||!e)return null;
   let rt=null; if(_mv.W.size>5){ const o=[..._mv.W.entries()].sort((a,b)=>a[1].u-b[1].u)[0]; if(o[1].u<_frameNo){_mv.W.delete(o[0]);rt=o[1].rt;} }
   rt=rt||_mvTarget(false); const u=_mv.m.uniforms; u.drift.value=v; u.elevA.value=e; u.uPass.value=0; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null;
