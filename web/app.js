@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0548';
+const DATA_V='20261231-0549';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3884,11 +3884,11 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-337b';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-338a';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(24,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?170:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_LAG=30, PYR_FADE=360;
+const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?400:120, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_LAG=30, PYR_FADE=360;
 const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
@@ -3964,7 +3964,7 @@ const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++;
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return; _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
-    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.d?{d:q.d,A:q.A,rec:q.rec}:null; t.state=3; _pyr.cut++; };
+    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.par||null; t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -4126,7 +4126,14 @@ function _pyrTrim(){
   if(_pyr.bytes>PYR_BYTES){
     for(const t of [..._pyr.tiles.values()].filter(t=>t.img&&t.used<_pyr.mark).sort((a,b)=>a.used-b.used)){ if(_pyr.bytes<PYR_BYTES*0.85)break; _pyrDrop(t); t.a=0; if(t.state===3)_pyr.tiles.delete(t.id); }
   }
-  const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length>PYR_PARS+20)for(const t of ps.sort((a,b)=>(b.L-a.L)*1e9+a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
+  /* Which parents' ground to let go: what no tile still to be cut is waiting
+     for, then what the last in line wait for. By age or level alone, a busy
+     background let go of the very ones the view needed, and it was never
+     finished (3.38). */
+  const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length<=PYR_PARS+20)return;
+  const T=TectonicCarve, rank=new Map(); let k=0;
+  for(const q of _pyr.want){ const t=_pyr.tiles.get(q.id); if(q.L<2||(t&&(t.img||t.px||t.sea)))continue; let p=T.parentOf(q.L,q.r,q.c); while(p){ const id=p.join('_'); if(rank.has(id))break; rank.set(id,k++); p=T.parentOf(p[0],p[1],p[2]); } }
+  const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
 }
 /* LOOKING AHEAD (3.37). A view takes a few hundred tiles, and even compiled the
    workers cut a few hundred a second, so a tile asked for once it is in view

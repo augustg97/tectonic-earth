@@ -301,14 +301,28 @@ function fast(level,row,col,inp,par){
   w.carve(level,row,col,par?1:0);
   return {px:new Uint8Array(m,w.px(),NN*12).slice(),d:F(w.d(),NN).slice(),A:F(w.A(),NN).slice(),rec:new Int32Array(m,w.rec(),NN).slice(),z:()=>F(w.z(),NN).slice()};
 }
+/* A parent's ground as its children need it, 5 bytes a cell where the arrays
+   take 12, so that more than twice as many are at hand (3.38): the change in
+   height to a quarter metre, the water to 1 part in 3,000, the way it runs. */
+const ROFF=[-N-1,-N,-N+1,-1,1,N-1,N,N+1];
+function keepPar(o){
+  const d=new Int16Array(NN), A=new Uint16Array(NN), r=new Uint8Array(NN), at=new Map(ROFF.map((v,k)=>[v,k]));
+  for(let i=0;i<NN;i++){ d[i]=Math.max(-32767,Math.min(32767,Math.round(o.d[i]*4))); A[i]=Math.min(65535,Math.round(Math.log2(1+Math.max(0,o.A[i]))*2048)); const k=at.get(o.rec[i]-i); r[i]=k===undefined?8:k; }
+  return {d,A,r};
+}
+function readPar(p){
+  const d=new Float32Array(NN), A=new Float32Array(NN), rec=new Int32Array(NN);
+  for(let i=0;i<NN;i++){ d[i]=p.d[i]*0.25; A[i]=Math.pow(2,p.A[i]/2048)-1; const k=p.r[i]; rec[i]=k<8?i+ROFF[k]:i; }
+  return {d,A,rec};
+}
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
-  root.onmessage=e=>{ const q=e.data, t0=performance.now(); if(q.inp.length===NN*4)q.inp=unpack(q.inp); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
+  root.onmessage=e=>{ const q=e.data, t0=performance.now(); if(q.inp.length===NN*4)q.inp=unpack(q.inp); if(q.par&&q.par.r)q.par=readPar(q.par); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
     if(!o){ const c=carve(q.level,q.row,q.col,q.inp,q.par,q.opt); o={px:pack(c),d:c.d,A:c.A,rec:c.rec}; }
     if(q.level===LEVELS)root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px},[o.px.buffer]);
-    else root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
+    else{ const k=keepPar(o); root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,par:k},[o.px.buffer,k.d.buffer,k.A.buffer,k.r.buffer]); } };
 }
-const api={pack,fast,unpack,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);
