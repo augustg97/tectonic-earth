@@ -34,6 +34,10 @@ void main(){
   }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
+  /* A coarse tile seen from close by, there until the fine ones come: its ridges are lit for a cell of 5 km, and drawn
+     ten pixels wide they were a field of soft lumps. The more it is magnified the less it says over the broad tone. */
+  float mag=1.0/max(320.0*max(length(dFdx(vQ)),length(dFdy(vQ))),1e-4);
+  k*=1.0-0.72*smoothstep(2.6,8.0,mag);
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
   oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
 }

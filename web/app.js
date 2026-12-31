@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1736';
+const DATA_V='20261231-1741';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4483,10 +4483,13 @@ function pyrWindow(){
     if(old.some(r=>r.mov)||live&&A.mov){ const k=_picKey()+_mv.mom; if(k!==_gs.nowKey){_gs.nowKey=k;_lowBake(_gs.now);} }
     for(const g of _gs.g)g.M.visible=false; let n=0; _gs.cam.copy(v.P);
     const sorted=T=>T.sort((a,b)=>a.L-b.L), base=Math.min(Lv,A&&A.L||Lv);
-    const act=(lo,hi)=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&t.a>0.003&&t.L>=lo&&t.L<=hi&&!held(t)&&!_under(_pyr.tiles,t,Lv)){t.seen=st;o.push(t);} return sorted(o); };
-    if(live)_gsFill(n++,A,'',old.length?act(1,base-1):act(1,PYR_TOP));
+    /* Under a leaning camera the far ground needs a coarser level than the near. A tile is on top of the older ages as soon as
+       it is as fine as the view asks for in ITS place: none of its four children is wanted. */
+    const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2, q=_pyr.stamp; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&l[a].nd!==q&&l[a+1].nd!==q&&l[b].nd!==q&&l[b+1].nd!==q; };
+    const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&t.a>0.003&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st;o.push(t);} return sorted(o); };
+    if(live)_gsFill(n++,A,'',old.length?act(false):act(null));
     for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.n+':'+Lv,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!_under(r.tiles,t,Lv)))); }
-    if(live&&old.length)_gsFill(n++,A,'',act(base,PYR_TOP));
+    if(live&&old.length)_gsFill(n++,A,'',act(true));
     for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
     renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca); cam.layers.mask=ly; _gs.any=n>0;
@@ -4713,10 +4716,10 @@ function pumpRoll(rawMs){
    crust lay at its age, by the plate under the middle of the view; the answer is kept with the tile (3.41). */
 function _bareFirst(list,age){
   const v=_pyr.view, s=_bound.p>=0&&v?_slotUnder(_bound.p,v.C):-1; if(s<0||!_refs.length)return [list,[]];
-  const G=TectonicCarve, key=[_pyr.ref?_pyr.ref.id:0,_bound.p,s].concat(_refs.filter(r=>r.w>0.5).map(r=>r.id)).join(), bare=[], rest=[]; let Qs=null;
+  const G=TectonicCarve, key=[_pyr.ref?_pyr.ref.id:0,_bound.p,s].concat(_refs.filter(r=>r.w>0.85).map(r=>r.id)).join(), bare=[], rest=[]; let Qs=null;
   for(const t of list){
     if(t.bk!==key){
-      if(!Qs)Qs=_refs.filter(r=>r.w>0.5).map(r=>{const q=new THREE.Quaternion(); return _crustTurn(_bound.p,s,r.age,q)&&_crustTurn(_bound.p,s,age,_q1)?[r,q.multiply(_q1.invert())]:null;}).filter(x=>x);
+      if(!Qs)Qs=_refs.filter(r=>r.w>0.85).map(r=>{const q=new THREE.Quaternion(); return _crustTurn(_bound.p,s,r.age,q)&&_crustTurn(_bound.p,s,age,_q1)?[r,q.multiply(_q1.invert())]:null;}).filter(x=>x);
       let has=false; for(const [r,q] of Qs){ _tv.set(t.x,t.y,t.z).applyQuaternion(q); const nr=G.rows(t.L), y=Math.min(nr-1,Math.floor((Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5)*nr)), nc=G.cols(t.L,y), x=Math.min(nc-1,Math.floor(((Math.atan2(_tv.z,-_tv.x)/(2*Math.PI)+1)%1)*nc)); if(r.tiles.has(t.L+'_'+y+'_'+x)){has=true;break;} }
       t.bk=key; t.bv=has;
     }

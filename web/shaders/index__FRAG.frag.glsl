@@ -6516,8 +6516,8 @@ void main(){
     { float qn=(gCv2.g*255.0-127.5)/127.5, tn=qn/(0.13+abs(qn)), wf=(1.0-dry)*uVeg; vec3 rq=matDir(sdir);
       float pn=0.62*seamNoise(rq,17.0,21.0)+0.38*seamNoise(rq,52.0,5.0);
       float am=mix(mix(0.08,1.0,smoothstep(0.42,0.70,pn)), mix(0.35,1.15,smoothstep(0.30,0.68,pn)), wf)*mix(1.0,0.55,smoothstep(0.45,0.80,Rf));
-      col*=1.0+k*tn*am*mix(-0.11,0.18,wf);
-      col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.6);
+      col*=1.0+k*tn*am*mix(-0.11,0.15,wf);
+      col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.5);
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
       col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85); }
