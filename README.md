@@ -2138,7 +2138,7 @@ Browsers under a company policy or a lockdown mode have no compiler: no WebAssem
 
 ### 7.136 What a queue points at can be gone when it runs
 
-Tiles are asked for one by one and drawn together at the end of the frame. A tile of the finest level stands on its parent's ground, and up to 3.42.1 a parent could be let go in between, to make room for another: its children came out bare, as pale or grey squares, and stayed. It took more than 90 parents in one frame, so a fast card and a short test never showed it. With `PYR_DEEP=16` typed into the page it shows at once. Room is now made only from what the pass has not asked for, and the batch refuses a land tile without ground.
+Tiles are asked for one by one and drawn together at the end of the frame. A tile of the finest level stands on its parent's ground, and up to 3.42.1 a parent could be let go in between, to make room for another: its children came out bare, as pale or grey squares, and stayed. The same rule could also starve a view for good: parents thrown out while they were being cut lost their ground on arrival and were asked for again, so half a view stayed coarse (463 of 850 tiles, 220 Ma at zoom 1.3). It takes more than 90 parents asked for in one frame, which a view at zoom 1.3 on a large window does and a short test at 1.16 did not. With `PYR_DEEP=16` typed into the page it shows at once. Room is now made only from what the pass has not asked for, and the batch refuses a land tile without ground.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 
