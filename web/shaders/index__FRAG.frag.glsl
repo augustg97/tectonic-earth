@@ -3419,7 +3419,7 @@ void main(){
       /* The deficit, interpolated across the interval like the elevation it was
          measured on. Missing stack band (still loading): no coarse octaves. */
       float dA=stkFore(wA(uv)).b;
-      float dB=texture2D(stkB, stkV(vec2(wB(uv).x, clamp(wB(uv).y,0.5/512.0,1.0-0.5/512.0)*0.5))).b;
+      float dB=uTrench.y>0.5 ? texture2D(stkB, stkV(vec2(wB(uv).x, clamp(wB(uv).y,0.5/512.0,1.0-0.5/512.0)*0.25))).b : dA;      // *0.25 like stkFore's: at 0.5 it read two other maps (3.44)
       gEroD=uFore>0.5 ? mix(dA,dB,mixf) : 0.0;
       vec3 Aw=vec3(0.0);
       if(uTect>0.5 && dot(gFold,gFold)>0.25) Aw=normalize(cross(sdir,gFold));
@@ -4124,15 +4124,15 @@ void main(){
     vec4 rkA=vec4(0.0); vec3 rkM=vec3(0.0); float rkOn=max(uStkRock.x,uStkRock.y);
     if(rkOn>0.5){
       vec3 rw=(vec3(vnoise3(mdc*70.0+3.0),vnoise3(mdc*70.0+23.0),vnoise3(mdc*70.0+43.0))-0.5)*95.0+(vec3(vnoise3(mdc*260.0+3.0),vnoise3(mdc*260.0+23.0),vnoise3(mdc*260.0+43.0))-0.5)*30.0
-             +(vec3(vnoise3(mdc*1100.0+3.0),vnoise3(mdc*1100.0+23.0),vnoise3(mdc*1100.0+43.0))-0.5)*8.0; rw/=6371.0;
+             ; if(gPxKm<6.0) rw+=(vec3(vnoise3(mdc*1100.0+3.0),vnoise3(mdc*1100.0+23.0),vnoise3(mdc*1100.0+43.0))-0.5)*8.0; rw/=6371.0;
       vec2 ru=uvFromDir(normalize(sdir+rw-sdir*dot(rw,sdir)));
       vec4 a=uStkRock.x>0.5?rockTap(stkA,wA(ru)):rockTap(stkB,wB(ru)), l=uStkRock.x>0.5?landTap(stkA,wA(ru)):landTap(stkB,wB(ru));
       if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003){ a=mix(a,rockTap(stkB,wB(ru)),mixf); l=mix(l,landTap(stkB,wB(ru)),mixf); }
       rkA=a; gLand=l; gLavaK=smoothstep(0.45,0.85,a.r);
-      float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*vnoise3(mdc*620.0+7.0), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*vnoise3(mdc*540.0+37.0), aaR=0.03+0.012*gPxKm;
-      rkM.x=smoothstep(-aaR,aaR,a.r-0.10-0.75*(1.0-n0)*step(0.001,a.r));                                 // lava: a sheet with a front
-      rkM.y=smoothstep(-aaR,aaR,a.g-0.05-0.95*(1.0-n1)*step(0.001,a.g))*(1.0-rkM.x);
-      rkM.z=smoothstep(-aaR*2.0,aaR*2.0,a.b-0.04-0.95*n1*step(0.001,a.b))*(1.0-rkM.x);
+      float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*(gPxKm<10.0?vnoise3(mdc*620.0+7.0):0.5), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*(gPxKm<10.0?vnoise3(mdc*540.0+37.0):0.5), aaR=0.03+0.012*gPxKm;
+      rkM.x=smoothstep(-aaR,aaR,a.r-0.10-0.75*(1.0-n0)*step(0.001,a.r))*smoothstep(0.0,0.06,a.r);                                 // lava: a sheet with a front
+      rkM.y=smoothstep(-aaR,aaR,a.g-0.05-0.95*(1.0-n1)*step(0.001,a.g))*smoothstep(0.0,0.06,a.g)*(1.0-rkM.x);
+      rkM.z=smoothstep(-aaR*2.0,aaR*2.0,a.b-0.04-0.95*n1*step(0.001,a.b))*smoothstep(0.0,0.06,a.b)*(1.0-rkM.x);
     }
     if(uVeg<0.999){
       vec3 wq3=vec3(seamNoise(mdc,9.0,3.0),seamNoise(mdc,9.0,13.0),seamNoise(mdc,9.0,23.0))-0.5;
@@ -6818,6 +6818,7 @@ void main(){
     if(riA>0.14 && gPxKm<8.0){
       vec2 e=vec2(0.0016/max(cos((uv.y-0.5)*PI),0.08),0.0032); vec2 ga=uStkRock.x>0.5 ? vec2(landTap(stkA,wA(uv+vec2(e.x,0.0))).a-landTap(stkA,wA(uv-vec2(e.x,0.0))).a, landTap(stkA,wA(uv+vec2(0.0,e.y))).a-landTap(stkA,wA(uv-vec2(0.0,e.y))).a)
                                                                                          : vec2(landTap(stkB,wB(uv+vec2(e.x,0.0))).a-landTap(stkB,wB(uv-vec2(e.x,0.0))).a, landTap(stkB,wB(uv+vec2(0.0,e.y))).a-landTap(stkB,wB(uv-vec2(0.0,e.y))).a);
+      if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003) ga=mix(ga,vec2(landTap(stkB,wB(uv+vec2(e.x,0.0))).a-landTap(stkB,wB(uv-vec2(e.x,0.0))).a, landTap(stkB,wB(uv+vec2(0.0,e.y))).a-landTap(stkB,wB(uv-vec2(0.0,e.y))).a),mixf);
       float gl=length(ga); if(gl>0.02){
         ga/=gl; float dk=(1.0-gLand.a)*450.0+(vnoise3(vm*85.0+7.0)-0.5)*34.0+(vnoise3(vm*330.0+3.0)-0.5)*9.0+(vnoise3(vm*1300.0+29.0)-0.5)*2.2;
         float sp=26.0, ci=floor(dk/sp), cd=(fract(dk/sp)-0.5)*sp, kp=smoothstep(0.40,0.56,vnoise3(vm*48.0+ci*5.7)*0.7+0.3*vnoise3(vm*170.0+ci*3.1)), wC=max(1.1,0.9*gPxKm), clf=1.0-smoothstep(wC*0.6,wC*1.3,abs(cd));
@@ -6829,7 +6830,7 @@ void main(){
     for(int k=0;k<8;k++){
       float rc=uCrat[k].w; if(rc<=0.0) break; vec3 dv=(vm-uCrat[k].xyz)*6371.0; float dl=length(dv); if(dl>rc*1.7||rc<1.6*gPxKm) continue;
       vec2 p=vec2(dot(dv,vE),dot(dv,vN)); float b=atan(p.y,p.x), f=uCratF[k], x=dl/rc+(vnoise3(vm*(6371.0/rc)*1.7+3.0)-0.5)*0.22+(vnoise3(vm*(6371.0/rc)*5.0)-0.5)*0.13+(vnoise3(vm*(6371.0/rc)*17.0)-0.5)*0.07, lit=dot(p/max(dl,1e-3),sun), aa=gPxKm/rc;
-      float w1=max(0.055,aa), rimO=(1.0-smoothstep(0.0,2.4*w1,x-1.0))*step(1.0,x), rimI=(1.0-smoothstep(0.0,1.8*w1,1.0-x))*step(x,1.0), pk=exp(-pow((x-(rc>32.0?0.50:0.0))/max(rc>32.0?0.07:0.15,aa),2.0));
+      float w1=max(0.055,aa), rimO=(1.0-smoothstep(0.0,2.4*w1,x-1.0))*step(1.0,x), rimI=(1.0-smoothstep(0.0,1.8*w1,1.0-x))*step(x,1.0), pq=(x-(rc>32.0?0.50:0.0))/max(rc>32.0?0.07:0.15,aa), pk=exp(-pq*pq);
       float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa))*mix(mix(0.15,0.7,f),1.0,smoothstep(0.35,0.62,vnoise3(vm*(6371.0/rc)*2.4+17.0)));      // the rim is worn through in places
       col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
       col=mix(col, mix(vec3(0.470,0.425,0.360),col,0.35), sh*(1.0-smoothstep(0.86,0.98,x))*0.45*bareV);                                          // a floor filled with its own rubble, then with silt

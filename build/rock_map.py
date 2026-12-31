@@ -104,9 +104,9 @@ def history(a):
             y = ((.5 - np.arcsin(q[..., 2].clip(-1, 1)) / np.pi) * H).astype(int).clip(0, H - 1); x = ((np.arctan2(q[..., 1], q[..., 0]) / (2 * np.pi) + .5) * W).astype(int) % W
             ok = (t >= 0) & (Q["s"][y, x] == t); k = step / 5
             erupt = np.zeros((H, W))
-            for L in pend:
+            for L in list(pend):
                 if b - step / 2 <= L[1] < b + step / 2:
-                    d = R * np.arccos((m @ L[2]).clip(-1, 1)); erupt = np.maximum(erupt, L[4] * ss(1.28, .66, d / L[3] / wob))
+                    pend.remove(L); d = R * np.arccos((m @ L[2]).clip(-1, 1)); erupt = np.maximum(erupt, L[4] * ss(1.28, .66, d / L[3] / wob))
             z = Q["z"][y, x]; erupt = erupt * ss(-300, 0, z)
             for d, c in ((5. * erupt, (1, 0, 0)), (k * np.where(ok, Q["gain"][y, x], 0), None)):       # newest first: the lava lies on that stop's beds
                 left = np.maximum(d - gone, 0); gone = np.maximum(gone - d, 0); w = V * (1 - np.exp(-left / .16)); V = V - w

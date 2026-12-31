@@ -324,8 +324,8 @@ function cratersAt(u,age){
     const lo=(h.tr?h.tr[0][1]:h.lon)*DEG, la=(h.tr?h.tr[0][2]:h.lat)*DEG; o.push([h.d/2,lo,la,Math.pow(Math.max(0,1-(h.age-age)/Math.max(h.sl*1.02,1)),0.6)*Math.min(1,(h.age-age)/0.3+0.2)]); }
   o.sort((a,b)=>b[0]-a[0]); for(let i=0;i<8;i++){ const c=o[i], v=u.uCrat.value[i]; if(c)v.set(Math.cos(c[2])*Math.cos(c[1]),-Math.sin(c[2]),Math.cos(c[2])*Math.sin(c[1]),c[0]); else v.set(0,0,0,0); u.uCratF.value[i]=c?c[3]:0; }
 }
-function bindStacks(u,SA,SB){
-  cratersAt(u,state.age);
+function bindStacks(u,SA,SB,age){
+  cratersAt(u,age===undefined?state.age:age);
   u.stkA.value=SA.t; u.stkB.value=SB.t;
   const hA=SA.have, hB=SB.have, has=(k)=>hA.has(k)||hB.has(k);
   u.uTect.value=has('t')?1.0:0.0;
@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2349';
+const DATA_V='20261231-2355';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1224,7 +1224,10 @@ function initGL(){
     /* nor have these: uploaded once and let go. Left in place they came back as nothing, which reads as the steepest slope there is (3.42). */
     _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
   });
-  cv.addEventListener('webglcontextrestored',()=>{ if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  /* A stack is put together on the card and has nothing to be filled from again but its parts (3.44). */
+  const stacksLost=()=>{ for(const [k,e] of [...TEXCACHE])if(e.have){ e.t.dispose(); _texBytes-=e.b; TEXCACHE.delete(k); } };
+  cv.addEventListener('webglcontextlost',stacksLost);
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -3685,7 +3688,7 @@ function bindStill(i){
   if(ps&&pr){u.plateA.value=ps;_bound.p=i;const Q=u.uPlateQ.value;
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
-  const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
+  const S=stackFill(i,T); bindStacks(u,S,S,DATA.timeline[i].age);      // _t _f _q _x: one texture, a still
   u.mixf.value=u.uIceM.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
@@ -4230,7 +4233,7 @@ function _deepRoom(){
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
 function _pyrStep(q){
   const t=_pyrTile(q); t.used=++_pyr.clock;
-  if(t.img&&!t.plain){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
+  if(t.img&&!t.plain){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)&&!_fineBad(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
   if(_pyr.slow&&!t.sea&&CARVE_ON&&!_pyr.failed){ if(!t.img)return _pyrDraw(t,true); if(!_pyr.finer)return -1; }
   if(_pyr.failed&&CARVE_ON&&!t.sea)return t.img?-1:_pyrDraw(t,true);      // no workers: ground without its cut valleys, in its own colours (3.42.2)
   if(!CARVE_ON||t.sea)return _pyrDraw(t);
@@ -4327,7 +4330,7 @@ function _cardProbe(){
 }
 function _pyrDraw(t,plain){           // asks for it: _batchRun() draws it with the frame's others
   if(_bq.cells+1>BATCH){_bq.full=true;return 0;}
-  t.rough=!!_floorTex&&_floorWait(t.on||t); if(t.rough&&!t.sea&&!plain&&!_pyr.slow&&_fineRest()&&performance.now()-((t.on||t).fw||0)<900)return 0;
+  t.rough=!!_floorTex&&(_floorWait(t.on||t)||_fineBad(t.on||t)); if(t.rough&&!t.sea&&!plain&&!_pyr.slow&&_fineRest()&&performance.now()-((t.on||t).fw||0)<900)return 0;
   const page=_page()||(t.img&&t.plain?t.img:0); if(!page){_bq.full=true;return 0;}      // no page left: in its own place
   const T=TectonicCarve; _bq.cells++; if(plain)t.on=null; _bq.draw.push({t,page,plain:!!plain,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
@@ -4933,6 +4936,7 @@ function _floorWait(t){                       // true: sheets this tile should h
   if(!_fineRest()){ const S=_fineOf(t); if(!S||!S.length)return false; if(!_fine)return true; const now=performance.now(); let w=false; for(const s of S){ const e=_fine.on.get(s.id); if(e){e.used=now; if(!e.ok&&!e.bad)w=true;} else if(!_fine.got||_fine.got.has(s.id))w=true; } return w; }
   return !_fineReady(t);
 }
+function _fineBad(t){ const S=_fine&&_fineOf(t); return !!S&&S.some(s=>{const e=_fine.on.get(s.id);return !!e&&e.bad;}); }      // one of its sheets failed: the tile stays rough, and is drawn again once a later try succeeds (3.44)
 /* One sheet a frame onto the card. */
 function _finePump(){
   const F=_fine; if(!F||!F.up.length)return; const [e,bm]=F.up.shift(), gl=renderer.getContext(), st=renderer.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,F.h);
