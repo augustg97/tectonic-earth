@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2209';
+const DATA_V='20261231-2212';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4209,9 +4209,9 @@ function _pyrCut(t){
 const _deep=[];
 /* Room for one more parent: the oldest that no tile has asked for in this pass goes. Taken by age alone, a parent
    could be let go in the very frame its children were waiting to be drawn, and they came out bare: pale squares
-   with no ground on them and no valleys (3.42.2). */
+   with no ground on them and no valleys (3.42.2). `ask` is the last time a child still to be drawn wanted it. */
 function _deepRoom(){
-  const i=_deep.findIndex(x=>x.used<=_pyr.pass); if(i<0)return false;
+  const i=_deep.findIndex(x=>x.ask<=_pyr.pass); if(i<0)return false;
   const x=_deep.splice(i,1)[0]; x.deep=false; if(x.img)_pxDrop(x); return true;
 }
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
@@ -4224,7 +4224,7 @@ function _pyrStep(q){
   if(t.L>PYR_CUT){
     const T=TectonicCarve, p=T.parentOf(t.L,t.r,t.c), o=_pyrTile({id:p.join('_'),L:p[0],r:p[1],c:p[2]}); o.used=++_pyr.clock;
     if(o.sea){t.sea=true;return _pyrDraw(t);}
-    if(!o.deep){ if(_deep.length>=PYR_DEEP&&!_deepRoom())return 0; o.deep=true; _deep.push(o); }
+    if(!o.deep){ if(_deep.length>=PYR_DEEP&&!_deepRoom())return 0; o.deep=true; _deep.push(o); } o.ask=++_pyr.clock;
     if(!o.px)return _pyrCut(o);
     t.on=o; return _pyrDraw(t);
   }
