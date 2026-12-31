@@ -4455,7 +4455,7 @@ void main(){
          round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
       if(rkOn>0.5){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0))), sA=normalize(cross(mdc,sT));
         licPair9(mdc+vec3(0.7,0.0,0.0), sT, sA, 200.0, 0.9/200.0, 0.35/200.0, sv); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
-        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); }
+        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.13+0.10*(vnoise3(mdc*420.0+3.0)-0.5),0.40,rugS); }
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
@@ -7026,7 +7026,8 @@ void main(){
       float rc=uCrat[k].w; if(rc<=0.0) break; vec3 dv=(vm-uCrat[k].xyz)*6371.0; float dl=length(dv); if(dl>rc*1.7||rc<1.6*gPxKm) continue;
       vec2 p=vec2(dot(dv,vE),dot(dv,vN)); float b=atan(p.y,p.x), f=uCratF[k], x=dl/rc+(vnoise3(vm*(6371.0/rc)*1.7+3.0)-0.5)*0.22+(vnoise3(vm*(6371.0/rc)*5.0)-0.5)*0.13+(vnoise3(vm*(6371.0/rc)*17.0)-0.5)*0.07, lit=dot(p/max(dl,1e-3),sun), aa=gPxKm/rc;
       float w1=max(0.055,aa), rimO=(1.0-smoothstep(0.0,2.4*w1,x-1.0))*step(1.0,x), rimI=(1.0-smoothstep(0.0,1.8*w1,1.0-x))*step(x,1.0), pk=exp(-pow((x-(rc>32.0?0.50:0.0))/max(rc>32.0?0.07:0.15,aa),2.0));
-      float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa))*mix(mix(0.15,0.7,f),1.0,smoothstep(0.35,0.62,vnoise3(vm*(6371.0/rc)*2.4+17.0)));      // the rim is worn through in places col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
+      float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa))*mix(mix(0.15,0.7,f),1.0,smoothstep(0.35,0.62,vnoise3(vm*(6371.0/rc)*2.4+17.0)));      // the rim is worn through in places
+      col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
       col=mix(col, mix(vec3(0.470,0.425,0.360),col,0.35), sh*(1.0-smoothstep(0.86,0.98,x))*0.45*bareV);                                          // a floor filled with its own rubble, then with silt
       float ej=smoothstep(1.7,1.0,x)*step(1.0,x)*smoothstep(0.45,0.75,vnoise3(vec3(cos(b),sin(b),1.0)*7.0)); col=mix(col, vec3(0.640,0.590,0.510)*clamp(shade,0.8,1.15), ej*sh*f*0.35);
     }
@@ -9864,7 +9865,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20261231-2347';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-2349';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
