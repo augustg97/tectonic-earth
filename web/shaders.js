@@ -952,6 +952,22 @@ void trTap(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
   s=mix(mix(sv.x,sv.y,t.x), mix(sv.z,sv.w,t.x), t.y);
   g=vec2(mix(sv.y-sv.x, sv.w-sv.z, t.y)*1024.0, mix(sv.z-sv.x, sv.w-sv.y, t.x)*512.0);
 }
+/* The same distance with a slope that never breaks (3.34): a quadratic spline
+   over the nine texels round uv. Four texels give a flat facet per 39 km cell,
+   and up close every fold along a trench turned a corner at the cell's edge. */
+void trTapS(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
+  vec2 f=vec2(uv.x*1024.0, clamp(uv.y,0.0,1.0)*512.0), i=floor(f), t=f-i-0.5;
+  vec3 wx=vec3(0.5*(0.5-t.x)*(0.5-t.x),0.75-t.x*t.x,0.5*(0.5+t.x)*(0.5+t.x)), wy=vec3(0.5*(0.5-t.y)*(0.5-t.y),0.75-t.y*t.y,0.5*(0.5+t.y)*(0.5+t.y));
+  vec3 dx=vec3(t.x-0.5,-2.0*t.x,t.x+0.5), dy=vec3(t.y-0.5,-2.0*t.y,t.y+0.5);
+  float sw=0.0, ss=0.0; vec2 sg=vec2(0.0), vg=vec2(0.0);
+  for(int j=0;j<3;j++)for(int k=0;k<3;k++){
+    float a=255.0*texture2D(stk,vec2((mod(i.x+float(k)-1.0,1024.0)+0.5)/1024.0,(clamp(i.y+float(j)-1.0,0.0,511.0)+0.5)/1536.0)).a;
+    if(a<1.5)continue;
+    float v=((a-2.0)/253.0*2.0-1.0)*250.0, w=wx[k]*wy[j]; vec2 d=vec2(dx[k]*wy[j],wx[k]*dy[j]);
+    sw+=w; ss+=w*v; sg+=d*v; vg+=d;
+  }
+  cov=sw; s=ss/max(sw,1e-4); g=(sg-vg*s)*vec2(1024.0,512.0);     // the texels that are not there count as the mean
+}
 /* THE SECTION IS NOT A GAUSSIAN (3.19). 3.17 drew every trench as the same
    two-sided bell along a smooth distance field, and the user saw it at once:
    "unnaturally straight and symmetrical". A real trench is neither. Its axis
@@ -2272,8 +2288,8 @@ void main(){
   gWarp=warpAt(uv);
   if(uTrench.z>0.0 && uTrench.x+uTrench.y>0.5){
     float sA=0.0, cA=0.0, sB=0.0, cB=0.0; vec2 gA=vec2(0.0), gB=vec2(0.0);
-    if(uTrench.x>0.5) trTap(stkA, uv, sA, cA, gA);
-    if(uTrench.y>0.5) trTap(stkB, uv, sB, cB, gB);
+    if(uTrench.x>0.5) trTapS(stkA, uv, sA, cA, gA);
+    if(uTrench.y>0.5) trTapS(stkB, uv, sB, cB, gB);
     float wa=cA*(1.0-mixf), wb=cB*mixf, ws=wa+wb;
     if(ws>1e-3){ gTrS=(wa*sA+wb*sB)/ws; gTrG=(wa*gA+wb*gB)/ws; gTrW=min(ws,1.0)*uTrench.z; gTrUv=uv; }
   }
@@ -2432,8 +2448,9 @@ void main(){
     /* 3.33: the lookup wanders a few km with the crust, so the edge has the
        spurs and gullies of a real one between texels 20 km apart. The baked
        number is a distance on a real slope and rises slowly on a gentle floor
-       (shelf_edge.py), so an edge 2 units wide is crisp on the one and tens of
-       km soft on the other; gShelfS says which this is. */
+       (shelf_edge.py), so an edge a few units wide is crisp on the one and tens of
+       km soft on the other; gShelfS says which this is.
+       3.34: never narrower than 9 km, or from close up a shelf is a strip of flat paint. */
     vec3 dsh=dirFromUv(uv), msh=matDir(dsh);
     vec3 wsh=(vec3(vnoise3(msh*70.0),vnoise3(msh*70.0+19.3),vnoise3(msh*70.0+41.7))-0.5)*11.0
             +(vec3(vnoise3(msh*210.0+7.0),vnoise3(msh*210.0+27.1),vnoise3(msh*210.0+53.9))-0.5)*5.0
@@ -2442,7 +2459,7 @@ void main(){
     vec2 ush=uvFromDir(normalize(dsh+wsh-dsh*dot(wsh,dsh)));
     vec4 sha=texture2D(waterA,wA(ush)), shb=texture2D(waterB,wB(ush));
     float sdk=(mix(sha.b,shb.b,mixf)*255.0-128.0)*(40.0/127.0);   // km, + on the shelf side
-    gShelfE=smoothstep(0.0,1.0,clamp(0.5+sdk/max(1.6*fwidth(sdk),2.4),0.0,1.0));
+    gShelfE=smoothstep(0.0,1.0,clamp(0.5+sdk/max(1.6*fwidth(sdk),9.0),0.0,1.0));
     gShelfK=sdk; gShelfS=smoothstep(0.25,0.70,fwidth(sdk)/max(gPxKm,1e-3));
   }
   wl = dryb>0.5 ? -2350.0 : 0.0;   // brine surface; deeper ground floods itself
