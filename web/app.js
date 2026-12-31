@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2141';
+const DATA_V='20261231-2149';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3903,7 +3903,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-3411';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-3421';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -4033,9 +4033,13 @@ const _slabs=[], _pars=[], _pxs=[];
    for the next: when drawing fell behind the cutting there were 340 of them, more than a gigabyte, for as long as the page
    was open. Now the tile keeps the 1.2 MB it will be drawn from, the parcel goes straight back, and both stores have a
    limit (3.42.1). */
-function _slabBack(b){ if(_slabs.length<3*_workers)_slabs.push(b); }
-function _pxDrop(t){ if(t.px&&t.px!==_flatPx&&_pxs.length<120)_pxs.push(t.px); t.px=null; }
-function _parDrop(t){ if(t.par){ if(_pars.length<60)_pars.push(t.par); t.par=null; } }
+/* How many parcels are out at once: three a worker, but thirty workers with ninety between them had 300 MB on the move, and the
+   browser stopped the page for a quarter of a second every second or two to look through it. The card draws a hundred tiles a
+   second, the workers cut three hundred, so a few more than there are workers is enough (3.42.1). */
+const _afloat=()=>Math.min(3*_workers,Math.max(24,_workers+10));
+function _slabBack(b){ if(_slabs.length<_afloat())_slabs.push(b); }
+function _pxDrop(t){ if(t.px&&t.px!==_flatPx&&_pxs.length<48)_pxs.push(t.px); t.px=null; }
+function _parDrop(t){ if(t.par){ if(_pars.length<48)_pars.push(t.par); t.par=null; } }
 /* HOW MANY WORKERS PAY (3.41.1). A report of eight cores or fewer may be a browser's cap, so the cores are counted by
    work: one worker does a fixed sum alone, then twelve do it at once, each timing itself. Twelve that are each as fast as
    the one stand on twelve cores; on two cores they take six times as long. Slow cores count for their share. */
@@ -4196,7 +4200,7 @@ function _pyrCut(t){
     if(!(pt.state===3&&(pt.par||pt.sea)))return _pyrCut(pt);
     if(pt.sea){t.sea=true;t.state=3;return 1;}
   }
-  if(_pyr.flight>=(_pyr.slow?Math.max(2,_workers>>1):3*_workers))return 0;
+  if(_pyr.flight>=(_pyr.slow?Math.max(2,_workers>>1):_afloat()))return 0;
   _pyrRead(t); return _bq.full?0:T.N*T.N;
 }
 /* How much ground the parents of level 5 may keep, for a view that lingers there. */
@@ -4289,7 +4293,7 @@ function pyrWarm(){
   one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
   renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose(); if(!_bigGpu)_cardProbe(); if(_stackInit())_warmDraws(); _pyr.warm=1;
     if(CARVE_ON&&MACHINE.said.cores<=8)setTimeout(_poolCount,50);
-    let n=0; const more=()=>{ if(CARVE_ON&&_pyr.pool.length<(_pyr.slow?_workers>>1:_workers)){_pyr.pool.push(_pyrWorker());} if(_slabs.length<2*_workers&&n<2*_workers){_slabs.push(new ArrayBuffer(TectonicCarve.SLAB.size));} if(++n<2*_workers)setTimeout(more,25); }; more(); });      // the workers and their parcels one by one, before the first zoom wants them all in one frame (3.41)
+    let n=0; const more=()=>{ if(CARVE_ON&&_pyr.pool.length<(_pyr.slow?_workers>>1:_workers)){_pyr.pool.push(_pyrWorker());} if(_slabs.length<_afloat()&&n<_afloat()){_slabs.push(new ArrayBuffer(TectonicCarve.SLAB.size));} if(++n<Math.max(_workers,_afloat()))setTimeout(more,25); }; more(); });      // the workers and their parcels one by one, before the first zoom wants them all in one frame (3.41)
   renderer.setRenderTarget(prev);
 }
 /* How long the card takes over the terrain shader, for a machine that reports little: a strong one is treated as strong. */
