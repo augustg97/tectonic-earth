@@ -284,6 +284,17 @@ function wasm(){
   try{ const t=atob(WASM), b=new Uint8Array(t.length); for(let i=0;i<b.length;i++)b[i]=t.charCodeAt(i); if(b.length)_w=new WebAssembly.Instance(new WebAssembly.Module(b)).exports; }catch(e){ _w=null; }
   return _w;
 }
+/* The inputs as the card packs them, 4 floats a cell (uCarveIn 2.25 in the terrain shader), as carve() takes them, 8 floats a cell. */
+function unpack(q){
+  const o=new Float32Array(NN*8), h=NN*4;
+  for(let i=0;i<h;i+=4){
+    let a=q[i], k=Math.floor(a/32); o[i]=k/32; o[i+1]=(a-k*32)/31;
+    a=q[i+1]; k=Math.floor(a/1024); o[h+i+2]=k*(8191/16383); o[h+i+3]=(a-k*1024)*(2.2/1023)-1.1;
+    a=q[i+2]; k=Math.floor(a/1024); o[h+i]=k*(256/16383)-128; o[h+i+1]=(a-k*1024)*(3/1023);
+    a=q[i+3]; k=Math.floor(a/4096); const w=k/4095; o[i+3]=w*w*2600; o[i+2]=(a-k*4096)*(2/4095);
+  }
+  return o;
+}
 function fast(level,row,col,inp,par){
   const w=wasm(); if(!w)return null; const m=w.memory.buffer, F=(p,n)=>new Float32Array(m,p,n);
   F(w.inp(),NN*8).set(inp); if(par){ F(w.pard(),NN).set(par.d); F(w.parA(),NN).set(par.A); new Int32Array(m,w.parRec(),NN).set(par.rec); }
@@ -292,12 +303,12 @@ function fast(level,row,col,inp,par){
 }
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
-  root.onmessage=e=>{ const q=e.data, t0=performance.now(); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
+  root.onmessage=e=>{ const q=e.data, t0=performance.now(); if(q.inp.length===NN*4)q.inp=unpack(q.inp); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
     if(!o){ const c=carve(q.level,q.row,q.col,q.inp,q.par,q.opt); o={px:pack(c),d:c.d,A:c.A,rec:c.rec}; }
     if(q.level===LEVELS)root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px},[o.px.buffer]);
     else root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,d:o.d,A:o.A,rec:o.rec},[o.px.buffer,o.d.buffer,o.A.buffer,o.rec.buffer]); };
 }
-const api={pack,fast,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={pack,fast,unpack,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);

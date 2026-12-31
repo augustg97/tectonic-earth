@@ -3539,12 +3539,13 @@ void main(){
     for(int c=0;c<4;c++) if(cw[c]>0.0){ vec3 mw=cm[c];
       wv+=cw[c]*(vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0+vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5); }
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
-    if(uCarveIn<1.5){
+    if(uCarveIn<1.5||uCarveIn>2.2){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
       float hz=zc-wl;                                          // sea where the picture has sea
       if(wl<-100.0) hz=max(zc,0.0)+clamp((zc-wl)/-wl,0.0,1.0);     // a dry basin below the sea's level: heights stay the map's own, and its floor drains to its deepest place
       hz=z<wl?min(hz,-1.0):max(hz,0.5);
-      gl_FragColor=vec4(hz, gHard, Rf, wc*wc*LAKE_DMAX); return;
+      gl_FragColor=vec4(hz, gHard, Rf, wc*wc*LAKE_DMAX); if(uCarveIn<1.5)return;
+      gl_FragColor.a=wc;
     }
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
     float lrC=max(length(gEnv3)*60000.0, zc-gMac);
@@ -3552,6 +3553,13 @@ void main(){
     for(int k=0;k<5;k++){
       for(int c=0;c<4;c++) if(cw[c]>0.0) n+=cw[c]*(vnoise3(cm[c]*(6371.0/uCarveKm*f)+float(k)*vec3(7.3,3.1,5.5))-0.5)*a;
       f*=2.0; a*=0.56; }
+    /* Both sets in one draw (3.37), two values to a float of 24 bits:
+       TectonicCarve.unpack() takes them apart. The card spent a third of a
+       tile's time on running all of the above twice. */
+    #define PK(a,m) floor(clamp(a,0.0,1.0)*m+0.5)
+    if(uCarveIn>2.2){ vec4 o=gl_FragColor;
+      gl_FragColor=vec4(floor(clamp(o.x,-12000.0,12000.0)*32.0+0.5)*32.0+PK(o.y,31.0), PK(lrC/8191.0,16383.0)*1024.0+PK((n+1.1)/2.2,1023.0),
+                        PK((rc.x+128.0)/256.0,16383.0)*1024.0+PK(rc.y/3.0,1023.0), PK(o.a,4095.0)*4096.0+PK(o.z/2.0,4095.0)); return; }
     gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
   }
   vec3 col;
