@@ -242,6 +242,7 @@ float gScov=1.0;
 /* Magnitude of the REGIONAL (160 km) submarine gradient, set with it.
    A continental slope sustains one downslope direction across that whole
    window; a basin floor does not, whatever its local relief. */
+vec2 gOff=vec2(0.0);   // which way the floor falls over 31 km, west and south
 float gWide=0.0;   // 5-tap smoothed depth, set in main; -9999 = not computed
 uniform vec4 uEpoch;      // x age (Myr), y carbonate banks, z reefs (0..1 by age), w how far the surface is reconstruction (0 surveyed present)
 uniform float uSnowball;  // 0 ordinary world .. 1 ice line at the equator (Cryogenian)
@@ -677,7 +678,9 @@ uniform sampler2D uNz;
 /* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
    ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
    pieces themselves are laid by GRFRAG, once per view. README 5.27. */
+uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
+float gFl=0.0; vec2 gFlS=vec2(0.0);
 float gRugG=0.0;           // how rugged the country is, from main()
 const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
@@ -2250,6 +2253,21 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      hillshade below render it as terrain that evolves with the plates. The old
      tone-only fabric that used to sit here was static and read as an artificial
      overlay; it is gone. */
+  /* THE SEA'S OWN COLOUR (3.42), read off Google Earth at known depths: one blue
+     that darkens evenly with depth, pale over the shelves, almost black in the
+     trenches. The turquoise is left to clear warm shallows, and closed bays are
+     the dark green of river water. An old sea keeps its green. */
+  if(uFloor.y>0.0){
+    float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
+    vec3 g=mix(vec3(0.385,0.452,0.685), vec3(0.292,0.360,0.605), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.222,0.286,0.530), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.166,0.224,0.462), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.108,0.150,0.350), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.030,0.048,0.140), smoothstep(-6000.0,-8800.0,zr));
+    float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.62,0.90,gSeaRing);
+    g=mix(g, c, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
+    g=mix(g, mix(vec3(0.150,0.250,0.240),vec3(0.120,0.215,0.245),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    c=mix(c, g/1.25, uFloor.y);         // the light on flat floor is 1.25
+  }
   return c;
 }
 
@@ -3097,7 +3115,7 @@ void main(){
       float ct3=mix(regional,t3,max(q3,0.30)), ct4=mix(regional,t4,max(q4,0.30));
       float wN=(ct1-ct2)*ds;
       float wE=(ct3-ct4)*ds;
-      gWide=length(vec2(wE,wN));
+      gWide=length(vec2(wE,wN)); gOff=vec2(wE,wN);
       /* 1.25 levels, not 1.0: the samples are bilinear taps rather than raw
          texels, so two of them can be up to about 1.4 levels apart on ground
          that is genuinely flat. Under-shrinking leaves a visible residue and
@@ -5296,6 +5314,7 @@ void main(){
        belong to ground the ice covers; nunataks keep theirs. */
     nrm=normalize(nrm+vec3(nx,ny,0.0)*(0.36+0.50*rug)*(1.0-0.70*flatq)*(1.0+0.55*closeG)*thruIce);
   } else {
+    vec3 nB=nrm, cB=col;
     /* ABYSSAL-HILL FABRIC -- the sea floor's answer to the land's relief grain.
        Real ocean floor is corrugated: long, low hills 2-5 km across, elongated
        ~4:1, running PARALLEL to the spreading ridge (perpendicular to the plate
@@ -6255,6 +6274,15 @@ void main(){
       nrm=normalize(nrm+vec3(gully*2.6*canyG, 0.0, 0.0));
       col *= 1.0 - clamp(abs(gully)*0.35*canyG, 0.0, 0.07);
     }
+    /* THE REAL FLOOR (3.42). Where a tile's fourth plane is here it holds how the
+       floor slopes, laid by GRFRAG: today's own relief wherever the crust still
+       exists, pieces of real floor of the same kind where it is gone. It takes the
+       place of every ridge and canyon drawn by formula above. README 5.38. */
+    if(gPl>0.0 && uFloor.x>0.0 && uSchem<0.5){
+      gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
+      vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
+      nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
+    }
   }
   /* (The polar ocean used to be flooded with a single deep tone here, to hide
      the concentric bullseye that the latitude-ring average produced. With the
@@ -6394,6 +6422,11 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
+  if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
+    vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
+    q=q<1.0 ? 0.10+0.90*pow(max(q,0.0),1.15) : 1.0+0.62*(1.0-exp(-(q-1.0)*1.7));
+    shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
+  }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
@@ -6404,6 +6437,12 @@ void main(){
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
     // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
+    if(z<wl && abs(gIceK)<=0.5 && uCarveIn<4.5){          // open sea: what lies on its floor
+      vec3 oc=mixf<0.5 ? texture2D(oceanA,wA(uv)).rgb : texture2D(oceanB,wB(uv)).rgb; vec2 sp=oc.gb*2.0-1.0; float shk=gShelfE>=0.0?gShelfK:999.0;
+      if(uCarveIn<3.5){ vec2 of=vec2(gOff.x,gOff.y); gl_FragColor=vec4(length(sp)>0.25 ? 2.5*(exp(oc.r*3.0819)-1.0)*3.7065 : -1.0, abs(shk)<38.0&&length(of)>1.0 ? atan(of.y,of.x) : atan(sp.y,sp.x), z, shk); }
+      else{ vec2 tn=vec2(gTrG.x/max(cos((uv.y-0.5)*PI),0.05),gTrG.y*2.0); gl_FragColor=vec4(gTrS, gTrW*gTrRel, length(tn)>0.0?atan(tn.y,tn.x):0.0, 0.0); }
+      return;
+    }
     gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
@@ -6448,8 +6487,8 @@ void main(){
     float spec=pow(clamp(dot(wn,Ls),0.0,1.0),42.0);
     float glint=pow(clamp(dot(wn,Ls),0.0,1.0),160.0);   // hard sun glitter
     float openw=(1.0-smoothstep(-120.0,-8.0,z))*(1.0-sa_g);   // ice does not glitter (3.28)
-    col+=vec3(0.55,0.68,0.78)*spec*0.26*openw;
-    col+=vec3(0.90,0.95,1.00)*glint*0.35*openw;
+    col+=vec3(0.55,0.68,0.78)*spec*mix(0.26,0.05,uFloor.y)*openw;
+    col+=vec3(0.90,0.95,1.00)*glint*mix(0.35,0.05,uFloor.y)*openw;
     /* And damp the surface's own brightness texture over the abyss. r1 runs at
        a 11 km cell -- the same band as the sea-floor grain -- so at 5% it was
        a second system writing into the band the fabric owns, and the deep ocean

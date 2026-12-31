@@ -255,6 +255,7 @@ float gScov=1.0;
 /* Magnitude of the REGIONAL (160 km) submarine gradient, set with it.
    A continental slope sustains one downslope direction across that whole
    window; a basin floor does not, whatever its local relief. */
+vec2 gOff=vec2(0.0);   // which way the floor falls over 31 km, west and south
 float gWide=0.0;   // 5-tap smoothed depth, set in main; -9999 = not computed
 uniform vec4 uEpoch;      // x age (Myr), y carbonate banks, z reefs (0..1 by age), w how far the surface is reconstruction (0 surveyed present)
 uniform float uSnowball;  // 0 ordinary world .. 1 ice line at the equator (Cryogenian)
@@ -814,7 +815,9 @@ uniform sampler2D uNz;
 /* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
    ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
    pieces themselves are laid by GRFRAG, once per view. README 5.27. */
+uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
+float gFl=0.0; vec2 gFlS=vec2(0.0);
 float gRugG=0.0;           // how rugged the country is, from main()
 const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
@@ -2387,6 +2390,21 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      hillshade below render it as terrain that evolves with the plates. The old
      tone-only fabric that used to sit here was static and read as an artificial
      overlay; it is gone. */
+  /* THE SEA'S OWN COLOUR (3.42), read off Google Earth at known depths: one blue
+     that darkens evenly with depth, pale over the shelves, almost black in the
+     trenches. The turquoise is left to clear warm shallows, and closed bays are
+     the dark green of river water. An old sea keeps its green. */
+  if(uFloor.y>0.0){
+    float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
+    vec3 g=mix(vec3(0.385,0.452,0.685), vec3(0.292,0.360,0.605), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.222,0.286,0.530), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.166,0.224,0.462), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.108,0.150,0.350), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.030,0.048,0.140), smoothstep(-6000.0,-8800.0,zr));
+    float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.62,0.90,gSeaRing);
+    g=mix(g, c, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
+    g=mix(g, mix(vec3(0.150,0.250,0.240),vec3(0.120,0.215,0.245),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    c=mix(c, g/1.25, uFloor.y);         // the light on flat floor is 1.25
+  }
   return c;
 }
 
@@ -3234,7 +3252,7 @@ void main(){
       float ct3=mix(regional,t3,max(q3,0.30)), ct4=mix(regional,t4,max(q4,0.30));
       float wN=(ct1-ct2)*ds;
       float wE=(ct3-ct4)*ds;
-      gWide=length(vec2(wE,wN));
+      gWide=length(vec2(wE,wN)); gOff=vec2(wE,wN);
       /* 1.25 levels, not 1.0: the samples are bilinear taps rather than raw
          texels, so two of them can be up to about 1.4 levels apart on ground
          that is genuinely flat. Under-shrinking leaves a visible residue and
@@ -5433,6 +5451,7 @@ void main(){
        belong to ground the ice covers; nunataks keep theirs. */
     nrm=normalize(nrm+vec3(nx,ny,0.0)*(0.36+0.50*rug)*(1.0-0.70*flatq)*(1.0+0.55*closeG)*thruIce);
   } else {
+    vec3 nB=nrm, cB=col;
     /* ABYSSAL-HILL FABRIC -- the sea floor's answer to the land's relief grain.
        Real ocean floor is corrugated: long, low hills 2-5 km across, elongated
        ~4:1, running PARALLEL to the spreading ridge (perpendicular to the plate
@@ -6392,6 +6411,15 @@ void main(){
       nrm=normalize(nrm+vec3(gully*2.6*canyG, 0.0, 0.0));
       col *= 1.0 - clamp(abs(gully)*0.35*canyG, 0.0, 0.07);
     }
+    /* THE REAL FLOOR (3.42). Where a tile's fourth plane is here it holds how the
+       floor slopes, laid by GRFRAG: today's own relief wherever the crust still
+       exists, pieces of real floor of the same kind where it is gone. It takes the
+       place of every ridge and canyon drawn by formula above. README 5.38. */
+    if(gPl>0.0 && uFloor.x>0.0 && uSchem<0.5){
+      gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
+      vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
+      nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
+    }
   }
   /* (The polar ocean used to be flooded with a single deep tone here, to hide
      the concentric bullseye that the latitude-ring average produced. With the
@@ -6531,6 +6559,11 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
+  if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
+    vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
+    q=q<1.0 ? 0.10+0.90*pow(max(q,0.0),1.15) : 1.0+0.62*(1.0-exp(-(q-1.0)*1.7));
+    shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
+  }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
@@ -6541,6 +6574,12 @@ void main(){
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
     // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
+    if(z<wl && abs(gIceK)<=0.5 && uCarveIn<4.5){          // open sea: what lies on its floor
+      vec3 oc=mixf<0.5 ? texture2D(oceanA,wA(uv)).rgb : texture2D(oceanB,wB(uv)).rgb; vec2 sp=oc.gb*2.0-1.0; float shk=gShelfE>=0.0?gShelfK:999.0;
+      if(uCarveIn<3.5){ vec2 of=vec2(gOff.x,gOff.y); gl_FragColor=vec4(length(sp)>0.25 ? 2.5*(exp(oc.r*3.0819)-1.0)*3.7065 : -1.0, abs(shk)<38.0&&length(of)>1.0 ? atan(of.y,of.x) : atan(sp.y,sp.x), z, shk); }
+      else{ vec2 tn=vec2(gTrG.x/max(cos((uv.y-0.5)*PI),0.05),gTrG.y*2.0); gl_FragColor=vec4(gTrS, gTrW*gTrRel, length(tn)>0.0?atan(tn.y,tn.x):0.0, 0.0); }
+      return;
+    }
     gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
@@ -6585,8 +6624,8 @@ void main(){
     float spec=pow(clamp(dot(wn,Ls),0.0,1.0),42.0);
     float glint=pow(clamp(dot(wn,Ls),0.0,1.0),160.0);   // hard sun glitter
     float openw=(1.0-smoothstep(-120.0,-8.0,z))*(1.0-sa_g);   // ice does not glitter (3.28)
-    col+=vec3(0.55,0.68,0.78)*spec*0.26*openw;
-    col+=vec3(0.90,0.95,1.00)*glint*0.35*openw;
+    col+=vec3(0.55,0.68,0.78)*spec*mix(0.26,0.05,uFloor.y)*openw;
+    col+=vec3(0.90,0.95,1.00)*glint*mix(0.35,0.05,uFloor.y)*openw;
     /* And damp the surface's own brightness texture over the abyss. r1 runs at
        a 11 km cell -- the same band as the sea-floor grain -- so at 5% it was
        a second system writing into the band the fabric owns, and the deep ocean
@@ -8194,11 +8233,73 @@ vec3 iceTiles(vec3 mk, float k, float lod){
   float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
   if(f<0.99)q+=iceLay(mk,1.0,38.0,lod)*(1.0-f); if(f>0.01)q+=iceLay(mk+500.0,0.0,70.0,lod)*f; return q;
 }
+/* THE SEA'S FLOOR (3.42, README 5.38). uFlE and uFlN hold how today's floor
+   slopes to the east and to the north (build/sea_floor.py, from GEBCO), read at
+   the place each piece of crust has today; uOc0 is how old that crust is today.
+   Where the crust of an older age is gone, uFlib's pieces of real floor are laid
+   as the ground is: ridge flanks turned with their crust, folds run along the
+   trench at their true distance from it, canyons run down from the shelf edge.
+   The answer is a slope, east and north, root-coded about the middle. */
+uniform sampler2D uFlE, uFlN, uFlib, uOc0;
+uniform float uAgeMa, uKm, uHave, uFlod;
+vec2 floorDec(vec2 c){ vec2 q=(c*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); return q*abs(q)*160.0; }
+vec2 sphUv(vec3 d){ return vec2(atan(d.z,d.x)/6.2831853+0.5, 0.5-asin(clamp(d.y,-1.0,1.0))/3.14159265); }
+/* one piece: row from the top, column, place in it, and how sharp */
+vec2 libS(float row, float col, vec2 u, float lod){
+  u=1.0-abs(1.0-mod(u,2.0)); float m=0.0015*exp2(lod); u=clamp(u,m,1.0-m); vec2 p=vec2(col+u.x,6.0-row+u.y)/vec2(8.0,7.0);
+  return floorDec(vec2(texture2DLodEXT(uFlib,p,lod).r, texture2DLodEXT(uFlib,p+vec2(0.5,0.0),lod).r));
+}
+vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
+  float age=a.x, z=a.z, K=a.w, S=b.x;
+  float wT=b.y*smoothstep(-135.0,-95.0,S)*(1.0-smoothstep(30.0,58.0,S)), wS=K<900.0?(1.0-wT)*smoothstep(-37.0,-24.0,K)*(1.0-smoothstep(2.0,9.0,K)):0.0;
+  float deep=smoothstep(-900.0,-2600.0,z), q=(1.0-wT-wS)*deep, n1=vnoise3(mk/2300.0+11.0), n2=vnoise3(mk/1500.0+37.0);
+  float known=step(0.0,age), old=smoothstep(35.0,95.0,age), slow=smoothstep(0.42,0.58,n1);
+  float w[6]; w[0]=wT; w[1]=wS; float fab=q*known*(1.0-0.80*old); w[2]=fab*slow; w[3]=fab-w[2];
+  float sm=(q-fab)*smoothstep(0.40,0.62,n2)*known; w[4]=sm; w[5]=q-fab-sm; float tot=wT+wS+q; if(tot<0.01)return vec2(0.0);
+  vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5; wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  const float P=118.0; vec3 p=mk/P+400.0, pw=p+wob*0.34, c0=floor(pw), up=normalize(mk); vec2 acc=vec2(0.0); float sum=1e-6;
+  vec3 e0=normalize(cross(up,vec3(0.13,0.97,0.21))), n0=cross(up,e0);
+  for(int i=0;i<27;i++){
+    vec3 id=c0+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g*g;
+    float k=hash3(id+71.7)*tot, h=hash3(id+93.1), col=floor(hash3(id+113.5)*3.999), fl=h<0.5?-1.0:1.0; vec3 d=(p-ctr)*P/307.2; float at=0.0; vec2 de=vec2(dot(d,Ec),dot(d,Nc));
+    for(int j=0;j<6;j++){
+      float a1=at+w[j], m=(j==0?1.0:smoothstep(at-0.05,at+0.05,k))-(j==5?0.0:smoothstep(a1-0.05,a1+0.05,k)); at=a1; m*=smoothstep(0.0,0.03,w[j])*g; if(m<1e-4)continue;
+      float ang=j==0?b.z:a.y, amp=1.0, row; vec2 u; if(j>3)ang=h*6.2832;
+      float ca=cos(ang), sa=sin(ang); u=j>3 ? vec2(dot(d,e0)*ca+dot(d,n0)*sa, dot(d,n0)*ca-dot(d,e0)*sa) : vec2(de.x*ca+de.y*sa, de.y*ca-de.x*sa); u.y*=fl;
+      if(j==0){ row=hash3(id+7.7)<0.5?4.0:5.0; u=vec2(0.60+S/307.2, 0.5+u.y+(r.y-0.5)*0.3); }
+      else if(j==1){ row=6.0; u=vec2(0.30-K/307.2, 0.5+u.y+(r.y-0.5)*0.4); }
+      else{ row=float(j)-2.0; u+=0.5+(r.xy-0.5)*0.25; if(j<4)amp=mix(1.0,0.55,smoothstep(8.0,70.0,age)); if(j==2)amp*=0.75; }
+      vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,3.1); s.y*=fl;
+      if(j>3){ vec3 t=e0*(s.x*ca-s.y*sa)+n0*(s.x*sa+s.y*ca); s=vec2(dot(t,Ec),dot(t,Nc)); } else s=vec2(s.x*ca-s.y*sa, s.x*sa+s.y*ca);
+      acc+=s*m*amp; sum+=m;
+    }
+  }
+  return acc/sum*min(tot,1.0);
+}
+vec3 crustAt(vec2 v){ return texture2D(uP0,uCell[2]+clamp(v,0.004,0.996)*uCs).xyz; }
+/* the place on the crust, evened between the cells it was read at */
+vec3 crustFine(vec2 v, float n){ vec2 q=v*n-0.5, f=fract(q); q=(floor(q)+0.5)/n; float s=1.0/n; vec3 a=crustAt(q), b=crustAt(q+vec2(s,0.0)), c=crustAt(q+vec2(0.0,s)), d=crustAt(q+s);
+  float far=6.0*uKm; if(distance(a,b)>far||distance(a,c)>far||distance(a,d)>far)return f.y<0.5?(f.x<0.5?a:b):(f.x<0.5?c:d); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
+vec3 seaFloor(vec4 a, vec4 b, vec2 v){
+  float s=1.5/uHave; vec3 c=crustFine(v,uHave), x1=crustAt(v+vec2(s,0.0)), x0=crustAt(v-vec2(s,0.0)), y1=crustAt(v+vec2(0.0,s)), y0=crustAt(v-vec2(0.0,s)), c1=crustAt(v);
+  vec3 N=distance(y1,y0)<8.0*uKm?y1-y0:distance(y1,c1)<5.0*uKm?y1-c1:c1-y0, up=normalize(c); N=normalize(N-up*dot(N,up)+vec3(1e-6)); vec3 E=distance(x1,x0)<8.0*uKm?x1-x0:distance(x1,c1)<5.0*uKm?x1-c1:c1-x0; E=dot(cross(N,up),E)<0.0?-cross(N,up):cross(N,up);
+  /* today's floor, turned with its crust; only where that crust is as old today as it should be */
+  vec2 uv=sphUv(up); vec3 oc=texture2DLodEXT(uOc0,uv,0.0).rgb; float have=length(oc.gb*2.0-1.0)>0.25?2.5*(exp(oc.r*3.0819)-1.0)*3.7065:-1.0, A=uAgeMa;
+  float wr=a.x>=0.0&&have>=0.0 ? 1.0-smoothstep(10.0,26.0,abs(have-(a.x+A))) : 1.0-smoothstep(4.0,25.0,abs(A)); if(abs(A)<1.0)wr=1.0;
+  vec3 e0=normalize(vec3(-up.z,0.0,up.x)), n0=normalize(vec3(0.0,-1.0,0.0)+up*up.y); float lod=max(0.0,uFlod);
+  vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)); vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
+  float l2=max(0.0,uLod+3.03);
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<2.6)o+=libFloor(c,E,N,a,b,l2,1.0)*wr*0.55;
+  o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
+}
 void main(){
-  vec4 a=texture2D(uP0,uCell[0]+vUv*uCs), b=texture2D(uP0,uCell[1]+vUv*uCs), c=texture2D(uP0,uCell[2]+vUv*uCs);
+  vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
   else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
 `,
