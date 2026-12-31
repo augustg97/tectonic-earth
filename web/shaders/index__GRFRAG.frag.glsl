@@ -30,8 +30,8 @@ const vec3 GT[42]=vec3[42](
   vec3(0.799,0.734,0.628),vec3(0.696,0.637,0.559),vec3(0.604,0.544,0.480),vec3(0.514,0.460,0.402),vec3(0.465,0.419,0.360),vec3(0.457,0.410,0.340),vec3(0.453,0.417,0.333),
   vec3(0.697,0.660,0.586),vec3(0.624,0.589,0.535),vec3(0.532,0.488,0.442),vec3(0.463,0.424,0.376),vec3(0.456,0.409,0.346),vec3(0.500,0.437,0.364),vec3(0.522,0.450,0.354),
   vec3(0.695,0.668,0.620),vec3(0.653,0.620,0.576),vec3(0.533,0.510,0.476),vec3(0.449,0.437,0.403),vec3(0.452,0.426,0.377),vec3(0.500,0.449,0.383),vec3(0.477,0.424,0.297),
-  vec3(0.802,0.792,0.771),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
-  vec3(0.814,0.803,0.788),vec3(0.688,0.633,0.610),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
+  vec3(0.823,0.811,0.782),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
+  vec3(0.883,0.891,0.901),vec3(0.741,0.702,0.697),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
 /* The satellite's colour for ground of this warmth and cover, read off 2,674 squares of 28 km in 179 places (3.42,
    build/ground_color.py; the rows are -12, -3, 5, 12, 19 and 25 degrees, the columns a cover of 0, .12, .3, .5, .7, .87 and 1),
    with our own colour's mean for such ground taken out to the power 1-GEXP, so what is left of it is how this place differs. */
@@ -171,7 +171,7 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
   vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
   float l2=max(0.0,uFlod+3.03);
-  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr)*(1.0-0.13*clamp(l2-0.8,0.0,3.2)); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
   o*=1.0+0.30*clamp(l2-0.8,0.0,3.2);       // seen from farther out the slopes average away, and the light has to be steeper to say as much
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }

@@ -74,7 +74,7 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.045*pow(nh,240.0)+0.007*pow(nh,70.0), 0.014*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*mix(0.016*pow(nh,240.0)+0.003*pow(nh,70.0), 0.005*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
     lin+=gw*(0.001+0.004*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
