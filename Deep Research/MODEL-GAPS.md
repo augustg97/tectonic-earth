@@ -8496,3 +8496,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Claimed:** that ground of a given climate, rock and plant cover looked much as such ground does today, in tone and grain.
 - **Drawn in the style of the real thing:** the pieces themselves. They are thirty-six places of today laid down by kind, and none marks a real place of its age. Before land plants the bare rows are used, which is the best stand-in there is; no satellite has seen land without soil life.
 - **Left.** Six kinds of ground are few: no lava plains, no peatland, no karst. Ages with plants unlike today's (Carboniferous lycopod forests, Triassic fern prairies) use modern cover.
+
+## Travelling ice and real ice (3.39): what is claimed and what is drawn
+
+- **Claimed:** how far the ice reached at each keyframe, as far as the record says, and that it came from the poles.
+- **Drawn in the style of the real thing:** the path of the edge between two keyframes. It follows the maps' own cold and covers ground evenly in time, where an ice-albedo runaway may have closed the last tropical seas in a few hundred years. The cracks and floes are sixteen pieces of today's ice laid down by kind.
+- **Left.** No icebergs, no tide cracks at grounding lines, no seasonal edge.

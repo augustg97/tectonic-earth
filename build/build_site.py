@@ -269,6 +269,9 @@ if os.path.isdir(isrc):
     _sb = open(os.path.join(isrc, _gp["asset"]), "rb").read()
     if _hl.sha256(_sb).hexdigest() != _gp["sha256"]:
         raise SystemExit("build_site: web/imagery/ground.webp does not match ground.json; run ground_atlas.py")
+    _ip = json.load(open(os.path.join(isrc, "ice.json")))
+    if _hl.sha256(open(os.path.join(isrc, _ip["asset"]), "rb").read()).hexdigest() != _ip["sha256"]:
+        raise SystemExit("build_site: web/imagery/ice.webp does not match ice.json; run ice_atlas.py")
     if os.environ.get("SKIP_AUDIT") != "1":
         _pc = subprocess.run([sys.executable, os.path.join(_here, "build_timeline_preview.py"), "--check"])
         if _pc.returncode == 1:
