@@ -8034,8 +8034,8 @@ void main(){
        the first high ground, as the coastal fogs do, and it thins toward every
        side by losing cells, never along a line. */
     float fray=0.65*(cn(sphere(lon,lat)*3.0+vec3(5.0,9.0,2.0))-0.5)+0.35*(cn(sphere(lon,lat)*8.0+vec3(1.0,3.0,7.0))-0.5);
-    float wall=smoothstep(0.25,1.3,sky.w+0.5*(wob2.w-0.5));
-    float sc=sub*smoothstep(0.08,0.62,sky.z+0.35*fray+0.16*(wob2.w-0.5))*(1.0-0.92*wall)*(1.0-0.55*land)*(1.0-0.45*uSnowball);
+    float wall=smoothstep(1.0,2.6,sky.w+0.9*(wob2.w-0.5));       // a range begins inland of the shore: asked lower down, the spread of its height kept the deck off the coast in front of it
+    float sc=sub*smoothstep(0.08,0.62,sky.z+0.35*fray+0.16*(wob2.w-0.5))*(1.0-0.92*wall)*(1.0-0.60*smoothstep(0.45,0.95,land))*(1.0-0.45*uSnowball);
     if(sc>0.001){
       /* THE DECK IS CLOUD LIKE THE REST: the observed deck (deckField),
          on the same renewal clock as everything around it (3.19) -- no mesh
