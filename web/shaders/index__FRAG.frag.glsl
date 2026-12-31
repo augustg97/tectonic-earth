@@ -6683,7 +6683,7 @@ void main(){
     /* BARE DOMES (3.43). An old shield is worn nearly flat, and what stands on it are
        lone domes of whole rock a km or so wide: the kopjes and inselbergs of Africa,
        Brazil, southern India. One to a cell at most, in patches of country. */
-    float dmK=smoothstep(0.45,0.70,gHard)*(1.0-smoothstep(0.06,0.18,rugC))*(1.0-smoothstep(0.08,0.35,lyP))*smoothstep(0.52,0.62,vnoise3(rqC*36.0+91.0))*smoothstep(1.4,0.5,gPxKm)*(1.0-gSnowC)*smoothstep(-8.0,4.0,T);
+    float dmK=smoothstep(0.35,0.60,gHard)*(1.0-smoothstep(0.06,0.18,rugC))*(1.0-smoothstep(0.08,0.35,lyP))*smoothstep(0.42,0.55,vnoise3(rqC*36.0+91.0))*smoothstep(1.4,0.5,gPxKm)*(1.0-gSnowC)*smoothstep(-8.0,4.0,T);
     if(dmK>0.02){
       vec3 dq=rqC*(6371.0/11.0), dc=floor(dq), dh=fract(sin(vec3(dot(dc,vec3(12.9,78.2,37.7)),dot(dc,vec3(39.3,11.1,83.2)),dot(dc,vec3(73.1,52.2,9.2))))*43758.5);
       vec3 dv=(dq-dc-0.5-(dh-0.5)*0.40)*11.0; float drd=dot(dv,rqC); dv-=rqC*drd;
@@ -6772,7 +6772,7 @@ void main(){
         }
       }
       /* Tidal creeks. */
-      float rcZ=smoothstep(13.0,4.0,z-wl)*smoothstep(1.3,2.3,mapS)*smoothstep(30.0,8.0,gShoreSd)*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(0.06,0.16,rugC));
+      float rcZ=smoothstep(24.0,7.0,z-wl)*smoothstep(1.2,2.2,mapS)*smoothstep(31.0,14.0,gShoreSd)*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(0.06,0.16,rugC));
       if(rcZ>0.02 && gShoreSd<900.0){
         float rcK=mix(0.052,0.008,smoothstep(1.0,24.0,gShoreSd)), c1=abs(vnoise3(rm*760.0+vec3(3.0,41.0,9.0))-0.5), c2=abs(vnoise3(rm*1650.0+vec3(13.0,2.0,57.0))-0.5), aa=0.16*gPxKm;
         float rcI=max(1.0-smoothstep(rcK,rcK+0.02+aa,c1), 0.8*(1.0-smoothstep(rcK*0.8,rcK*0.8+0.03+2.0*aa,c2)))*(1.0-0.6*smoothstep(0.8,3.0,gPxKm));
