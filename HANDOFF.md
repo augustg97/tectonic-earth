@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,27 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.28 this round (the timeline in motion, coasts, the sea floor), §5.27 the round before (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.29 this round (closer in), §5.28 the round before (the timeline in motion, coasts, the sea floor), §5.27 the one before that (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: the timeline in motion (3.33, 2026-12-30)
+## The latest round: closer in (3.34, 2026-12-31)
+
+README §5.29, trap 7.108. Item 8, the last of the approved nine.
+
+- `app.js`: `ZOOM_IN` 1.16, `PYR_TOP` 4. `carve.js`: `LEVELS` 4. `GRFRAG`, `CFRAG` (`cloudFine`), `FRAG` (`trTapS`, shelf edge, lake margins). No field or sheet changed.
+- Tested on August's Mac: zooming in from 2.9 to 1.16 is sharp 0.6 s after it stops, a drag at 1.16 stays sharp throughout, slider moves at a median 4 ms a frame, tilted views clean.
+- **Known:** dark flat patches with firm edges in some dry lake basins (15 E, 28 S at 100 Ma); not the lake rim, the real ground or the carving. After a slider move at 1.16 the ground takes about a second to sharpen.
+- **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: the timeline in motion (3.33, 2026-12-30)
 
 README §5.28, traps 7.106-7.107. Items 5, 6, 7 and 9 of the approved nine (coasts and lakes, deserts, snowball ages, the sea floor), and August's report that detail popped out and old textures in whenever the slider moved.
 
@@ -29,7 +38,6 @@ README §5.28, traps 7.106-7.107. Items 5, 6, 7 and 9 of the approved nine (coas
 - Fields: `_w` of every age (shelf and coast distances), `_e` and `_w` at 0 Ma from the survey (`present_coast.py`, which must be run after any rebuild of phan_0000_e or _w).
 - All 251 world sheets baked afresh, with the small sheets, the lean set and the timeline preview.
 - Tested on August's Mac (Apple M5 Ultra): slider moves at 5 to 130 Myr/s and playback at 3 and 10 Myr/s, from zoom 1.5 to 2.9, at a median 4 to 5 ms a frame, with no old picture at any point. Above about 20 Myr/s the colours and coasts come from the small sheets (40 km a pixel) and sharpen about half a second after the slider stops.
-- **Next:** item 8, closer zoom (about twice as near; the clamp is 1.35).
 - **Made in a cloud session.** `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
 ## The round before: steady close views, real ground (3.32, 2026-12-30)

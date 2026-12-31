@@ -2270,6 +2270,22 @@ void trTap(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
   s=mix(mix(sv.x,sv.y,t.x), mix(sv.z,sv.w,t.x), t.y);
   g=vec2(mix(sv.y-sv.x, sv.w-sv.z, t.y)*1024.0, mix(sv.z-sv.x, sv.w-sv.y, t.x)*512.0);
 }
+/* The same distance with a slope that never breaks (3.34): a quadratic spline
+   over the nine texels round uv. Four texels give a flat facet per 39 km cell,
+   and up close every fold along a trench turned a corner at the cell's edge. */
+void trTapS(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
+  vec2 f=vec2(uv.x*1024.0, clamp(uv.y,0.0,1.0)*512.0), i=floor(f), t=f-i-0.5;
+  vec3 wx=vec3(0.5*(0.5-t.x)*(0.5-t.x),0.75-t.x*t.x,0.5*(0.5+t.x)*(0.5+t.x)), wy=vec3(0.5*(0.5-t.y)*(0.5-t.y),0.75-t.y*t.y,0.5*(0.5+t.y)*(0.5+t.y));
+  vec3 dx=vec3(t.x-0.5,-2.0*t.x,t.x+0.5), dy=vec3(t.y-0.5,-2.0*t.y,t.y+0.5);
+  float sw=0.0, ss=0.0; vec2 sg=vec2(0.0), vg=vec2(0.0);
+  for(int j=0;j<3;j++)for(int k=0;k<3;k++){
+    float a=255.0*texture2D(stk,vec2((mod(i.x+float(k)-1.0,1024.0)+0.5)/1024.0,(clamp(i.y+float(j)-1.0,0.0,511.0)+0.5)/1536.0)).a;
+    if(a<1.5)continue;
+    float v=((a-2.0)/253.0*2.0-1.0)*250.0, w=wx[k]*wy[j]; vec2 d=vec2(dx[k]*wy[j],wx[k]*dy[j]);
+    sw+=w; ss+=w*v; sg+=d*v; vg+=d;
+  }
+  cov=sw; s=ss/max(sw,1e-4); g=(sg-vg*s)*vec2(1024.0,512.0);     // the texels that are not there count as the mean
+}
 /* THE SECTION IS NOT A GAUSSIAN (3.19). 3.17 drew every trench as the same
    two-sided bell along a smooth distance field, and the user saw it at once:
    "unnaturally straight and symmetrical". A real trench is neither. Its axis
@@ -3488,6 +3504,10 @@ vec3 oceanColour(float z, vec3 sd, float latd){
       float silt=smoothstep(0.54,0.72,fbm3(mv*vec3(15.0,29.0,15.0)+51.0))*(1.0-smoothstep(8.0,85.0,dq))*(0.35+0.65*gSeaRiv);
       q=mix(q, vec3(0.400,0.410,0.310), 0.50*silt);
       q*=0.90+0.20*n2;
+      /* Below 60 m or so the floor is lost to the eye, and the outer shelf is
+         the blue of the slope beside it (3.34, seen from close up, where its
+         own tone was a strip of slate along the coast). */
+      inW*=1.0-0.85*smoothstep(2.4,1.0,gPxKm)*smoothstep(45.0,150.0,dd);
       c=mix(c,q,inW*0.94*era);
     }
   }
@@ -3590,8 +3610,8 @@ void main(){
   gWarp=warpAt(uv);
   if(uTrench.z>0.0 && uTrench.x+uTrench.y>0.5){
     float sA=0.0, cA=0.0, sB=0.0, cB=0.0; vec2 gA=vec2(0.0), gB=vec2(0.0);
-    if(uTrench.x>0.5) trTap(stkA, uv, sA, cA, gA);
-    if(uTrench.y>0.5) trTap(stkB, uv, sB, cB, gB);
+    if(uTrench.x>0.5) trTapS(stkA, uv, sA, cA, gA);
+    if(uTrench.y>0.5) trTapS(stkB, uv, sB, cB, gB);
     float wa=cA*(1.0-mixf), wb=cB*mixf, ws=wa+wb;
     if(ws>1e-3){ gTrS=(wa*sA+wb*sB)/ws; gTrG=(wa*gA+wb*gB)/ws; gTrW=min(ws,1.0)*uTrench.z; gTrUv=uv; }
   }
@@ -3750,8 +3770,9 @@ void main(){
     /* 3.33: the lookup wanders a few km with the crust, so the edge has the
        spurs and gullies of a real one between texels 20 km apart. The baked
        number is a distance on a real slope and rises slowly on a gentle floor
-       (shelf_edge.py), so an edge 2 units wide is crisp on the one and tens of
-       km soft on the other; gShelfS says which this is. */
+       (shelf_edge.py), so an edge a few units wide is crisp on the one and tens of
+       km soft on the other; gShelfS says which this is.
+       3.34: never narrower than 9 km, or from close up a shelf is a strip of flat paint. */
     vec3 dsh=dirFromUv(uv), msh=matDir(dsh);
     vec3 wsh=(vec3(vnoise3(msh*70.0),vnoise3(msh*70.0+19.3),vnoise3(msh*70.0+41.7))-0.5)*11.0
             +(vec3(vnoise3(msh*210.0+7.0),vnoise3(msh*210.0+27.1),vnoise3(msh*210.0+53.9))-0.5)*5.0
@@ -3760,7 +3781,7 @@ void main(){
     vec2 ush=uvFromDir(normalize(dsh+wsh-dsh*dot(wsh,dsh)));
     vec4 sha=texture2D(waterA,wA(ush)), shb=texture2D(waterB,wB(ush));
     float sdk=(mix(sha.b,shb.b,mixf)*255.0-128.0)*(40.0/127.0);   // km, + on the shelf side
-    gShelfE=smoothstep(0.0,1.0,clamp(0.5+sdk/max(1.6*fwidth(sdk),2.4),0.0,1.0));
+    gShelfE=smoothstep(0.0,1.0,clamp(0.5+sdk/max(1.6*fwidth(sdk),9.0),0.0,1.0));
     gShelfK=sdk; gShelfS=smoothstep(0.25,0.70,fwidth(sdk)/max(gPxKm,1e-3));
   }
   wl = dryb>0.5 ? -2350.0 : 0.0;   // brine surface; deeper ground floods itself
@@ -7898,6 +7919,11 @@ void main(){
       float rimW=smoothstep(mix(0.4,0.08,aridL),mix(6.0,3.0,aridL),lakeDepth)*(1.0-shore)*(1.0-landIce);
       float saltL=aridL*smoothstep(8.0,20.0,T);
       vec3 rimc=mix(vec3(0.150,0.200,0.105), vec3(0.700,0.680,0.630), saltL);
+      /* From close up (3.34) the wet ground round a lake is meadow, reed bed and
+         bare mud in patches, thickest by the water: one dark tone to the very
+         end of the field read as a hole in the ground. */
+      float cl=smoothstep(2.4,1.0,gPxKm); vec3 mr=matDir(sdir);
+      rimW*=mix(1.0, smoothstep(0.34,0.72,0.55*fbm3(mr*430.0+13.0)+0.45*fbm3(mr*1500.0+29.0)+0.30*smoothstep(1.0,6.5,lakeDepth)-0.10)*0.85, cl);
       col=mix(col, rimc, rimW*mix(0.38,0.62,saltL)*uShore.z);
     }
     }
@@ -8453,6 +8479,31 @@ float deckLand(vec2 q){
   if(mixf>0.00001){ float b=texture2D(elevB,q).r*2.0-1.0; h=mix(h,sign(b)*b*b*8000.0,mixf); }
   return smoothstep(-2500.0,300.0,h);
 }
+/* CLOUD UP CLOSE (3.34). The observed sky holds a point every 10 km, and from
+   1,000 km up that is a smear. Between the points the edge of a cloud is worn
+   into the lobes and streets clouds have, 30 km down to 2, each size only once
+   the screen can hold it. It rides the piece of sky it belongs to, so it moves
+   as the cloud moves. gPx is the pixel in km. */
+uniform float uCloudFine;
+float gPx=99.0;
+float fh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float cloudFine(vec2 q){
+  if(gPx>4.5||uCloudFine<=0.0)return 0.0;
+  vec3 p=sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0;
+  p+=(vec3(fn3(p/41.0),fn3(p/41.0+17.0),fn3(p/41.0+31.0))-0.5)*26.0;
+  float s=0.0,a=0.42,L=27.0;
+  for(int i=0;i<5;i++){
+    float k=smoothstep(0.55,0.22,gPx/L); if(k<=0.0)break;
+    float n=fn3(p/L+float(i)*7.3); s+=a*k*(i==0?2.3*(n-0.5):mix(2.0*(n-0.5),3.4*abs(n-0.5)-0.46,0.6));   // heaps with creases between them
+    L*=0.50; a*=0.72;
+  }
+  return s*uCloudFine*smoothstep(4.5,1.6,gPx);
+}
+/* The observed density with that wear on it: most at the edge, little in a solid sheet or a clear sky. */
+float worn(float raw,vec2 q){ return clamp(raw+cloudFine(q)*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
 vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
@@ -8468,7 +8519,7 @@ vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   float lift=0.045*cos(lat)*n1*sin(t*0.019+0.7);
   // Keep longitude unwrapped for continuous mip derivatives at the dateline.
   vec2 q=vec2((sourceLon+shear+bend)/(2.0*PI)+0.5,(lat+lift)/PI+0.5);
-  float raw=texture2D(uCloudDetail,q).r;
+  float raw=worn(texture2D(uCloudDetail,q).r,q);
   float broad=texture2D(uCloudDetail,q,2.0).r;
   float d=smoothstep(lo0,0.98,raw);
   float tau=2.8*pow(d,1.25)*gain;
@@ -8585,7 +8636,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
     if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
-    float raw=texture2D(uCloudDetail,q).r;
+    float raw=worn(texture2D(uCloudDetail,q).r,q);
     float broad=texture2D(uCloudDetail,q,2.0).r;
     float lo=min(lo0+(1.0-w)*0.45,0.90);
     float d=smoothstep(lo,0.98,raw)*smoothstep(0.0,0.22,w);
@@ -8630,7 +8681,7 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0){
       float f=fract(x/14.0+0.5*float(j));
       float tw=1.0-abs(2.0*f-1.0);            // this copy's share of its tile
       vec2 q=vec2((c-16.0+14.0*f)/360.0+0.5,sLat/180.0+0.5);
-      float raw=texture2D(uCloudDetail,q).r;
+      float raw=worn(texture2D(uCloudDetail,q).r,q);
       float broad=texture2D(uCloudDetail,q,2.0).r;
       // a deck persists, so its phases erode half as deep as the weather's;
       // the tile only gently, or two half-eroded copies of a thin deck would
@@ -8800,6 +8851,7 @@ void main(){
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
   vec3 sp=sphere(lon,lat);
+  gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
   vec3 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec3(0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
@@ -8949,27 +9001,41 @@ vec3 groundMean(vec3 c, float T, float h){
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
 }
+/* Which piece of a kind: the sand and the plants have their own by warmth, wetness and colour. */
+float pieceCol(int row, float z, float a, vec3 c, float T, float h){
+  if(row==0){ float cold=smoothstep(11.0,2.0,T); return a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
+  if(row==5) return T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+  return floor(z);
+}
 vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   float w[6]; groundKinds(c,T,h,w);
   vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
   wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  /* WHERE ONE KIND GIVES WAY TO THE NEXT (3.34). The choice is made for every
+     pixel from fields 10 km coarse, and a hard choice drew their stairs as
+     flat patches with square corners. The line is now ragged at the scale of
+     fields and gullies, and one ground thins into the other across it. */
+  float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
     float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g;   // far enough that no place is left without a piece
-    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
-    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
-    float col=floor(z);
-    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
-    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+    float k=hash3(id+71.7)+rag, a=hash3(id+93.1), z=hash3(id+113.5)*6.0;
     float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
     vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.10;
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
-    int ix=row*6+int(col);
-    vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
-    t*=pow(GM[ix],vec3(GEXP-1.0));
-    acc+=t*g; sum+=g;
+    float c0=0.0; const float E=0.09;
+    for(int j=0;j<6;j++){
+      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==5?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m*=smoothstep(0.0,0.03,w[j]); if(m<0.01)continue;
+      float ca0=pieceCol(j,z,a,c,T,h-0.07), ca1=pieceCol(j,z,a,c,T,h+0.07), f=1.0;
+      if(ca0!=ca1){ float H=h<0.675?0.55:0.80; f=smoothstep(H-0.07,H+0.07,h); }
+      for(int v=0;v<2;v++){
+        float col=v==0?ca1:ca0, mv=m*(v==0?f:1.0-f)*g; if(mv<0.002*g)continue;
+        vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb;
+        acc+=t*pow(GM[j*6+int(col)],vec3(GEXP-1.0))*mv; sum+=mv;
+      }
+    }
   }
   return acc/sum;
 }
@@ -9560,7 +9626,7 @@ CN_NEW:`float cn(vec3 p){
    node (build/carve_test.js). README 5.26. */
 (function(root){
 'use strict';
-const CORE=256, PAD=32, N=CORE+2*PAD, ROWS=16, LEVELS=3;
+const CORE=256, PAD=32, N=CORE+2*PAD, ROWS=16, LEVELS=4;
 const D2R=Math.PI/180, KMV=20015.09, KMU=40030.17;      // half and whole way round
 /* Level 1 has 16 rows of tiles pole to pole (a cell is 4.9 km), each level
    after it twice as many. A band's tiles are as wide as they are tall at the
@@ -9639,7 +9705,7 @@ const RIV=1500;                       // water that makes a river, in km2 of wel
    mapped river is handed down to the finer tiles: the Rio Grande is a small
    river through dry country and was lost when only the great ones were. */
 const carries=s=>3200*Math.pow(7,Math.max(s,0));
-const P={K:[0.030,0.030,0.030], m:0.5, it:[24,9,7], noise:[1.2,1.5,1.7], lift:0.10, up:0.05, creep:0.16};
+const P={K:[0.030,0.030,0.030,0.030], m:0.5, it:[24,9,7,6], noise:[1.2,1.5,1.7,1.9], lift:0.10, up:0.05, creep:0.16};
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
    relief there is to cut, noise. par: {out of the parent, level, row, col}.
@@ -10166,7 +10232,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261230-2343';
+const DATA_V='20261231-0050';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -10965,7 +11031,7 @@ function initGL(){
       uNz:mat.uniforms.uNz,   // the baked noise lattice, shared with the terrain
       uWeatherTime:{value:0}, uEra:{value:state.age}, uRainReady:{value:0},
       uAir:mat.uniforms.uAir,   // one light for ground and cloud
-      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0},
+      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0}, uCloudFine:{value:+(_sq.get('cfine')??1)},
       uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
       uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
@@ -11025,7 +11091,7 @@ function initGL(){
       const[a,b]=[...ptrs.values()];
       const d=Math.hypot(a.x-b.x,a.y-b.y);
       if(pinchD>0&&d>0)
-        state.zoom=Math.max(1.35,Math.min(5,state.zoom*(pinchD/d)));
+        state.zoom=Math.max(ZOOM_IN,Math.min(5,state.zoom*(pinchD/d)));
       pinchD=d; return;
     }
     if(!dragging)return;
@@ -11075,7 +11141,7 @@ function initGL(){
   // to leap past whole zoom levels of visible span.
   cv.addEventListener('wheel',e=>{e.preventDefault();
     const ws=.0016*Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10);
-    _glide.zoom=Math.max(1.35,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
+    _glide.zoom=Math.max(ZOOM_IN,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
 }
 
 function lineSeg(list,color,width,rBase){
@@ -13678,7 +13744,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261230-331';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-334';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -13744,8 +13810,9 @@ function pyrIn(L,v,b,g){
   return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
 /* The finest level the picture can show, and how finely a tile of it is drawn. */
-function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:3;}
-function pyrRes(L,px){return L===3&&px<1.3?2:1;}
+const PYR_TOP=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
+function pyrLevel(px){const q=_bigGpu?1:0.72; return px>3.7*q?1:px>2.2*q?2:px>1.05*q?3:4;}
+function pyrRes(L,px){return L===4&&px<0.55?2:1;}
 function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
 function pyrClear(lost){
   if(lost){_mo.car=[];_mo.spare=[];_mo.lay=null;_mo.roll=null;for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true;for(const m of MINIS.values())m.tex=null;}
@@ -13755,7 +13822,7 @@ function pyrClear(lost){
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return;
-    t.px=t.L<3&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
+    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -13866,7 +13933,7 @@ function _pyrDraw(t,res){
   _pyrCopy(_pyrF[res].texture); img.texture.generateMipmaps=true; _flat(_copyMat,img,0,0,S,S);
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
   const had=!!t.img; _pyrDrop(t); t.img=img; t.res=res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
-  if(!had){t.a=0;t.born=performance.now();if(t.L<3)_pyr.soft=true;} _pyr.dirty=true;
+  if(!had){t.a=0;t.born=performance.now();if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
   return cost;
 }
 function _pyrTrim(){
@@ -13886,16 +13953,16 @@ function pumpPyramid(rawMs){
   _pyrHarvest();
   const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
   const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
-  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<3)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
+  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<PYR_TOP)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
   /* Wide views: the rest of the planet too, nearest first, so a turn of the
      globe meets finished ground. As much of it as three quarters of the memory holds. */
   if(L===1&&_pyr.bytes<PYR_BYTES*0.75){ const C=v.C, seen=new Set(want); want.push(...pyrLattice(1).filter(q=>!seen.has(q)).sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z)); }
   let room=_pyr.px, left=0, n=0, first=0, rough=0;
   for(const q of want){
-    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<3)rough++;}
+    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<L)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
   }
-  if(n<want.length&&want[n].L<3&&n<_pyr.need)rough++;      // stopped short of them
+  if(n<want.length&&want[n].L<L&&n<_pyr.need)rough++;      // stopped short of them
   _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   _pyrTrim();
@@ -13956,7 +14023,7 @@ function pyrWindow(){
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
     for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
-    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<3); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<PYR_TOP); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   }
   U.tile.value=w.rt.texture; U.uTileOn.value=1;
 }
@@ -14141,7 +14208,7 @@ function pumpRoll(rawMs){
     const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, a=new THREE.Quaternion();
     if(s>=0&&_crustTurn(_bound.p,s,A[R.k].age,a)&&_crustTurn(_bound.p,s,state.age,_q1)){ a.multiply(_q1.invert()); for(const x of [v.C,v.E,v.N])x.applyQuaternion(a); }
     const m=0.16, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; v.x0=Math.max(-1,v.x0-gx); v.x1=Math.min(1,v.x1+gx); v.y0=Math.max(-1,v.y0-gy); v.y1=Math.min(1,v.y1+gy);
-    R.v=v; R.L=pyrLevel(v.px); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
+    R.v=v; R.L=Math.min(3,pyrLevel(v.px)); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
   }
   bindStill(R.k);                                                            // bindTextures() puts the pair on screen back before the next frame
   _pyr.mark=_pyr.clock+1; let room=_pyr.px, left=0;
@@ -14179,7 +14246,7 @@ function _groundPlane(rt,win,W,H){
     rt.scissorTest=false; renderer.setClearColor(cc,ca); return;
   }
   const w=Math.ceil(W/2), h=Math.ceil(H/2);
-  if(!_grRT)_grRT=[0,1,2].map(()=>new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
+  if(!_grRT)_grRT=[0,1,2].map(k=>new THREE.WebGLRenderTarget(w,h,{type:k<2?THREE.HalfFloatType:THREE.FloatType,minFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,magFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
   const keep=[u.uAtlasOn.value,u.uCarveOn.value]; u.uAtlasOn.value=0; u.uCarveOn.value=0;
   for(let k=0;k<3;k++){ u.uCarveIn.value=3+k; drawWindow(_grRT[k],win,null,false); }
   u.uCarveIn.value=0; [u.uAtlasOn.value,u.uCarveOn.value]=keep;
@@ -15020,14 +15087,14 @@ function buildLegend(){
                 state.rot = -((lon + 90) * DEG);
                 state.tilt = lat * DEG;
                 /* CLAMP TO WHAT THE UI CAN REACH. The wheel and pinch handlers
-                   both clamp to [1.35, 5]; this path wrote state.zoom raw, so a
+                   both clamp to [ZOOM_IN, 5]; this path wrote state.zoom raw, so a
                    verification shot could render a camera no user can get to.
-                   Below about 1.35 the terrain smears into long radial spikes,
+                   At 1.0 the terrain smears into long radial spikes,
                    and a whole round was spent measuring "whole-globe interiors"
                    from shots taken at zoom 1.0 -- which were not globes at all
                    but streaked close-ups. An instrument that can reach states
                    the app cannot will keep reporting defects that do not exist. */
-                if (o.zoom != null) state.zoom = Math.max(1.35, Math.min(5, o.zoom));
+                if (o.zoom != null) state.zoom = Math.max(ZOOM_IN, Math.min(5, o.zoom));
                 if (o.gtilt != null) state.gtilt = o.gtilt;
                 if (o.head != null) state.head = o.head;
                 if (o.age != null) jumpTo(o.age);
