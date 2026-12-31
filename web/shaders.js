@@ -7184,7 +7184,7 @@ float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.
   return s-0.5; }
 float iceShare(vec2 q, float m){
   if(uIceN.x<0.0||m<0.002||m>0.998) return m;
-  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(-0.9,-0.3,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
   float ln=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(ln),sin(la),cos(la)*sin(ln));
   float F=iceMix(a,b,m,uIceM)+(iceRag(p*7.0)*1.3+iceRag(p*19.0+5.0)*1.2+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
   float s=smoothstep(-0.22,0.22,b>a?F:-F); s=mix(b>a?0.0:1.0,s,b>a?smoothstep(0.0,0.06,m):smoothstep(0.0,0.06,1.0-m)); s=mix(b>a?1.0:0.0,s,b>a?smoothstep(0.0,0.06,1.0-m):smoothstep(0.0,0.06,m));
@@ -8375,7 +8375,7 @@ float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.
   return s-0.5; }
 float iceShare(vec2 q, float m){
   if(uIceN.x<0.0||m<0.002||m>0.998) return m;
-  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(-0.9,-0.3,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
   float ln=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(ln),sin(la),cos(la)*sin(ln));
   float F=iceMix(a,b,m,uIceM)+(iceRag(p*7.0)*1.3+iceRag(p*19.0+5.0)*1.2+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
   float s=smoothstep(-0.22,0.22,b>a?F:-F); s=mix(b>a?0.0:1.0,s,b>a?smoothstep(0.0,0.06,m):smoothstep(0.0,0.06,1.0-m)); s=mix(b>a?1.0:0.0,s,b>a?smoothstep(0.0,0.06,1.0-m):smoothstep(0.0,0.06,m));
