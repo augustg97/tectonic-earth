@@ -76,7 +76,10 @@ uniform float uDrainOn;   // drainage coordinates (chi across, omega along; B5 s
 uniform sampler2D stkA, stkB;
 uniform vec4 uStkSel;    // source of the _t, _f, _q A-taps, _x A-taps: 0 stkA, 1 stkB
 uniform vec2 uStkSelB;   // source of the _q B-taps, _x B-taps
-vec4 stkTap(float sel, vec2 st){ return sel>0.5 ? texture2D(stkB,st) : texture2D(stkA,st); }
+/* Since 3.44 the texture is 2816 rows: rows 2048..2815 hold _g, what the ground is made of (rock_map.py). The bands above keep
+   their old addresses, in parts of 2048; stkV turns one into the texture's own. */
+vec2 stkV(vec2 st){ return vec2(st.x, st.y*(2048.0/2816.0)); }
+vec4 stkTap(float sel, vec2 st){ st=stkV(st); return sel>0.5 ? texture2D(stkB,st) : texture2D(stkA,st); }
 vec4 stkFore(vec2 uv){ return stkTap(uStkSel.y, vec2(uv.x, clamp(uv.y, 0.5/512.0, 1.0-0.5/512.0)*0.25)); }
 /* _t at columns 512..1023, and since 3.43 _b (belt_memory.py) at 0..511 where _t's second copy was: each mixes its own two ends at the date line. */
 uniform float uStkMem;   // source of the _b taps: 0 stkA, 1 stkB, under 0 none
@@ -88,13 +91,20 @@ vec4 stkHalf(float sel, vec2 uv, float x0){
 }
 vec4 stkTect(vec2 uv){ return stkHalf(uStkSel.x,uv,512.0); }
 vec4 stkMem(vec2 uv){ return stkHalf(uStkMem,uv,0.0); }
+uniform vec2 uStkRock;  // which keyframes have _g
+vec4 rockTap(sampler2D t, vec2 uv){ vec4 c=texture2D(t, vec2(uv.x, (2304.0+clamp(uv.y,0.5/512.0,1.0-0.5/512.0)*512.0)/2816.0)); c.a=(c.a*255.0-24.0)/231.0; return c; }      // lava, limestone, red beds, sand
+vec4 landTap(sampler2D t, vec2 uv){                                                                       // salt, live volcanoes, the wind's turn, how near a rift is
+  float x=fract(uv.x)*512.0, y=(2048.0+clamp(uv.y,0.5/256.0,1.0-0.5/256.0)*256.0)/2816.0; vec4 c;
+  if(x>0.5&&x<511.5) c=texture2D(t,vec2(x/1024.0,y)); else{ float k=x<1.0 ? x+0.5 : x-511.5; c=mix(texture2D(t,vec2(511.5/1024.0,y)),texture2D(t,vec2(0.5/1024.0,y)),k); }
+  c.a=(c.a*255.0-24.0)/231.0; c.b=(c.b*255.0-128.0)/120.0; return c;
+}
 /* THE ICE MAP (3.28, build/ice_field.py). Two signed fields that read like
    degrees past the freezing line -- ice where positive, the margin at zero --
    one for the land (k 1) and one for the sea (k 0). Lossy grey WebP, so the
    lowest code is about 0.1 degree of noise, well under the edge octaves. */
 uniform vec2 uIceMap;    // 1 where keyframe i / j has its ice band; with neither, the latitude rule stands in
 float iceTap(sampler2D t, vec2 uv, float k){
-  return (texture2D(t, vec2(uv.x, 0.5+0.25*(k+clamp(uv.y,0.5/512.0,1.0-0.5/512.0)))).r*255.0-128.0)*0.1;
+  return (texture2D(t, stkV(vec2(uv.x, 0.5+0.25*(k+clamp(uv.y,0.5/512.0,1.0-0.5/512.0))))).r*255.0-128.0)*0.1;
 }
 uniform float uIceM;
 /* THE ICE EDGE TRAVELS (3.39). a and b are the ice maps of two ages, over 0 where
@@ -123,7 +133,7 @@ uniform float uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 uniform float uIceNow;     // how much of the picture is today's keyframe
 float iceShift(vec2 uv){
   vec2 st=vec2(uv.x, 0.75+0.25*clamp(uv.y,0.5/512.0,1.0-0.5/512.0));
-  vec2 a=texture2D(stkA,st).rb, b=texture2D(stkB,st).rb;
+  st=stkV(st); vec2 a=texture2D(stkA,st).rb, b=texture2D(stkB,st).rb;
   return mix((a.y-a.x)*uIceMap.x, (b.y-b.x)*uIceMap.y, mixf)*5100.0;
 }
 /* 0..1: do GRASSES exist and form a sward here yet. Vegetation as a whole is
@@ -826,9 +836,22 @@ uniform sampler2D uNz;
 /* REAL GROUND (3.32), the part of it that every pixel needs: what kinds of
    ground lie here, and the mean colour Sentinel-2 sees on that mixture. The
    pieces themselves are laid by GRFRAG, once per view. README 5.27. */
-uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit
+uniform vec4 uFloor;       // the real sea floor (3.42): x its relief, y its colours, z how steeply it is lit, w whether its maps are here
 uniform vec4 uGround;      // x on, y how far bare ground takes the satellite's colour, z the same for plants, w detail
 float gFl=0.0; vec2 gFlS=vec2(0.0);
+float gDbgT=15.0; float gRkS=0.0;           // how far the ground here wears its own rock's colour (3.44): the satellite's mean for such country stands back
+uniform vec4 uCrat[8];     // impact craters that still show at this age: where on the crust (today's address), radius in km; 0 none
+uniform float uCratF[8];   // how fresh each is
+/* One volcano to a cell at most, on the crust itself. rk where, cs the cell in km, seed; out: x how far from the middle in
+   radii, y the bearing, z its radius in km, w a die. x over 2 none. */
+vec4 coneIn(vec3 m, vec3 mE, vec3 mN, float cellK, float seed, float act){
+  vec3 q=m*(6371.0/cellK)+seed*7.31, c=floor(q); float h1=hash3(c+seed), h2=hash3(c+seed+31.7), h3=hash3(c+seed+77.1), h4=hash3(c+seed+11.9);
+  if(h1>act) return vec4(9.0);
+  vec3 dv=(q-c-0.5-(vec3(h2,h3,h4)-0.5)*0.34)*cellK; float rd=dot(dv,m); dv-=m*rd; float rc=cellK*mix(0.11,0.24,h2*h2)*smoothstep(0.0,0.12,act-h1);
+  if(abs(rd)>cellK*0.24||rc<0.6) return vec4(9.0);
+  return vec4(length(dv)/rc, atan(dot(dv,mN),dot(dv,mE)), rc, h4);
+}
+vec4 gLand=vec4(0.0);     // salt, live volcanoes, the wind's turn, how near a rift is
 float gRugG=0.0;           // how rugged the country is, from main()
 const float GEXP=0.60;     // the piece's share of the colour; the age's own keeps the rest
 /* How much of each kind of ground lies here: sand, hot rock, rugged, cold, red; plants. */
@@ -1031,10 +1054,10 @@ void trTap(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
   vec2 i0=floor(f), t=f-i0;
   float x0=mod(i0.x,1024.0), x1=mod(i0.x+1.0,1024.0);
   float y0=clamp(i0.y,0.0,511.0), y1=clamp(i0.y+1.0,0.0,511.0);
-  vec4 a=255.0*vec4(texture2D(stk,vec2((x0+0.5)/1024.0,(y0+0.5)/2048.0)).a,
-                    texture2D(stk,vec2((x1+0.5)/1024.0,(y0+0.5)/2048.0)).a,
-                    texture2D(stk,vec2((x0+0.5)/1024.0,(y1+0.5)/2048.0)).a,
-                    texture2D(stk,vec2((x1+0.5)/1024.0,(y1+0.5)/2048.0)).a);
+  vec4 a=255.0*vec4(texture2D(stk,vec2((x0+0.5)/1024.0,(y0+0.5)/2816.0)).a,
+                    texture2D(stk,vec2((x1+0.5)/1024.0,(y0+0.5)/2816.0)).a,
+                    texture2D(stk,vec2((x0+0.5)/1024.0,(y1+0.5)/2816.0)).a,
+                    texture2D(stk,vec2((x1+0.5)/1024.0,(y1+0.5)/2816.0)).a);
   vec4 v=step(1.5,a);
   vec4 sv=((a-2.0)/253.0*2.0-1.0)*250.0;                 // trench_field.S_KM
   vec4 w=vec4((1.0-t.x)*(1.0-t.y), t.x*(1.0-t.y), (1.0-t.x)*t.y, t.x*t.y)*v;
@@ -1053,7 +1076,7 @@ void trTapS(sampler2D stk, vec2 uv, out float s, out float cov, out vec2 g){
   vec3 dx=vec3(t.x-0.5,-2.0*t.x,t.x+0.5), dy=vec3(t.y-0.5,-2.0*t.y,t.y+0.5);
   float sw=0.0, ss=0.0; vec2 sg=vec2(0.0), vg=vec2(0.0);
   for(int j=0;j<3;j++)for(int k=0;k<3;k++){
-    float a=255.0*texture2D(stk,vec2((mod(i.x+float(k)-1.0,1024.0)+0.5)/1024.0,(clamp(i.y+float(j)-1.0,0.0,511.0)+0.5)/2048.0)).a;
+    float a=255.0*texture2D(stk,vec2((mod(i.x+float(k)-1.0,1024.0)+0.5)/1024.0,(clamp(i.y+float(j)-1.0,0.0,511.0)+0.5)/2816.0)).a;
     if(a<1.5)continue;
     float v=((a-2.0)/253.0*2.0-1.0)*250.0, w=wx[k]*wy[j]; vec2 d=vec2(dx[k]*wy[j],wx[k]*dy[j]);
     sw+=w; ss+=w*v; sg+=d*v; vg+=d;
@@ -3535,7 +3558,7 @@ void main(){
       /* The deficit, interpolated across the interval like the elevation it was
          measured on. Missing stack band (still loading): no coarse octaves. */
       float dA=stkFore(wA(uv)).b;
-      float dB=texture2D(stkB, vec2(wB(uv).x, clamp(wB(uv).y,0.5/512.0,1.0-0.5/512.0)*0.5)).b;
+      float dB=texture2D(stkB, stkV(vec2(wB(uv).x, clamp(wB(uv).y,0.5/512.0,1.0-0.5/512.0)*0.5))).b;
       gEroD=uFore>0.5 ? mix(dA,dB,mixf) : 0.0;
       vec3 Aw=vec3(0.0);
       if(uTect>0.5 && dot(gFold,gFold)>0.25) Aw=normalize(cross(sdir,gFold));
@@ -3986,7 +4009,7 @@ void main(){
     // taiga reaches so much further south in Siberia than in Norway.
     w=clamp(w+(nA*0.15+nB*0.07+nC*0.04)-contl*0.05,0.0,1.0);
     float h=coverAt(ari,w);          // 0 bare desert .. 0.25 dry grass or scrub .. 0.5 savanna, steppe .. 0.75 open woodland .. 1 closed forest
-    gDbgE=vec3(clamp(ari,0.0,1.0),w,h);
+    gDbgE=vec3(clamp(ari,0.0,1.0),w,h); gDbgT=T;
     /* Named biomes, not a two-stop green ramp.
 
        This used to interpolate three colours -- one dry, one middling, one wet
@@ -4233,6 +4256,23 @@ void main(){
        green, and the drying interiors show their beds, basalts and red basins. */
     float lateV=uGrass*smoothstep(0.0,0.10,1.0-uVeg);
     bareG=mix(bareG, (0.08+0.72*(1.0-smoothstep(0.14,0.44,h)))*clamp(0.35+2.2*(1.0-uVeg),0.0,1.0), lateV);
+    /* WHAT THE GROUND IS MADE OF (3.44, _g, build/rock_map.py): laid down and worn away
+       as the model tells it, and carried by the crust. The map is in 40 km cells, so
+       its lines wander with the crust and each kind ends at an edge: where two
+       meet, a noise of its own decides for each, in patches down to a few km. */
+    vec4 rkA=vec4(0.0); vec3 rkM=vec3(0.0); float rkOn=max(uStkRock.x,uStkRock.y);
+    if(rkOn>0.5){
+      vec3 rw=(vec3(vnoise3(mdc*70.0+3.0),vnoise3(mdc*70.0+23.0),vnoise3(mdc*70.0+43.0))-0.5)*95.0+(vec3(vnoise3(mdc*260.0+3.0),vnoise3(mdc*260.0+23.0),vnoise3(mdc*260.0+43.0))-0.5)*30.0
+             +(vec3(vnoise3(mdc*1100.0+3.0),vnoise3(mdc*1100.0+23.0),vnoise3(mdc*1100.0+43.0))-0.5)*8.0; rw/=6371.0;
+      vec2 ru=uvFromDir(normalize(sdir+rw-sdir*dot(rw,sdir)));
+      vec4 a=uStkRock.x>0.5?rockTap(stkA,wA(ru)):rockTap(stkB,wB(ru)), l=uStkRock.x>0.5?landTap(stkA,wA(ru)):landTap(stkB,wB(ru));
+      if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003){ a=mix(a,rockTap(stkB,wB(ru)),mixf); l=mix(l,landTap(stkB,wB(ru)),mixf); }
+      rkA=a; gLand=l;
+      float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*vnoise3(mdc*620.0+7.0), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*vnoise3(mdc*540.0+37.0), aaR=0.03+0.012*gPxKm;
+      rkM.x=smoothstep(-aaR,aaR,a.r-0.10-0.75*(1.0-n0)*step(0.001,a.r));                                 // lava: a sheet with a front
+      rkM.y=smoothstep(-aaR,aaR,a.g-0.05-0.95*(1.0-n1)*step(0.001,a.g))*(1.0-rkM.x);
+      rkM.z=smoothstep(-aaR*2.0,aaR*2.0,a.b-0.04-0.95*n1*step(0.001,a.b))*(1.0-rkM.x);
+    }
     if(uVeg<0.999){
       vec3 wq3=vec3(seamNoise(mdc,9.0,3.0),seamNoise(mdc,9.0,13.0),seamNoise(mdc,9.0,23.0))-0.5;
       vec3 gq=mdc+wq3*0.055;
@@ -4258,7 +4298,7 @@ void main(){
       }
       // sedimentary basins: rusty sandstone, its beds outcropping as rings
       float bs=seamFbm(mdc,4.6,19.0);
-      float basin=smoothstep(0.50,0.60,bs+0.10*smoothstep(150.0,-350.0,zp-gMac))*(1.0-smoothstep(0.30,0.60,rugC));
+      float basin=smoothstep(0.50,0.60,bs+0.10*smoothstep(150.0,-350.0,zp-gMac))*(1.0-smoothstep(0.30,0.60,rugC))*(1.0-0.65*rkOn);     // what lies under the map's own beds is anyone's guess
       // faint, uneven and only here and there: a full set of even rings read as a fingerprint
       float beds=0.5+0.5*sin((bs+0.10*vnoise3(gq*13.0+5.0)+0.05*vnoise3(gq*46.0+5.0))*96.0)*0.55*smoothstep(0.45,0.70,vnoise3(mdc*15.0+63.0));
       vec3 sst=mix(vec3(0.640,0.372,0.262), vec3(0.742,0.520,0.372), beds);
@@ -4266,7 +4306,7 @@ void main(){
       rock=mix(rock, sst, basin*0.80);
       // flood basalt: rare, black, stepped at the edge where the flows end
       float fbz=seamFbm(mdc,3.7,97.0)+0.03*vnoise3(gq*60.0+2.0);
-      float lip=smoothstep(0.640,0.652,fbz)*0.55+smoothstep(0.664,0.674,fbz)*0.25+smoothstep(0.690,0.700,fbz)*0.20;
+      float lip=smoothstep(0.640,0.652,fbz)*0.55+smoothstep(0.664,0.674,fbz)*0.25+smoothstep(0.690,0.700,fbz)*0.20; lip*=1.0-rkOn;
       rock=mix(rock, vec3(0.235,0.216,0.205), lip*0.80);
       /* Wet ground without roots: darker, greyer regolith and a skin of
          microbial crust in the hollows; dry ground keeps its iron. */
@@ -4292,6 +4332,25 @@ void main(){
       vec3 braid=mix(vec3(0.660,0.602,0.515), vec3(0.330,0.385,0.380), (1.0-smoothstep(0.05,0.16,br))*0.75*smoothstep(0.02,0.14,Rf));
       col=mix(col, braid, bp*0.62);
       col=mix(col, vec3(0.180,0.290,0.320), river*bareG*0.70);
+    }
+    /* ...and its colours, wherever the ground shows: all of it before plants, in dry
+       country since. Read off Sentinel-2 over the Harrat Khaybar, the Hadhramaut, the
+       Kimberley and the Painted Desert. Under grass a rock still tints the soil. */
+    if(rkOn>0.5){
+      float rkB=mix(0.05,1.0,clamp(max(bareG,1.0-uVeg*smoothstep(0.08,0.50,h)),0.0,1.0)), g1=vnoise3(mdc*330.0+27.0), g2=vnoise3(mdc*1300.0+5.0), g3=0.6*g1+0.4*g2, wetR=smoothstep(0.35,1.0,h);
+      /* limestone: cream and grey-cream country, whiter where it is freshly cut */
+      vec3 cL=mix(vec3(0.660,0.600,0.495), vec3(0.805,0.755,0.655), smoothstep(0.30,0.70,g3+0.25*(hardness-0.5)));
+      /* red beds: brick to rose, a paler bed among them following the ground's own height */
+      float bedH=(zp+90.0*(vnoise3(mdc*85.0+9.0)-0.5)+30.0*(g1-0.5))/95.0, rkBd=smoothstep(0.55,0.80,fract(sin(floor(bedH)*12.9898)*437.585)+0.35*(smoothstep(0.35,0.65,fract(bedH))-0.5));
+      vec3 cR=mix(mix(vec3(0.520,0.270,0.175),vec3(0.660,0.400,0.270),smoothstep(0.30,0.70,g3)), vec3(0.715,0.575,0.435), 0.55*rkBd);
+      /* lava: near black where it is fresh, brown where it has rotted; the flows overlap in lobes, each a shade of its own */
+      float lb=vnoise3(mdc*190.0+vec3(5.0,1.0,8.0))+0.35*vnoise3(mdc*640.0+31.0), lf=fract(lb*4.0), fr=1.0-smoothstep(0.0,0.10,min(lf,1.0-lf));
+      vec3 cV=mix(vec3(0.185,0.170,0.165), vec3(0.330,0.262,0.215), smoothstep(0.85,0.25,rkA.r)*0.7+0.35*(fract(sin(floor(lb*4.0)*71.3)*913.7)-0.5));
+      cV*=1.0+0.30*fr*smoothstep(4.0,1.5,gPxKm)*(lf<0.5?1.0:-0.6)+0.16*(g2-0.5);
+      cL*=mix(1.0,0.72,wetR); cR*=mix(1.0,0.80,wetR); cV*=mix(1.0,0.92,wetR);
+      vec3 gr=vec3(1.0+fine*0.12+duri*0.10);
+      col=mix(col, cR*gr, rkM.z*rkB*0.74); col=mix(col, cL*gr, rkM.y*rkB*0.66); col=mix(col, cV*gr, rkM.x*rkB*0.90);
+      gRkS=rkB*max(rkM.x*0.95,max(rkM.y,rkM.z)*0.62);
     }
     /* DESERT IS NOT ONE TAN (G6). Measured on the frame, the Sahara's interior
        carries a HUE standard deviation of 3.2 -- its brightness varies, its
@@ -4334,6 +4393,11 @@ void main(){
          million years they are where they are today (ergToday). */
       /* Where three plates meet only two frames are at hand, and a sand sea ended there on the plate map's own squares (3.43): none lies on a seam. */
       float ergRaw=mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
+      /* WHERE THE WIND LEFT IT (3.44): rock_map.py takes loose sand from dry low floors, carries it down the wind
+         round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
+      if(rkOn>0.5){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0))), sA=normalize(cross(mdc,sT));
+        licPair9(mdc+vec3(0.7,0.0,0.0), sT, sA, 200.0, 0.9/200.0, 0.35/200.0, sv); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
+        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); }
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
@@ -4342,7 +4406,7 @@ void main(){
          height: every large sand sea on Earth lies below ~1.5 km. */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp));
       float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;     // the veil: thin sand round the body
-      float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball);   // under a snowball's thin ice it showed as dark worms
+      float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
       /* DUNE LINEATION FROM THE WIND (WP-10, B5: the erg half). A sand sea is
          not a wash of colour, it is a corduroy, and that anisotropy is the
          single most recognisable thing about an erg from orbit. The term this
@@ -4380,8 +4444,8 @@ void main(){
          where the sand is old or thin over its rim, brick red in old cratons. */
       float dune=0.0, duneC=0.0, ergC=smoothstep(0.25,0.95,erg);
       if(erg>0.01 && uErgK>0.0){
-        float wlat=asin(clamp(sdir.y,-1.0,1.0));
-        float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+(vnoise3(mdc*7.0+11.0)-0.5)*1.1+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
+        float wlat=-asin(clamp(sdir.y,-1.0,1.0));     // y runs down from the north pole here: until 3.44 every dune line was the other hemisphere's
+        float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+mix((vnoise3(mdc*7.0+11.0)-0.5)*1.1,gLand.b*1.5708,rkOn)+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
         float lin=smoothstep(0.34,0.70,vnoise3(mdc*11.0+47.0)*0.65+vnoise3(mdc*37.0+7.0)*0.35);
         vec3 dT=matRot(normalize(Eax*cos(wth)+Nax*sin(wth)));   // the line, in the material frame
         vec3 dA=normalize(cross(mdc,dT));                       // across it
@@ -4434,10 +4498,18 @@ void main(){
                   *(1.0-smoothstep(2200.0,3400.0,zp))*uFloorK;
       vec3 alluv=mix(vec3(0.745,0.690,0.576), vec3(0.851,0.824,0.757), smoothstep(-150.0,-520.0,zp-gMac));
       alluv*=1.0+(fine*0.10+duri*0.08);
-      col=mix(col, alluv, clamp(bfloor*0.55,0.0,0.55));
+      col=mix(col, alluv, clamp(bfloor*0.55,0.0,0.55)*(1.0-0.85*rkM.x)*(1.0-0.45*rkM.z));
+      /* WHAT THE LOST WATER LEFT (3.44). Rain that falls in a closed dry basin leaves by the air alone, and its salt stays: a white
+         pan on the lowest floor, ringed by tan and grey silt, with white threads up the last channels that fed it. */
+      if(gLand.r>0.02){
+        float pn0=0.6*vnoise3(mdc*210.0+17.0)+0.4*vnoise3(mdc*720.0+59.0), sPan=smoothstep(0.50,0.58,gLand.r*0.95+(pn0-0.5)*0.9), sRing=smoothstep(0.30,0.50,gLand.r*0.95+(pn0-0.5)*0.9);
+        float flatP=(1.0-smoothstep(0.05,0.18,rugT))*(1.0-0.6*rkM.x), sThr=abs(vnoise3(mdc*430.0+vnoise3(mdc*60.0+9.0)*1.3)-0.5), th2=(1.0-smoothstep(0.012,0.030+0.010*gPxKm,sThr))*smoothstep(0.10,0.45,gLand.r)*smoothstep(4.0,1.5,gPxKm);
+        col=mix(col, vec3(0.610,0.560,0.470), sRing*desert*flatP*0.60); col=mix(col, vec3(0.905,0.895,0.870)*(0.94+0.10*vnoise3(mdc*900.0)), max(sPan,th2*0.75)*desert*flatP*0.88);
+        gRkS=max(gRkS,max(sPan,th2*0.7)*desert*flatP*0.95);
+      }
       /* Old dry ground rusts: the red of the outback is the soil of a craton left
          alone for hundreds of millions of years, and lies far past its dunes. */
-      col=mix(col, dot(col,vec3(0.30,0.59,0.11))*vec3(1.42,0.90,0.62), iron*smoothstep(0.05,0.55,desert)*(1.0-smoothstep(0.10,0.40,rugS))*(1.0-smoothstep(900.0,2000.0,zp))*(0.30+0.35*smoothstep(0.30,0.70,seamFbm(mdc,9.0,29.0))));
+      col=mix(col, dot(col,vec3(0.30,0.59,0.11))*vec3(1.42,0.90,0.62), iron*(1.0-max(rkM.x,rkM.y))*smoothstep(0.05,0.55,desert)*(1.0-smoothstep(0.10,0.40,rugS))*(1.0-smoothstep(900.0,2000.0,zp))*(0.30+0.35*smoothstep(0.30,0.70,seamFbm(mdc,9.0,29.0))));
       col=mix(col, ergCol, clamp(max(erg*0.90,veil*0.50),0.0,0.90));
       col=mix(col, hamCol, clamp(ham*0.58,0.0,0.58));
     }
@@ -6509,7 +6581,7 @@ void main(){
        floor slopes, laid by GRFRAG: today's own relief wherever the crust still
        exists, pieces of real floor of the same kind where it is gone. It takes the
        place of every ridge and canyon drawn by formula above. README 5.38. */
-    if(gPl>0.0 && uFloor.x>0.0 && uSchem<0.5){
+    if(gPl>0.0 && uFloor.x>0.0 && uFloor.w>0.5 && uSchem<0.5){
       gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
       vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
       nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
@@ -6683,7 +6755,7 @@ void main(){
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w);       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
-    float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
+    float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce)*(1.0-0.80*gRkS*(1.0-gErg));
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
@@ -6836,6 +6908,55 @@ void main(){
         col=mix(col, mix(vec3(0.350,0.325,0.300),vec3(0.430,0.375,0.320),dry)*(1.0+0.45*lit)*clamp(shade,0.8,1.15), k*dmK*on*0.75);
         col*=1.0-0.30*k*dmK*(1.0-on)*(1.0-smoothstep(0.95,1.6,dd1))*smoothstep(0.1,0.8,-lit/max(dd1,0.3));                    // its shadow on the plain
       }
+    }
+  }
+
+  /* VOLCANOES, RIFTS AND CRATERS (3.44). The height maps are in 10 km cells and hold none of the small round
+     and long straight things that say what made a country. They are drawn here as light and rock on the
+     crust itself, at every age but today's, whose own are in its survey. */
+  if(z>=wl && uSchem<0.5 && landIce<0.9 && gPxKm<14.0){
+    float gone=smoothstep(1.5,6.0,abs(uEpoch.x))*(1.0-landIce), va=gLand.g*gone, riA=gLand.a*gone; vec3 vm=matDir(sdir), vE=normalize(matDir(normalize(sdir-Eax*0.001))-vm), vN=normalize(cross(vm,vE)); if(dot(vN,matDir(normalize(sdir-Nax*0.001))-vm)<0.0) vN=-vN;     // Eax and Nax point west and south in this frame, whose y runs down from the north pole
+    vec2 sun=normalize(vec2(-Lh.x,Lh.y)); float bareV=1.0-uVeg*smoothstep(0.10,0.55,gDbgE.z);
+    if(va>0.06){
+      for(int k=0;k<3;k++){
+        float cellK=k==0?74.0:k==1?52.0:30.0; if(cellK*0.2<1.1*gPxKm) continue;
+        vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.55:0.80)); if(v.x>2.6) continue;
+        float b=v.y, w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25,0.78,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
+        float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(0.10,0.46,cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
+        /* lava that ran past the foot, in tongues */
+        float tong=1.0-smoothstep(-aa,aa,v.x-mix(0.7,2.5,smoothstep(0.42,0.72,w)*fract(v.w*7.3)));
+        float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.25+0.55*fresh)*mix(0.25,1.0,bareV));
+        /* the cone: steepest near the top, gullied, its sunward side light */
+        float on=1.0-smoothstep(1.0-aa,1.0+aa,x), steep=mix(0.35,1.0,smoothstep(1.0,0.25,x)), gul=(vnoise3(vec3(cos(b)*7.0,sin(b)*7.0,v.w*40.0+x*0.8))-0.5)*smoothstep(0.12,0.35,x);
+        float fl=x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep;                                  // inside the crater the far wall catches the sun
+        vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
+        rk*=1.0+(0.62*fl+0.30*gul)*on;
+        float topKm=v.z*0.21, tS=gDbgT-topKm*(1.0-x)*6.0, sn=smoothstep(1.5,-3.0,tS+gul*7.0)*step(rim*0.7,x)*on;     // it stands a fifth as high as it is wide, and the air cools with it
+        rk=mix(rk, vec3(0.900,0.915,0.935)*(0.86+0.22*clamp(fl+gul,-1.0,1.0)), sn*0.94);
+        if(cald>0.5&&x<rim*0.80&&fract(v.w*23.0)>0.4) rk=mix(rk, vec3(0.085,0.200,0.265), (1.0-smoothstep(rim*0.55-aa,rim*0.62+aa,x))*0.9);      // a lake in the caldera
+        rk*=1.0-0.42*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
+        col=mix(col, rk, show);
+      }
+    }
+    /* A continent that parts drops in long blocks: cliff behind cliff, each running with the rift and facing it. */
+    if(riA>0.14 && gPxKm<8.0){
+      vec2 e=vec2(0.0016/max(cos((uv.y-0.5)*PI),0.08),0.0032); vec2 ga=uStkRock.x>0.5 ? vec2(landTap(stkA,wA(uv+vec2(e.x,0.0))).a-landTap(stkA,wA(uv-vec2(e.x,0.0))).a, landTap(stkA,wA(uv+vec2(0.0,e.y))).a-landTap(stkA,wA(uv-vec2(0.0,e.y))).a)
+                                                                                         : vec2(landTap(stkB,wB(uv+vec2(e.x,0.0))).a-landTap(stkB,wB(uv-vec2(e.x,0.0))).a, landTap(stkB,wB(uv+vec2(0.0,e.y))).a-landTap(stkB,wB(uv-vec2(0.0,e.y))).a);
+      float gl=length(ga); if(gl>0.02){
+        ga/=gl; float dk=(1.0-gLand.a)*450.0+(vnoise3(vm*85.0+7.0)-0.5)*34.0+(vnoise3(vm*330.0+3.0)-0.5)*9.0+(vnoise3(vm*1300.0+29.0)-0.5)*2.2;
+        float sp=26.0, ci=floor(dk/sp), cd=(fract(dk/sp)-0.5)*sp, kp=smoothstep(0.40,0.56,vnoise3(vm*48.0+ci*5.7)*0.7+0.3*vnoise3(vm*170.0+ci*3.1)), wC=max(1.1,0.9*gPxKm), clf=1.0-smoothstep(wC*0.6,wC*1.3,abs(cd));
+        float am=clf*kp*smoothstep(0.14,0.50,riA)*smoothstep(12.0,30.0,dk)*smoothstep(8.0,3.0,gPxKm)*min(1.0,2.2/wC);
+        col*=1.0+am*0.62*dot(ga,sun); col=mix(col, col*vec3(1.08,0.96,0.88), am*bareV*0.6);
+        col*=1.0-0.10*(1.0-smoothstep(0.0,sp*0.5,cd+wC))*step(-sp*0.5,cd)*kp*smoothstep(0.14,0.50,riA)*(0.5+0.5*fract(ci*0.37));                      // each block tilts back, a tone darker behind its edge
+      }
+    }
+    for(int k=0;k<8;k++){
+      float rc=uCrat[k].w; if(rc<=0.0) break; vec3 dv=(vm-uCrat[k].xyz)*6371.0; float dl=length(dv); if(dl>rc*1.7||rc<1.6*gPxKm) continue;
+      vec2 p=vec2(dot(dv,vE),dot(dv,vN)); float b=atan(p.y,p.x), f=uCratF[k], x=dl/rc+(vnoise3(vm*(6371.0/rc)*3.0)-0.5)*0.16+(vnoise3(vm*(6371.0/rc)*11.0)-0.5)*0.07, lit=dot(p/max(dl,1e-3),sun), aa=gPxKm/rc;
+      float w1=max(0.055,aa), rimO=(1.0-smoothstep(0.0,2.4*w1,x-1.0))*step(1.0,x), rimI=(1.0-smoothstep(0.0,1.8*w1,1.0-x))*step(x,1.0), pk=exp(-pow((x-(rc>32.0?0.50:0.0))/max(rc>32.0?0.07:0.15,aa),2.0));
+      float sh=f*(1.0-smoothstep(0.25,0.62,1.6*aa)); col*=1.0+sh*(0.55*lit*rimO-0.60*lit*rimI+0.30*lit*pk*(rc>32.0?sign(x-0.50):1.0));
+      col=mix(col, mix(vec3(0.470,0.425,0.360),col,0.35), sh*(1.0-smoothstep(0.86,0.98,x))*0.45*bareV);                                          // a floor filled with its own rubble, then with silt
+      float ej=smoothstep(1.7,1.0,x)*step(1.0,x)*smoothstep(0.45,0.75,vnoise3(vec3(cos(b),sin(b),1.0)*7.0)); col=mix(col, vec3(0.640,0.590,0.510)*clamp(shade,0.8,1.15), ej*sh*f*0.35);
     }
   }
 
