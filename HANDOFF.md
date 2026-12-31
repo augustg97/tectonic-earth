@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,27 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.31 this round (sand, coasts, fresh water), §5.30 the round before (mountains to scale, storm sizes), §5.29 the one before that (closer in), §5.28 the one before that (the timeline in motion, coasts, the sea floor), §5.27 the one before that (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.32 this round (compiled carving, looking ahead), §5.31 the round before (sand, coasts, fresh water), §5.30 the one before that (mountains to scale, storm sizes), §5.29 the one before that (closer in), §5.28 the one before that (the timeline in motion, coasts, the sea floor), §5.27 the one before that (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: sand, coasts, fresh water, Madagascar (3.36, 2026-12-31)
+## The latest round: close ground that keeps up (3.37, 2026-12-31)
+
+README §5.32, trap 7.114. Two asks of August's: less pop-in on a zoom and a drag, and a close button that stays put while a card scrolls.
+
+- `carve.c` (new, compiled into `carve.js` by `build_carve_wasm.py`, needs clang), `carve.js`, `app.js` (the ground pyramid), one packed pass in `FRAG`, cards in `index.html` and `style.css`. No sheet was baked: the look did not change. `CARVE_V` 20261231-337b.
+- **After a change to `carve()` or `pack()` in `carve.js`,** make the same change in `carve.c`, run `build_carve_wasm.py`, then `node build/carve_test.js`.
+- **Known:** a very fast zoom still shows the level below for a second or two. On a machine without WebAssembly SIMD the carving runs at its old speed.
+- **Made in a cloud session** and measured in the Mac's browser pane. `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: sand, coasts, fresh water, Madagascar (3.36, 2026-12-31)
 
 README §5.31, traps 7.111-7.113. Six asks of August's: deserts, coastlines, lakes and rivers to scale, lakes that ran into the sea, strips of land offshore, Madagascar's label.
 

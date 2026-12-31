@@ -916,6 +916,24 @@ The world sheets are baked without carving, and storms are not in them, so none 
 - *The timeline in motion* (`LFRAG`). The carried ground holds what the close ground has over the world picture. Where one said land and the other sea, that difference was a glowing orange fringe on dry shores; it is left out, and old surf no longer rides out to sea.
 - *Madagascar* (`features.py`, `biota.py`, `feature_art.py`): named from 88 Ma, when it left India, to today, with its own life cards. The label was spliced into the shipped `labels.json`, since a full rebuild also nudges fifteen others.
 
+### 5.32 Close ground that keeps up (3.37, 2026-12-31)
+
+**Why.** August still saw ground arrive late on a zoom and a drag. Measured on the Mac: a zoom from 3 to 1.35 in a second and a half needs 334 tiles, about 75 a second came, and the view was sharp 5 to 8 seconds after it stopped. A drag at zoom 1.5 fell to two thirds covered.
+
+**What held it up,** in the order it was found:
+
+- *The carving.* `build/carve.c` is `carve()` and `pack()` of `web/carve.js` again in C, with a bucket queue for the flooding and SIMD for the rest. `build/build_carve_wasm.py` compiles it and writes it into `carve.js` as base64 (26 KB). `fast()` runs it and gives null where there is no WebAssembly SIMD, and the worker falls back to the JavaScript, which stays the reference: `build/carve_test.js` compares the two at all four levels. It is about three times faster (a level 4 tile takes 40 to 50 ms with all workers busy). The two break ties between equal heights in a different order, so single channels differ and the ground does not: 2 to 6 m on average.
+- *The card's share.* A tile cost it 5.5 ms. The carving's inputs took two runs of the terrain shader; `uCarveIn` 2.25 packs both into one, two values to a float, and `TectonicCarve.unpack()` takes them apart in the worker. The ground pieces (`GRFRAG`) ran at full size over inputs of half size; they now run at half size and are spread over the plane.
+- *Bursts.* Work is handed out by how far behind the card is (`_pyrBehind()`, `PYR_LAG` 30 ms), at most about 15 ms of it a frame. Frames of 200 to 600 ms in a fast zoom became 50 to 130 at worst.
+
+**Looking ahead.** `_pyrAhead()` follows how fast the zoom and the middle of the view move and asks for the box half a second on, coarse levels first, from the middle of that box. While the view rests, `_pyrSpare()` goes on to a margin, one and two levels finer in the middle, and a wide ring of the coarser levels. Memory for tiles is 960 MB on a large card with twelve or more cores, 640 and 170 below that.
+
+**The change itself.** A tile fades in over 560 ms (320 before), and the window is laid at most 45 times a second.
+
+**Result** on the same moves: the zoom is nearly the finished picture as it stops, and all of it is there about 2 seconds later. The drag stays 99% covered. At 100 Ma 85% of the view is sharp three quarters of a second after the stop. `APP.pyramid().prof` gives count, mean and longest time of every stage.
+
+**Cards.** The place card, About and the Update Log have a `.cardhead` that holds the name and the close button and stays at the top while the rest scrolls.
+
 ## 6. Build and deploy
 
 ```bash
@@ -925,7 +943,7 @@ python check_shader.py && python build_site.py
 
 then commit and push to `main`. GitHub Pages serves `main:/docs`.
 
-**Editing the page.** The shaders are edited in `web/shaders/*.glsl`; `check_shader.py` validates them, counts the texture units each shader reads (16 is the hardware limit, §7.17) and writes `web/shaders.js`, which `index.html` loads in development and `build_site.py` inlines for the site — so a shader edit is `edit the .glsl → python check_shader.py → reload`. The two noise variants (`VN_OLD/VN_NEW`, `CN_OLD/CN_NEW`) live in `app.js` and are spliced in at run time where the sources carry `/*@vnoise*/` and `/*@cnoise*/`. The application is `web/app.js`, the styles `web/style.css`; `index.html` is markup only.
+**Editing the page.** The shaders are edited in `web/shaders/*.glsl`; `check_shader.py` validates them, counts the texture units each shader reads (16 is the hardware limit, §7.17) and writes `web/shaders.js`, which `index.html` loads in development and `build_site.py` inlines for the site — so a shader edit is `edit the .glsl → python check_shader.py → reload`. The two noise variants (`VN_OLD/VN_NEW`, `CN_OLD/CN_NEW`) live in `app.js` and are spliced in at run time where the sources carry `/*@vnoise*/` and `/*@cnoise*/`. The application is `web/app.js`, the styles `web/style.css`; `index.html` is markup only. The carving in `web/carve.js` has a compiled copy: after a change to `carve()` or `pack()`, change `build/carve.c` too and run `python build_carve_wasm.py` and `node carve_test.js` (§5.32).
 
 **Hosting the textures off the repository** (WP-10, D4). `docs/fields` and `docs/sheets` are the repository's weight. `publish_assets.py --release TAG` uploads them to a GitHub release (or `--dir PATH` copies them into another Pages repository), and `build_site.py --field-base URL --sheet-base URL` publishes a site that fetches them from there, keeping only the manifests in `docs/`. Each base is the directory the files sit in; `?fieldbase=` and `?sheetbase=` on the page override them for a test. Whether to rewrite history so the old copies leave the repository is a separate decision.
 
@@ -1889,6 +1907,10 @@ Value noise at 1, 2, 4 times one frequency on the same axes puts every octave's 
 ### 7.113 A look that fades with the pixel's size draws the tiles
 
 The close ground is laid from tiles of several sizes at once. A tone, unlike a detail, that depends on `gPxKm` anywhere between 0.6 and 5 km differs from tile to tile, and the tiles' squares show wherever the surface is plain: it took an inland sea at 450 Ma to see it. Detail may fade in by pixel size if its mean is zero; colour may not.
+
+### 7.114 A read from another target does not wait for the drawing
+
+To time a pass on the card, read a pixel back from the target it drew into. A read from the canvas returned in 0.05 ms for passes that take 1 to 3 ms, on the Mac's tiled card, and made every pass look free. And a page that hands the card more than it can draw does not see it in its own timings: the wait turns up later, in whatever call comes next.
 
 ## 8. Sources
 
