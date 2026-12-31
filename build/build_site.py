@@ -153,7 +153,7 @@ DATA_FILES = ("index.html", "ambient.html", "three.min.js", "timeline.json", "bo
               "plates_time.json", "plates.json", "hotspots.json", "labels.json",
               "eras.json", "life.json", "art.json", "photos.json", "updatelog.json",
               # per-keyframe plate rotations for the material-coordinate texture (H2)
-              "platerot.json", "platetrack.json", "slots.bin",
+              "platerot.json", "platetrack.json", "slots.bin", "icefront.webp",
               # screenshots for the in-app About one-pager overlay
               "about-globe.jpg", "about-map.jpg", "about-pangaea.jpg", "about-hydro.jpg",
               # the orogen atlas (WP-10 B2): app.js fetches it at boot and enables the
@@ -398,5 +398,12 @@ _lut_amb = _fn_text(open(os.path.join(WEB, "ambient.html")).read(), "bakeNoiseLU
 if not _lut_app or _lut_app != _lut_amb:
     raise SystemExit("build_site: ambient.html's bakeNoiseLUT differs from app.js's -- copy it over")
 print("ambient: bakeNoiseLUT matches app.js")
+# ... and of the picture versions: from 3.37 to 3.38 the page asked for the sheets of 3.36, and a browser that
+# had them kept showing them (3.39)
+for _k in ("SHEET_V", "IMAGERY_V", "FIELD_V"):
+    _a, _b = (_re.search(_k + r"='([^']+)'", open(os.path.join(WEB, f)).read()).group(1) for f in ("app.js", "ambient.html"))
+    if _a != _b:
+        raise SystemExit(f"build_site: {_k} is {_a} in app.js and {_b} in ambient.html -- make them the same")
+print("ambient: sheet and imagery versions match app.js")
 
 print(f"site/: {n} files, {total/1e6:.2f} MB (vs a 16 MB inlined-artifact ceiling)")

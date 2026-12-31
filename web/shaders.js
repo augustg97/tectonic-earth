@@ -87,9 +87,20 @@ uniform vec2 uIceMap;    // 1 where keyframe i / j has its ice band; with neithe
 float iceTap(sampler2D t, vec2 uv, float k){
   return (texture2D(t, vec2(uv.x, 0.5+0.25*(k+clamp(uv.y,0.5/512.0,1.0-0.5/512.0)))).r*255.0-128.0)*0.1;
 }
+/* THE ICE EDGE TRAVELS (3.39). a and b are the ice maps of two ages, over 0 where
+   there is ice. Where one age has ice and the other none, the place freezes at the
+   moment its own cold calls for it, so the edge runs from the poles toward the
+   equator and back; the maps keep how cold each place is, far past the edge
+   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
+   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m){
+  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
+  return mix(a,b,m);
+}
+
 float iceAt(vec2 ua, vec2 ub, float k, float m){
   float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
-  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? mix(a, iceTap(stkB,ub,k), m) : a;
+  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m) : a;
 }
 uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* TODAY'S MOUNTAIN GLACIERS ARE SURVEYED (3.38). In today's ice map blue less red
@@ -164,6 +175,7 @@ uniform float uCarveIn, uCarveKm;
 uniform float uCarveOn;
 uniform vec4 uCarveWin;
 uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
+float gIceK=0.0;      // what ice lies here, for GRFRAG's iceTiles (3.39)
 float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5);
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
@@ -4702,7 +4714,7 @@ void main(){
          band of old dust, blue ponds, and stripes that run with the flow, out to
          the edge. The stripes are a noise smeared along the slope of the map. */
       float Ts=T0sl-0.0058*max(zp,900.0*iceDeep);
-      float abW=mix(0.20, 1.9, smoothstep(-24.0,-6.0,Ts))*(0.35+1.3*vnoise3(mdi*17.0+41.0));
+      float abW=mix(0.15, 1.35, smoothstep(-24.0,-6.0,Ts))*(0.35+1.3*vnoise3(mdi*17.0+41.0));
       float ab=1.0-smoothstep(0.45*abW, 1.25*abW, iceIm+(1.1*(fbm3(mdi*70.0+17.0)-0.5)+0.7*(fbm3(mdi*260.0+27.0)-0.5))*abW)*(1.0-smoothstep(-150.0,350.0,gIceOv)*(1.0-smoothstep(2.0,5.0,iceIm)));
       float strp=0.0, sN=1.0-smoothstep(3.0,8.0,gPxKm);
       if(iceM>0.5 && iceIm<7.0 && sN>0.01){
@@ -4717,16 +4729,18 @@ void main(){
         }
         strp=clamp((strp/7.0-0.5)*5.0,-1.0,1.0)*sN*smoothstep(0.05,0.4,gl)*(1.0-smoothstep(3.0,7.0,iceIm));
       }
-      vec3 ablC=mix(vec3(0.640,0.688,0.722), vec3(0.752,0.786,0.810), clamp(0.5+0.9*(fbm3(mdi*210.0+77.0)-0.5)+0.45*strp,0.0,1.0));
-      ablC*=mix(vec3(1.0),vec3(0.91,0.90,0.88), smoothstep(0.35,0.75,iceIm/max(abW,0.1))*smoothstep(0.42,0.62,fbm3(mdi*38.0+23.0)));   // the dark band
+      vec3 ablC=mix(vec3(0.715,0.752,0.778), vec3(0.810,0.836,0.854), clamp(0.5+0.9*(fbm3(mdi*210.0+77.0)-0.5)+0.45*strp,0.0,1.0));
+      ablC*=mix(vec3(1.0),vec3(0.94,0.93,0.91), smoothstep(0.35,0.75,iceIm/max(abW,0.1))*smoothstep(0.42,0.62,fbm3(mdi*38.0+23.0)));   // the dark band
       float pondL=smoothstep(0.76,0.84,vnoise3(mdi*1700.0+7.0))*smoothstep(0.42,0.60,vnoise3(mdi*90.0+3.0))*smoothstep(0.25,0.6,iceIm/max(abW,0.1))*smoothstep(-17.0,-9.0,Ts)*(1.0-smoothstep(1.5,3.5,gPxKm));
       ablC=mix(ablC, vec3(0.200,0.440,0.590), 0.55*pondL);
       float swell=seamFbm(mdi,13.0,53.0), pack=fbm3(mdi*46.0+17.0);
-      vec3 dryC=mix(vec3(0.742,0.776,0.806), vec3(0.802,0.822,0.840), clamp(0.5+1.2*(swell-0.5)+0.8*(pack-0.5),0.0,1.0));
-      dryC*=1.0+0.030*strp+0.018*(vnoise3(mdi*640.0+91.0)-0.5);
+      vec3 dryC=mix(vec3(0.838,0.858,0.876), vec3(0.872,0.886,0.898), clamp(0.5+1.2*(swell-0.5)+0.8*(pack-0.5),0.0,1.0));
+      dryC*=1.0+0.018*strp;
       // wind scours a little blue ice bare in the lee of rock
       dryC=mix(dryC, vec3(0.600,0.700,0.775), 0.55*smoothstep(0.55,0.70,pack)*smoothstep(0.15,0.5,rugC)*(1.0-smoothstep(3.0,9.0,iceIm)));
       vec3 iceCol=mix(dryC, ablC, ab);
+      if(landIce>0.3) gIceK=2.0+clamp(ab*0.9,0.0,1.0);
+      { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),gCv); }      // close in, the grain of real ice (3.39)
       float crev=smoothstep(0.25,0.75,rugC)*(1.0-iceDeep);
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
       float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
@@ -4803,15 +4817,21 @@ void main(){
       vec3 ql=sdir+0.034*w1+0.011*w2;
       float conc=smoothstep(-1.9,3.6,dSn);                  // share of the sea under ice
       float thr=0.5+1.7*(0.40*fbm3(ql*62.0+2.0)+0.60*fbm3(ql*210.0+3.0)-0.5);
-      thr=mix(thr, 1.0-2.0*abs(thr-0.5), 0.45);
+      thr=mix(thr, 1.0-2.0*abs(thr-0.5), 0.16);
       float loose=smoothstep(0.0,0.50, 1.35*conc-0.12-0.80*thr);
       float solid=smoothstep(2.0,5.5,dSn);
       float nearF=1.0-smoothstep(1.2,3.5,gPxKm);
       vec3 qp=sdir+0.0035*w1+0.0012*w2;
-      float lead=max(iceCrack(qp,40.0,3.4,gPxKm), 0.7*iceCrack(qp.zxy+3.0,112.0,1.7,gPxKm));
+      /* CRACKS AT THEIR TRUE WIDTH (3.39). A lead is a few hundred metres to two km
+         wide: from far off the pack is one white, and the drawn network of 3.38 stood
+         three to five times too wide. Close in the cracks and floes are the
+         satellite's own (GRFRAG, iceTiles). */
+      vec3 pic=gCvG*gCvG*3.0; float picL=dot(pic,vec3(0.30,0.59,0.11)), pI=smoothstep(0.34,0.70,picL);
+      gIceK=-1.0-solid;
       float floes=0.0;
       if(nearF>0.01 && solid<0.99) floes=smoothstep(0.42,0.62,0.55*vnoise3(ql*1250.0)+0.45*vnoise3(ql*3100.0+7.0))*(1.0-solid)*nearF;   // brash a few km across, only in the loose belt
-      sa=mix(loose*(1.0-0.45*floes), 1.0-0.52*lead, solid);
+      sa=mix(loose*(1.0-0.45*floes*(1.0-gCv)), 0.985, solid);
+      sa*=mix(1.0, pI, gCv);
       sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
@@ -4819,9 +4839,11 @@ void main(){
       float gT=clamp(0.5+1.2*(seamFbm(mdg,13.0,53.0)-0.5)+0.8*(fbm3(mdg*46.0+17.0)-0.5),0.0,1.0);   // the same snow as the land block's
       // grounded ice and an ice shelf are a sheet, not a raft: they end in a cliff
       sa=mix(sa, smoothstep(-0.12,0.12,iceL-0.35*uIceNow+(fbm3(sdir*300.0+3.0)-0.5)*0.5), gnd);
-      float tone=0.62+1.1*(fbm3(qp*24.0+31.7)-0.5)+0.55*(fbm3(qp*130.0+9.0)-0.5)-0.28*(1.0-solid);
-      shelfCol=mix(vec3(0.560,0.640,0.700), vec3(0.785,0.815,0.838), smoothstep(0.05,0.85,tone));
-      shelfCol=mix(shelfCol, mix(vec3(0.752,0.786,0.814),vec3(0.806,0.826,0.842),gT), gnd);
+      float tone=0.62+0.75*(fbm3(qp*9.0+31.7)-0.5)+0.55*(fbm3(qp*70.0+9.0)-0.5)-0.45*(1.0-solid);
+      shelfCol=mix(vec3(0.735,0.778,0.812), vec3(0.846,0.866,0.880), smoothstep(0.05,0.85,tone));
+      shelfCol=mix(shelfCol, clamp(pic/0.89,0.0,1.06)*mix(shelfCol,vec3(0.850,0.868,0.882),0.5), gCv*(1.0-glacS)*(1.0-gnd));
+      shelfCol=mix(shelfCol, mix(vec3(0.838,0.858,0.876),vec3(0.872,0.886,0.898),gT)*mix(vec3(1.0),clamp(pic/0.90,0.6,1.12),gCv), gnd);
+      if(gnd>0.5) gIceK=2.0;
       // new ice skins over the leads
       col=mix(col, vec3(0.200,0.300,0.385), 0.45*solid*(1.0-shelf));
     }
@@ -4846,6 +4868,7 @@ void main(){
      within about ten degrees of the equator -- rather than as a comfortable
      open ocean. Everything poleward stays solid ice. */
   if(uSnowball>0.01){
+    float glacSn=smoothstep(0.2,0.7,uSnowball);
     /* AN ICE WORLD IS NOT A WHITE BALL (3.23). With the sea frozen over, what
        air there is still lifts vapour off the tropics and drops it as snow
        toward the poles, so the equatorial belt loses its snow and shows the ice
@@ -4872,34 +4895,45 @@ void main(){
        grey-blue, combed by its flow so faintly that the eye finds it only over
        hundreds of km, with thin healed cracks across. */
     float mt=fbm3(sdir*11.0+6.0)-0.5, fineI=(fbm3(sdir*120.0+16.0)-0.5)*(1.0-smoothstep(8.0,20.0,gPxKm));
-    vec3 blueI=mix(vec3(0.470,0.575,0.640), vec3(0.625,0.700,0.742), clamp(0.5+0.24*flow+1.0*mt+0.45*fineI,0.0,1.0));
+    vec3 blueI=mix(vec3(0.545,0.662,0.735), vec3(0.700,0.778,0.822), clamp(0.5+0.30*flow+1.0*mt+0.45*fineI,0.0,1.0));
     vec3 qc=sdir+0.006*(vec3(vnoise3(sdir*30.0),vnoise3(sdir*30.0+9.0),vnoise3(sdir*30.0+19.0))-0.5);
-    float ck=max(iceCrack(qc,30.0,3.0,gPxKm), 0.7*iceCrack(qc.yzx+5.0,95.0,1.6,gPxKm))*smoothstep(0.42,0.60,vnoise3(sdir*13.0+17.0));
-    blueI=mix(blueI, vec3(0.700,0.755,0.785), ck*0.45);
+    /* SNOW ON THE BLUE ICE (3.39). What falls there the trades sweep into long
+       drifts, sharp on one side, with the ice bare between: a white and blue
+       streaking from hundreds of km down to a few, as on Antarctica's blue ice. */
+    vec3 wd=vec3(sdir.x,sdir.y*3.6,sdir.z)+0.10*wq0*vec3(4.0,9.0,4.0);
+    float dr=0.50*fbm3(wd*9.0+13.0)+0.32*fbm3(wd*34.0+5.0)+0.18*fbm3(wd*120.0+27.0);
+    float drift=smoothstep(0.0,0.055+0.004*gPxKm,dr-mix(0.545,0.40,smoothstep(3.0,24.0,al+0.6*wob)));
     // dust and ash, thickest nearest the equator
     float ash=smoothstep(0.46,0.74,fbm3(vec3(sdir.x,sdir.y*2.6,sdir.z)*3.9+21.0+2.0*wq0)+0.08*flow)*(1.0-smoothstep(4.0,24.0,al+0.5*wob));
-    blueI=mix(blueI, vec3(0.480,0.465,0.435), ash*0.48);
-    vec3 snowC=(z<wl ? vec3(0.735,0.768,0.798) : vec3(0.762,0.788,0.812))*(1.0+0.035*(fbm3(sdir*60.0+4.0)-0.5)+0.012*flow+0.09*(fbm3(sdir*7.0+30.0)-0.5));
+    blueI=mix(blueI, vec3(0.560,0.540,0.500), ash*0.42);
+    vec3 snowC=(z<wl ? vec3(0.832,0.856,0.876) : vec3(0.858,0.876,0.890))*(1.0+0.030*(fbm3(sdir*60.0+4.0)-0.5)+0.012*flow+0.07*(fbm3(sdir*7.0+30.0)-0.5));
+    blueI=mix(blueI, snowC*0.985, drift*(1.0-0.35*ash));
     vec3 iceW=mix(snowC, blueI, bareI);
     float bed=dot(col,vec3(0.36,0.40,0.24));
-    col=mix(col, iceW, iced*uSnowball*0.96);
+    { float k=bareI*(1.0-drift); if(z<wl) gIceK=mix(gIceK,-3.0-k,step(0.5,glacSn)); else if(landIce>0.02) gIceK=2.0+k; vec3 q=gCvG*gCvG*3.0/0.90; iceW*=mix(vec3(1.0),clamp(q,0.6,1.12),gCv*step(gIceK<0.0?2.5:1.5,abs(gIceK))); }
+    col=mix(col, iceW, iced*smoothstep(0.0,0.40,uSnowball));     // thick: nothing shows through it
     // dry valleys: bedrock bare in the tropics where the ground is broken or the air driest
     if(z>=wl){
-      float dv=smoothstep(0.47,0.70,seamFbm(md,8.0,61.0)+0.16*(fbm3(md*64.0+9.0)-0.5)+0.10)*(1.0-smoothstep(9.0,20.0,al+0.6*wob))*uSnowball;
+      /* The edge of the ice on land is an edge (3.39): it had been a brown cloud. Ice
+         lies in the low ground and runs down the valleys; the high and broken
+         ground between stands bare. */
+      float dvN=seamFbm(md,8.0,61.0)+0.30*(fbm3(md*30.0+19.0)-0.5)+0.22*(fbm3(md*110.0+9.0)-0.5)+0.10*(fbm3(md*420.0+3.0)-0.5)+0.10*(smoothstep(0.05,0.35,rugC)-0.4)+gCv*0.11*clamp(cvS(gCv2.g,500.0)/110.0,-1.0,1.0)-0.20*smoothstep(7.0,19.0,al+0.6*wob);
+      float dv=smoothstep(-0.006-0.0008*gPxKm,0.006+0.0008*gPxKm,dvN-0.555)*(1.0-smoothstep(16.0,22.0,al+0.6*wob))*smoothstep(0.2,0.7,uSnowball);
       // its own rock (3.33): the ground colour is keyed to rain and relief this world does not have, and drew grey worms
       float rk=clamp(0.5+1.5*(seamFbm(md,11.0,23.0)-0.5)+0.9*(fbm3(md*70.0+3.0)-0.5),0.0,1.0);
       vec3 dvC=mix(vec3(0.330,0.262,0.205),vec3(0.520,0.415,0.318),rk);
-      col=mix(col, mix(gBareC,dvC,0.80*uSnowball)*mix(0.92,1.05,seamFbm(md,40.0,0.0)), dv*0.86);
+      col=mix(col, mix(mix(gBareC,dvC,0.80)*mix(0.92,1.05,seamFbm(md,40.0,0.0)), snowC, 0.55*smoothstep(0.52,0.62,fbm3(md*190.0+33.0))*smoothstep(0.60,0.555,dvN)), dv*0.97);     // drifts of old snow near the edge
+      if(dv>0.5) gIceK=1.0;
       gIceA*=1.0-dv*0.8;
     }
     /* Refugia: leads as cracks that opened, thin and few, not lakes in the ice. */
     float trop=1.0-smoothstep(5.0,16.0,al);
-    float lead=iceCrack(qc.zxy+8.0,24.0,3.2,gPxKm)*smoothstep(0.50,0.62,fbm3(sdir*6.0+13.0))*trop*uSnowball*(z<wl?1.0:0.0);
+    float lead=iceCrack(qc.zxy+8.0,48.0,1.1,gPxKm)*smoothstep(0.50,0.62,fbm3(sdir*6.0+13.0))*trop*uSnowball*(z<wl?1.0:0.0);
     vec3 openc = mix(vec3(0.047,0.153,0.161), vec3(0.025,0.112,0.190), uSeaTint);
     col=mix(col, openc, clamp(lead,0.0,1.0)*0.80);
     // cryoconite ponds: small dark meltwater pools ON the surviving ice
-    float pond=smoothstep(0.78,0.86,vnoise3(sdir*1700.0+7.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-lead)*(1.0-smoothstep(1.5,3.5,gPxKm))*0.45;
-    col=mix(col, vec3(0.075,0.290,0.345), clamp(pond,0.0,1.0)*0.80);
+    float pond=smoothstep(0.78,0.86,vnoise3(sdir*1700.0+7.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-lead)*(1.0-smoothstep(0.8,1.8,gPxKm))*0.30;
+    col=mix(col, vec3(0.175,0.420,0.510), clamp(pond,0.0,1.0)*0.80);
   }
 
   /* Relief normal. The gradient was already taken above, in a single pole-aware
@@ -6481,7 +6515,7 @@ void main(){
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
     // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
-    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
+    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
@@ -7134,6 +7168,36 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   return airOut(airOver(lin,sd,mu));
 }
 
+/* THE ICE EDGE TRAVELS (3.39). a and b are the ice maps of two ages, over 0 where
+   there is ice. Where one age has ice and the other none, the place freezes at the
+   moment its own cold calls for it, so the edge runs from the poles toward the
+   equator and back; the maps keep how cold each place is, far past the edge
+   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
+   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m){
+  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
+  return mix(a,b,m);
+}
+
+/* The share of the later picture here, m where neither age or both have ice (build/build_icefront.py):
+   iceTex holds every age's map, 16 by 16 cells of 256 x 128, uIceN the pair's two places in it. */
+uniform sampler2D iceTex; uniform vec2 uIceN;
+float iceMap(float n, vec2 q){
+  float r=floor((n+0.5)/16.0), c=n-16.0*r;
+  return (texture2D(iceTex,vec2((c*256.0+1.0+fract(q.x)*254.0)/4096.0,(15.0-r+clamp(q.y,0.004,0.996))/16.0)).r*255.0-128.0)*0.1;
+}
+float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.0;
+  for(int k=0;k<8;k++){ vec3 o=vec3(mod(float(k),2.0),mod(floor(float(k)/2.0),2.0),floor(float(k)/4.0)), h=fract((i+o)*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yzx+33.33); vec3 w=mix(1.0-f,f,o); s+=fract((h.x+h.y)*h.z)*w.x*w.y*w.z; }
+  return s-0.5; }
+float iceShare(vec2 q, float m){
+  if(uIceN.x<0.0||m<0.002||m>0.998) return m;
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q); if(a*b>=0.0) return m;
+  float lo=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
+  float F=iceMix(a,b,m)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
+  float s=smoothstep(-0.22,0.22,b>0.0?F:-F);
+  return mix(m,s,smoothstep(0.15,1.0,min(abs(a),abs(b))));
+}
+
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -7234,9 +7298,10 @@ void main(){
   if(uPair<0.5) land=mix(cA.a,cB.a,mixf)>0.75?1.0:0.0;        // the heights bound are another age's
   float mA = abs((cA.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;   // sheet alpha: 0.5 water, 1 land
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
-  float wA=(1.0-mixf)*mA, wB=mixf*mB, ws=wA+wB;
-  vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
-  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
+  float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
+  float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
+  vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
+  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
     float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo)), d=vec3(0.0);
     int sl=int(texture2D(slotT,uv).r*255.0+0.5); float here=smoothstep(0.55,0.95,alp);
@@ -7953,6 +8018,7 @@ GRFRAG:`/* THE REAL GROUND, LAID (3.32). uLib holds thirty-six pieces of the rea
    fourth plane of the carved view; FRAG multiplies it in. */
 precision highp float; precision highp int;
 varying vec2 vUv;
+uniform sampler2D uIce;   // sixteen pieces of real ice (build/ice_atlas.py): closed pack, loose pack, the snow of a sheet, bare ice
 uniform sampler2D uLib, uP0;   // the pieces; a sheet of cells holding, three a tile: T, cover, sand, ruggedness; our colour, land; the place on the crust, km
 uniform vec2 uCell[3]; uniform float uCs;
 uniform float uVegG, uLod;
@@ -8018,10 +8084,41 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   }
   return acc/sum;
 }
+/* REAL ICE (3.39). The same way of laying: points about 60 km apart, each with a
+   piece turned its own way. A piece carries its own cracks and floes at their true
+   size, so where two meet one simply ends, along a ragged line. row counts from
+   the top of the library; km is how wide its pieces are. */
+vec3 iceLay(vec3 mk, float row, float S, float lod){
+  vec3 wob=vec3(vnoise3(mk/19.0+3.0),vnoise3(mk/19.0+17.0),vnoise3(mk/19.0+31.0))-0.5;
+  wob+=0.6*(vec3(vnoise3(mk/5.0+5.0),vnoise3(mk/5.0+23.0),vnoise3(mk/5.0+37.0))-0.5);
+  vec3 p=mk/S+300.0, pw=p+wob*0.42, b=floor(pw), up=normalize(mk), acc=vec3(0.0); float sum=1e-6;
+  for(int i=0;i<27;i++){
+    vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g*=g*g;
+    float c=min(floor(hash3(id+71.7)*4.0),3.0), k=row<0.5?100.0:row<1.5?(c<0.5?55.0:c>2.5?41.0:46.0):row<2.5?(c<0.5||c>2.5?110.0:c<1.5?59.0:46.0):(c<0.5?33.0:c<1.5?42.0:c<2.5?31.0:27.0);
+    float a=hash3(id+93.1)*6.2832, sa=sin(a), ca=cos(a); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/k;
+    float l=max(0.0,lod+log2(110.0/k));
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.2; u=1.0-abs(1.0-mod(u,2.0));     // past its edge a piece is mirrored
+    float m=0.004*exp2(l); u=clamp(u,m,1.0-m);
+    acc+=texture2DLodEXT(uIce,(vec2(c,3.0-row)+u)/4.0,l).rgb*g; sum+=g;
+  }
+  return acc/sum;
+}
+/* what the ice here is, from the second fact's fourth number: under 0 the sea's (its closeness, from -1 loose to -2
+   closed; -3 to -4 a sea glacier, bare toward -4), over 1.5 the land's (2 snow to 3 bare). Pictures, where the
+   ground below writes ratios: FRAG knows which it reads. */
+vec3 iceTiles(vec3 mk, float k, float lod){
+  if(k<-2.5||k>1.5){ float bare=k<0.0?-k-3.0:k-2.0; vec3 q=vec3(0.0);
+    if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod)*(1.0-bare); if(bare>0.02)q+=iceLay(mk+900.0,3.0,30.0,lod)*bare; return q; }
+  float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
+  if(f<0.99)q+=iceLay(mk,1.0,38.0,lod)*(1.0-f); if(f>0.01)q+=iceLay(mk+500.0,0.0,70.0,lod)*f; return q;
+}
 void main(){
   vec4 a=texture2D(uP0,uCell[0]+vUv*uCs), b=texture2D(uP0,uCell[1]+vUv*uCs), c=texture2D(uP0,uCell[2]+vUv*uCs);
   vec3 q=vec3(1.0);
-  if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
 `,
@@ -8176,7 +8273,7 @@ AFRAG:`precision highp float;
    interval dissolves over that interval, which at ambient speeds is a few
    seconds and below notice -- under
    the light and the air every lit surface shares (_air.glsl). */
-uniform sampler2D sheetA, sheetB, dispA; uniform float mixf, uWarp;
+uniform sampler2D sheetA, sheetB, dispA; uniform float mixf, uWarp; uniform vec2 uPx;   // the sheets' size in texels
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /* THE SUN AND THE AIR (3.23). One source for every surface that is lit: the
    terrain shader, the sheet material, the time preview, both cloud shells, the
@@ -8260,6 +8357,36 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   return airOut(airOver(lin,sd,mu));
 }
 
+/* THE ICE EDGE TRAVELS (3.39). a and b are the ice maps of two ages, over 0 where
+   there is ice. Where one age has ice and the other none, the place freezes at the
+   moment its own cold calls for it, so the edge runs from the poles toward the
+   equator and back; the maps keep how cold each place is, far past the edge
+   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
+   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m){
+  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
+  return mix(a,b,m);
+}
+
+/* The share of the later picture here, m where neither age or both have ice (build/build_icefront.py):
+   iceTex holds every age's map, 16 by 16 cells of 256 x 128, uIceN the pair's two places in it. */
+uniform sampler2D iceTex; uniform vec2 uIceN;
+float iceMap(float n, vec2 q){
+  float r=floor((n+0.5)/16.0), c=n-16.0*r;
+  return (texture2D(iceTex,vec2((c*256.0+1.0+fract(q.x)*254.0)/4096.0,(15.0-r+clamp(q.y,0.004,0.996))/16.0)).r*255.0-128.0)*0.1;
+}
+float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.0;
+  for(int k=0;k<8;k++){ vec3 o=vec3(mod(float(k),2.0),mod(floor(float(k)/2.0),2.0),floor(float(k)/4.0)), h=fract((i+o)*vec3(0.1031,0.1030,0.0973)); h+=dot(h,h.yzx+33.33); vec3 w=mix(1.0-f,f,o); s+=fract((h.x+h.y)*h.z)*w.x*w.y*w.z; }
+  return s-0.5; }
+float iceShare(vec2 q, float m){
+  if(uIceN.x<0.0||m<0.002||m>0.998) return m;
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q); if(a*b>=0.0) return m;
+  float lo=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
+  float F=iceMix(a,b,m)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
+  float s=smoothstep(-0.22,0.22,b>0.0?F:-F);
+  return mix(m,s,smoothstep(0.15,1.0,min(abs(a),abs(b))));
+}
+
 const float V_DEG=12.0;
 vec2 warpAt(vec2 uv){
   if(uWarp<0.5) return vec2(0.0);
@@ -8268,11 +8395,30 @@ vec2 warpAt(vec2 uv){
   float cl=max(cos(radians(uv.y*180.0-90.0)),0.15);
   return vec2(dE/(cl*360.0), dN/180.0);
 }
+/* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
+   and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
+   app's LFRAG does, and a light unsharp step gives back what the sheets' own
+   averaging took. Both leave where the sheet is minified, toward the limb. */
+vec4 crisp(sampler2D t, vec2 uv, float m){
+  vec4 b=texture2D(t,uv); if(m<0.01) return b;
+  vec2 sp=uv*uPx, p1=floor(sp-0.5)+0.5, f=sp-p1;
+  vec2 w0=f*(-0.5+f*(1.0-0.5*f)), w1=1.0+f*f*(-2.5+1.5*f), w2=f*(0.5+f*(2.0-1.5*f)), w3=f*f*(-0.5+0.5*f), w12=w1+w2;
+  vec2 p0=(p1-1.0)/uPx, p3=(p1+2.0)/uPx, p12=(p1+w2/w12)/uPx;
+  vec4 r=texture2D(t,vec2(p0.x,p0.y))*w0.x*w0.y+texture2D(t,vec2(p12.x,p0.y))*w12.x*w0.y+texture2D(t,vec2(p3.x,p0.y))*w3.x*w0.y
+        +texture2D(t,vec2(p0.x,p12.y))*w0.x*w12.y+texture2D(t,vec2(p12.x,p12.y))*w12.x*w12.y+texture2D(t,vec2(p3.x,p12.y))*w3.x*w12.y
+        +texture2D(t,vec2(p0.x,p3.y))*w0.x*w3.y+texture2D(t,vec2(p12.x,p3.y))*w12.x*w3.y+texture2D(t,vec2(p3.x,p3.y))*w3.x*w3.y;
+  vec2 o=1.25/uPx;
+  vec3 soft=0.25*(texture2D(t,uv+vec2(o.x,o.y)).rgb+texture2D(t,uv+vec2(-o.x,o.y)).rgb+texture2D(t,uv+vec2(o.x,-o.y)).rgb+texture2D(t,uv-o).rgb);
+  vec3 c=r.rgb+clamp((r.rgb-soft)*0.55,vec3(-0.08),vec3(0.08));
+  return vec4(mix(b.rgb,clamp(c,0.0,1.0),m),b.a);
+}
 void main(){
   vec2 w=warpAt(vUv);
-  vec4 cA=texture2D(sheetA,vUv-mixf*w), cB=texture2D(sheetB,vUv+(1.0-mixf)*w);
-  vec3 col=mix(cA.rgb,cB.rgb,mixf);
-  float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,mixf)))
+  float tpp=uPx.x>0.5 ? max(length(dFdx(vUv)*uPx),length(dFdy(vUv)*uPx)) : 9.0, m=1.0-smoothstep(0.80,1.30,tpp);
+  vec4 cA=crisp(sheetA,vUv-mixf*w,m), cB=mixf>0.001?crisp(sheetB,vUv+(1.0-mixf)*w,m):cA;
+  float gm=iceShare(vUv,mixf);           // where ice comes or goes between the two, its edge travels (3.39)
+  vec3 col=mix(cA.rgb,cB.rgb,gm);
+  float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,gm)))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   { float lo_=vUv.x*6.28318531-3.14159265, la_=1.57079633-vUv.y*3.14159265; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
@@ -8386,8 +8532,8 @@ const float PI=3.14159265359;
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
 vec2 climateAt(vec2 q){
   q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  vec3 c=texture2D(sheetA,q,3.0).rgb;
-  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.0).rgb,mixf);
+  vec3 c=texture2D(sheetA,q,3.5).rgb;
+  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.5).rgb,mixf);
   float lum=dot(c,vec3(0.30,0.50,0.20));
   float land=max(smoothstep(-0.02,0.10,c.r-c.b),smoothstep(0.62,0.85,lum));
   float wet=0.12+0.88*smoothstep(0.00,0.16,c.g-c.r);

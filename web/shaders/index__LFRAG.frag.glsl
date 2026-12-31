@@ -18,6 +18,8 @@ uniform vec4 uCarW0, uCarW1, uCarK, uCarQ0[48], uCarQ1[48];
 uniform vec3 uCarC0, uCarE0, uCarN0, uCarC1, uCarE1, uCarN1;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
+/*@icefront*/
+/*@iceshare*/
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -118,9 +120,10 @@ void main(){
   if(uPair<0.5) land=mix(cA.a,cB.a,mixf)>0.75?1.0:0.0;        // the heights bound are another age's
   float mA = abs((cA.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;   // sheet alpha: 0.5 water, 1 land
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
-  float wA=(1.0-mixf)*mA, wB=mixf*mB, ws=wA+wB;
-  vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,mixf);
-  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,mixf);
+  float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
+  float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
+  vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
+  float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uCarK.x+uCarK.y>0.004 && uWinDraw<1.5){
     float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo)), d=vec3(0.0);
     int sl=int(texture2D(slotT,uv).r*255.0+0.5); float here=smoothstep(0.55,0.95,alp);

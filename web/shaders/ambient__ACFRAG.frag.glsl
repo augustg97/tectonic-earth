@@ -20,8 +20,8 @@ const float PI=3.14159265359;
 vec3 sphere(float lon,float lat){return vec3(cos(lat)*cos(lon),sin(lat),cos(lat)*sin(lon));}
 vec2 climateAt(vec2 q){
   q=vec2(fract(q.x),clamp(q.y,0.001,0.999));
-  vec3 c=texture2D(sheetA,q,3.0).rgb;
-  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.0).rgb,mixf);
+  vec3 c=texture2D(sheetA,q,3.5).rgb;
+  if(mixf>0.00001)c=mix(c,texture2D(sheetB,q,3.5).rgb,mixf);
   float lum=dot(c,vec3(0.30,0.50,0.20));
   float land=max(smoothstep(-0.02,0.10,c.r-c.b),smoothstep(0.62,0.85,lum));
   float wet=0.12+0.88*smoothstep(0.00,0.16,c.g-c.r);

@@ -1,0 +1,219 @@
+{
+ "asset": "ice.webp",
+ "bytes": 219944,
+ "sha256": "af3f6b80e32c12dfd3fdabe03459c64046d24656d8d004dfa74fe212bdcf12e5",
+ "credit": "Contains modified Copernicus Sentinel data [2022-2023]",
+ "license": "Copernicus Sentinel data terms (free, full and open)",
+ "source": "https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/",
+ "cell": 384,
+ "pieces": [
+  {
+   "scene": "S2A_4WDE_20230421_0_L2A",
+   "row": 0,
+   "col": 0,
+   "km": 110,
+   "mean": [
+    0.889,
+    0.889,
+    0.89
+   ],
+   "std": 0.0436,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_8XNK_20230403_0_L2A",
+   "row": 0,
+   "col": 1,
+   "km": 110,
+   "mean": [
+    0.891,
+    0.887,
+    0.898
+   ],
+   "std": 0.0277,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_9XVA_20220410_0_L2A",
+   "row": 0,
+   "col": 2,
+   "km": 97,
+   "mean": [
+    0.888,
+    0.887,
+    0.891
+   ],
+   "std": 0.0391,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_20DPH_20231207_0_L2A",
+   "row": 0,
+   "col": 3,
+   "km": 95,
+   "mean": [
+    0.877,
+    0.895,
+    0.897
+   ],
+   "std": 0.0278,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_29XMK_20230501_2_L2A",
+   "row": 1,
+   "col": 0,
+   "km": 55,
+   "mean": [
+    0.802,
+    0.815,
+    0.825
+   ],
+   "std": 0.1306,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_28XEQ_20230605_2_L2A",
+   "row": 1,
+   "col": 1,
+   "km": 46,
+   "mean": [
+    0.802,
+    0.814,
+    0.824
+   ],
+   "std": 0.1538,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_21DWF_20231210_0_L2A",
+   "row": 1,
+   "col": 2,
+   "km": 46,
+   "mean": [
+    0.768,
+    0.793,
+    0.804
+   ],
+   "std": 0.1437,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_28XEQ_20230706_2_L2A",
+   "row": 1,
+   "col": 3,
+   "km": 41,
+   "mean": [
+    0.5,
+    0.539,
+    0.556
+   ],
+   "std": 0.2675,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_24XWM_20230702_4_L2A",
+   "row": 2,
+   "col": 0,
+   "km": 110,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0058,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_11XNF_20230509_1_L2A",
+   "row": 2,
+   "col": 1,
+   "km": 59,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0126,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_42DWG_20230115_0_L2A",
+   "row": 2,
+   "col": 2,
+   "km": 46,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0126,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_40DEH_20230123_0_L2A",
+   "row": 2,
+   "col": 3,
+   "km": 110,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0029,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_41CPV_20220116_0_L2A",
+   "row": 3,
+   "col": 0,
+   "km": 33,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0293,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_42DVF_20220116_0_L2A",
+   "row": 3,
+   "col": 1,
+   "km": 42,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0177,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2A_22WEB_20230807_0_L2A",
+   "row": 3,
+   "col": 2,
+   "km": 31,
+   "mean": [
+    0.901,
+    0.9,
+    0.9
+   ],
+   "std": 0.0352,
+   "hole": 0.0
+  },
+  {
+   "scene": "S2B_41CPV_20220116_0_L2A",
+   "row": 3,
+   "col": 3,
+   "km": 28,
+   "mean": [
+    0.9,
+    0.9,
+    0.9
+   ],
+   "std": 0.0386,
+   "hole": 0.0
+  }
+ ]
+}
