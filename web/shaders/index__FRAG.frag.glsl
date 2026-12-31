@@ -4295,7 +4295,8 @@ void main(){
        One vnoise3 tap, not fbm3 -- five octaves buy nothing at this scale and
        the per-pixel budget is real. */
     float elaSub=(vnoise3(sdir*160.0+41.0)-0.5)*230.0;
-    float ela=clamp((T0-Tela)/0.0058+elaSub, mix(1500.0,300.0,eraIce), 6200.0)+(uIceNow>0.0?iceShift(uv):0.0);
+    float shI=uIceNow>0.0?iceShift(uv):0.0;
+    float ela=clamp((T0-Tela)/0.0058+elaSub, mix(1500.0,300.0,eraIce), 6200.0)+shI;
     // Ice flows below the ELA down valleys, so the margin is ragged, not a
     // clean contour; nudge it with noise and let it reach a little lower.
     /* The glacier line is driven by the ELA everywhere, poles included. It used
@@ -4334,7 +4335,7 @@ void main(){
     float cvT=cvS(gCv2.g,500.0), cvS2=gCv2.b*gCv2.b, cvH=gCv1.b*gCv1.b*600.0;
     float zA=zg-0.75*gCv*cvT;                                   // the ground around here
     float over=(zA-ela+0.8*sigS)/(380.0+1.6*sigS);              // above 0 it gathers ice, below it loses it
-    gIceOv=zA-ela; gWall=gCv*smoothstep(0.16,0.42,cvS2);
+    gIceOv=zA-ela+shI; gWall=gCv*smoothstep(0.16,0.42,cvS2);
     float cirq=clamp((zg+gCv*150.0-ela)/420.0,0.0,1.0)*smoothstep(30.0,-60.0,cvT)*(1.0-smoothstep(0.10,0.30,cvS2));
     float wall=smoothstep(0.16,0.42,cvS2+0.05*smoothstep(0.0,160.0,cvT));
     float glacC=clamp(max(smoothstep(-0.05,0.75,over)*(1.0-0.80*wall*(1.0-0.5*smoothstep(1.0,2.6,over))), 0.85*cirq),0.0,1.0);
@@ -4618,7 +4619,7 @@ void main(){
          band of old dust, blue ponds, and stripes that run with the flow, out to
          the edge. The stripes are a noise smeared along the slope of the map. */
       float Ts=T0sl-0.0058*max(zp,900.0*iceDeep);
-      float abW=mix(0.20, 1.9, smoothstep(-24.0,-6.0,Ts));
+      float abW=mix(0.20, 1.9, smoothstep(-24.0,-6.0,Ts))*(0.35+1.3*vnoise3(mdi*17.0+41.0));
       float ab=1.0-smoothstep(0.45*abW, 1.25*abW, iceIm+(1.1*(fbm3(mdi*70.0+17.0)-0.5)+0.7*(fbm3(mdi*260.0+27.0)-0.5))*abW)*(1.0-smoothstep(-150.0,350.0,gIceOv)*(1.0-smoothstep(2.0,5.0,iceIm)));
       float strp=0.0, sN=1.0-smoothstep(3.0,8.0,gPxKm);
       if(iceM>0.5 && iceIm<7.0 && sN>0.01){
@@ -4633,7 +4634,7 @@ void main(){
         }
         strp=clamp((strp/7.0-0.5)*5.0,-1.0,1.0)*sN*smoothstep(0.05,0.4,gl)*(1.0-smoothstep(3.0,7.0,iceIm));
       }
-      vec3 ablC=mix(vec3(0.605,0.650,0.682), vec3(0.735,0.770,0.795), clamp(0.5+0.9*(fbm3(mdi*210.0+77.0)-0.5)+0.45*strp,0.0,1.0));
+      vec3 ablC=mix(vec3(0.640,0.688,0.722), vec3(0.752,0.786,0.810), clamp(0.5+0.9*(fbm3(mdi*210.0+77.0)-0.5)+0.45*strp,0.0,1.0));
       ablC*=mix(vec3(1.0),vec3(0.91,0.90,0.88), smoothstep(0.35,0.75,iceIm/max(abW,0.1))*smoothstep(0.42,0.62,fbm3(mdi*38.0+23.0)));   // the dark band
       float pondL=smoothstep(0.76,0.84,vnoise3(mdi*1700.0+7.0))*smoothstep(0.42,0.60,vnoise3(mdi*90.0+3.0))*smoothstep(0.25,0.6,iceIm/max(abW,0.1))*smoothstep(-17.0,-9.0,Ts)*(1.0-smoothstep(1.5,3.5,gPxKm));
       ablC=mix(ablC, vec3(0.200,0.440,0.590), 0.55*pondL);
@@ -4645,7 +4646,7 @@ void main(){
       vec3 iceCol=mix(dryC, ablC, ab);
       float crev=smoothstep(0.25,0.75,rugC)*(1.0-iceDeep);
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
-      float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-0.75*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
+      float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
       col=mix(col, iceCol, iceAlpha);
       gIceA=iceAlpha;
     }
@@ -4707,7 +4708,8 @@ void main(){
        plates a hundred km wide, nearly straight, open here and shut there; and at
        the edge, brash combed by the eddies into threads and curls one can see the
        water through. */
-    float fringe=((fbm3(sdir*19.0+31.7)-0.5)*6.0+(fbm3(sdir*64.0+5.0)-0.5)*3.0)*(1.0-uSnowball);
+    float glacS=smoothstep(0.2,0.7,uSnowball);
+    float fringe=((fbm3(sdir*19.0+31.7)-0.5)*6.0+(fbm3(sdir*64.0+5.0)-0.5)*3.0)*(1.0-glacS);
     float dSn=dS+fringe*nearS;
     float sa=0.0;
     vec3 shelfCol=vec3(0.80,0.84,0.88);
@@ -4726,7 +4728,7 @@ void main(){
       float floes=0.0;
       if(nearF>0.01 && solid<0.99){ vec3 c=iceCell(ql*760.0); floes=(1.0-smoothstep(0.04,0.22,c.y))*(1.0-solid)*nearF; }   // ~8 km, only in the loose belt
       sa=mix(loose*(1.0-0.40*floes), 1.0-0.52*lead, solid);
-      sa=mix(sa, smoothstep(-0.3,0.3,dSn), uSnowball);      // a sea glacier, not a pack
+      sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(-0.2,0.6,iceL), uIceNow);
       vec3 mdg=matDir(sdir);
@@ -6264,7 +6266,9 @@ void main(){
      Antarctica, still takes the relief beneath it because there the relief IS
      the surface. A little is left so the sheet does not go dead flat; pack
      texture proper comes from the pack noise in the ice block. */
-  nrm = normalize(mix(nrm, vec3(0.0,0.0,1.0), max(floatIce*0.88, sa_g*0.94)));     // grounded or afloat, the surface is the ice's (3.38)
+  nrm = normalize(mix(nrm, vec3(0.0,0.0,1.0), max(floatIce*0.88, sa_g*0.94)));
+  // the drop from an iced land to its sea bed is under the ice too, and drew a lit or a dark band along the coast (3.38)
+  if(z>=wl) nrm=normalize(mix(nrm, vec3(0.0,0.0,1.0), 0.94*landIce*(1.0-smoothstep(35.0,130.0,gShoreKm))*max(uSnowball,gIceDeep*iceM)*(1.0-nunIce)));     // grounded or afloat, the surface is the ice's (3.38)
   float hs=clamp(dot(nrm, normalize(vec3(Lh, 0.63))),0.0,1.0);
   // The base gradient is faded out into the cap and the pole is carried by the
   // isotropic grain, so the hillshade no longer has to be flattened to hide a

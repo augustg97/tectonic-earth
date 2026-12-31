@@ -220,7 +220,7 @@ def centres_at(age):
     return out
 
 
-SHEET_KM2 = 1800.0
+SHEET_KM2 = 600.0
 SHIFT_M = 20.0
 
 
@@ -324,7 +324,7 @@ def fields(age, rec):
     F = np.full((H, W), -12.7, np.float32)
     if age == 0:
         F = signed_km(present_mask()[0]) / 20.0      # 20 km a unit inside, 14 outside
-        F = np.where(F > 0, F, F * 1.4)
+        F = np.where(F > 0, F, F * 1.4) + 0.35        # a texel is wider than an icefield's half: give the narrow ones back
     elif fl > 0:
         zs = blur(np.clip(z, 0, None), 0.8)
         inland = blur(land.astype(np.float32), 4.0)      # snow has to reach it, cold has to hold it
