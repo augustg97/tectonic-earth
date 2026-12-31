@@ -23,6 +23,7 @@ vec2 warpAt(vec2 uv){
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
    app's LFRAG does, and a light unsharp step gives back what the sheets' own
    averaging took. Both leave where the sheet is minified, toward the limb. */
+float gRough=0.0;    // how much the picture changes from texel to texel here
 vec4 crisp(sampler2D t, vec2 uv, float m){
   vec4 b=texture2D(t,uv); if(m<0.01) return b;
   vec2 sp=uv*uPx, p1=floor(sp-0.5)+0.5, f=sp-p1;
@@ -34,6 +35,7 @@ vec4 crisp(sampler2D t, vec2 uv, float m){
   vec2 o=1.25/uPx;
   vec3 soft=0.25*(texture2D(t,uv+vec2(o.x,o.y)).rgb+texture2D(t,uv+vec2(-o.x,o.y)).rgb+texture2D(t,uv+vec2(o.x,-o.y)).rgb+texture2D(t,uv-o).rgb);
   vec3 c=r.rgb+clamp((r.rgb-soft)*0.55,vec3(-0.08),vec3(0.08));
+  gRough=dot(abs(r.rgb-soft),vec3(0.33));
   return vec4(mix(b.rgb,clamp(c,0.0,1.0),m),b.a);
 }
 void main(){
@@ -44,6 +46,9 @@ void main(){
   vec3 col=mix(cA.rgb,cB.rgb,gm);
   float sea=(1.0-smoothstep(0.55,0.90,mix(cA.a,cB.a,gm)))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
+  /* Between the texels: a grain a few km wide, bound to the ground, strong where the
+     picture itself is rough (ranges, broken coasts) and faint on plains and ice. */
+  if(m>0.01&&sea<0.9){ vec2 tq=(vUv-mixf*w)*uPx; col*=1.0+m*(1.0-sea)*(iceRag(vec3(tq*0.62,3.0))+0.8*iceRag(vec3(tq*1.21,9.0)))*min(0.30,0.035+3.2*gRough); }
   { float lo_=vUv.x*6.28318531-3.14159265, la_=1.57079633-vUv.y*3.14159265; gSeaP=vec3(cos(la_)*cos(lo_),sin(la_),cos(la_)*sin(lo_)); }
     col=sunAndAir(col,normalize(vVN),normalize(-vVP),sea);
   gl_FragColor=vec4(col,1.0);

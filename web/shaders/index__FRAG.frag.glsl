@@ -4733,7 +4733,7 @@ void main(){
       { // a sea glacier, not a pack: it ends in a cliff, bitten into bays and tongues down to a km (3.39; it had faded out like fog)
         float ge=dSn+(fbm3(sdir*27.0+11.0)-0.5)*1.5+(fbm3(sdir*120.0+3.0)-0.5)*0.8+(fbm3(sdir*620.0+7.0)-0.5)*0.35, gw=0.03+0.012*min(gPxKm,20.0);
         sa=mix(sa, smoothstep(-gw,gw,ge), glacS); }
-      sa*=smoothstep(-2.3,-1.0,dSn);
+      sa*=mix(smoothstep(-2.3,-1.0,dSn),1.0,glacS);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
       vec3 mdg=matDir(sdir);
       float gT=clamp(0.5+1.2*(seamFbm(mdg,13.0,53.0)-0.5)+0.8*(fbm3(mdg*46.0+17.0)-0.5),0.0,1.0);   // the same snow as the land block's
