@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1823';
+const DATA_V='20261231-1826';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3898,7 +3898,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-341';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-3411';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -3918,6 +3918,7 @@ function pyrHere(){
 const PAIR_WAIT=2500;
 function pairWhole(f){
   for(const i of f.i===f.j?[f.i]:[f.i,f.j])for(const k in STK_BANDS){ if(_bmMissing.has(k+i)||fieldAbsent(i,k))continue; const S=TEXCACHE.get('s'+i); if(!S||!S.have.has(k))return false; }
+  if(f.i===f.j)return true;                               // between two ages the drift before and after counts too
   const n=DATA.timeline.length; return [f.i-1,f.i+1].every((k,a)=>k<0||k>n-2||_mv.have[a]>0||['v','e'].some(q=>_bmMissing.has(q+k)||fieldAbsent(k,q)));
 }
 function pyrWanted(){return pyrHere()&&!timeMoving();}
@@ -4018,19 +4019,21 @@ const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++;
 const _slabs=[], _pars=[];
 function _pxDrop(t){ if(t.slab){_slabs.push(t.slab);t.slab=null;} t.px=null; }
 function _parDrop(t){ if(t.par){_pars.push(t.par);t.par=null;} }
-/* MORE WORKERS WHILE THEY HELP (3.41.1). A report of eight cores or fewer may be a browser's cap. While every worker is
-   busy and more tiles wait, the pool grows by half; if a tile then takes a third longer than it did, the cores have run
-   out, and it goes back to the size before, for good. */
-const _pool={base:[],n:0,sum:0,prev:0,end:MACHINE.said.cores>8};
-function _poolGrow(t,ms){
-  if(_pool.end||_pyr.flight<=_workers)return; const L=t.L;
-  if(!_pool.prev){ const b=_pool.base[L]||(_pool.base[L]=[0,0]); b[0]++; b[1]+=(ms-b[1])/b[0]; if(++_pool.n<6+2*_workers)return; }
-  else{ const b=_pool.base[L]; if(!b)return; _pool.sum+=ms/b[1]; if(++_pool.n<2*_workers)return; if(_pool.sum/_pool.n>1.35){ _workers=_pool.prev; _pool.end=true; return; } }
-  _pool.prev=_workers; _workers=Math.min(16,Math.ceil(_workers*1.5)+1); _pool.n=_pool.sum=0; if(_workers===_pool.prev)_pool.end=true;
+/* HOW MANY WORKERS PAY (3.41.1). A report of eight cores or fewer may be a browser's cap, so the cores are counted by
+   work: one worker does a fixed sum alone, then twelve do it at once, each timing itself. Twelve that are each as fast as
+   the one stand on twelve cores; on two cores they take six times as long. Slow cores count for their share. */
+const POOL_TRY=12; let _poolN=null;
+function _poolCount(){
+  _poolN={one:0,got:[]}; while(_pyr.pool.length<POOL_TRY)_pyr.pool.push(_pyrWorker()); _pyr.pool[0].postMessage({probe:1});
 }
+function _poolProbe(ms){
+  const p=_poolN; if(!p.one){ p.one=ms; if(ms<8){_workersSet(_workers);return;} for(const w of _pyr.pool.slice(0,POOL_TRY))w.postMessage({probe:1}); return; }      // a clock too coarse to tell
+  p.got.push(p.one/ms); if(p.got.length===POOL_TRY){ p.cores=+p.got.reduce((a,b)=>a+Math.min(1,b),0).toFixed(1); _workersSet(Math.max(_workers,Math.round(p.cores)-1)); }
+}
+function _workersSet(n){ _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabs.push(q.slab);return;} _pt('cut'+t.L,q.ms); _poolGrow(t,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
+  w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabs.push(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
     _pxDrop(t); if(t.img&&!t.deep)_slabs.push(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
@@ -4153,7 +4156,6 @@ function _pyrHarvest(rawMs){
     let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabs.push(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
-    while(_pyr.pool.length>_workers&&!_pyr.pool[_pyr.pool.length-1].load)_pyr.pool.pop().terminate();
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
     if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
@@ -4259,6 +4261,7 @@ function pyrWarm(){
   _pyr.warm=0; const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
   one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
   renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose(); if(!_bigGpu)_cardProbe(); if(_stackInit())_warmDraws(); _pyr.warm=1;
+    if(CARVE_ON&&MACHINE.said.cores<=8)setTimeout(_poolCount,50);
     let n=0; const more=()=>{ if(CARVE_ON&&_pyr.pool.length<_workers){_pyr.pool.push(_pyrWorker());} if(_slabs.length<2*_workers&&n<2*_workers){_slabs.push(new ArrayBuffer(TectonicCarve.SLAB.size));} if(++n<2*_workers)setTimeout(more,25); }; more(); });      // the workers and their parcels one by one, before the first zoom wants them all in one frame (3.41)
   renderer.setRenderTarget(prev);
 }
@@ -5872,7 +5875,7 @@ function buildLegend(){
                     const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
                     if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
                 return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
-                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
+                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,count:_poolN,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,
