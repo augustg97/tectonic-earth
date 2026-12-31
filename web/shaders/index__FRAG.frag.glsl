@@ -3994,7 +3994,7 @@ void main(){
          million years they are where they are today (ergToday). */
       float ergRaw=seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
-      if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); lowrel*=mix(1.0,1.0-smoothstep(0.035,0.085,sc),gCv); }
+      if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
          surroundings and gathers below them, so it fades out where this point
          stands 100-400 m above the mean of the four +-137 km taps, and with
@@ -4060,7 +4060,7 @@ void main(){
           dune+=((crest-0.5)*0.20*lin+star*0.16*(1.0-lin))*ergFine;
           slope+=gcr*0.07*ergFine*lin;
         }
-        erg=smoothstep(0.26,0.60,erg+tail*0.42*(1.0-ergC)*smoothstep(0.02,0.20,erg));
+        erg=smoothstep(0.14,0.80,erg+tail*0.42*(1.0-ergC)*smoothstep(0.02,0.20,erg));
         gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK;
         dune*=uErgK;
       }
@@ -4069,7 +4069,7 @@ void main(){
       if(ergNow>0.0) iron=mix(iron,smoothstep(100.0,125.0,uv.x*360.0-180.0)*step(uv.y,0.5),ergNow);
       vec3 ergCol=mix(mix(vec3(0.650,0.572,0.458), vec3(0.735,0.500,0.325), smoothstep(0.0,0.62,rim)), vec3(0.560,0.322,0.208), iron*0.9);
       ergCol*=(1.0+dune*0.20)*(0.97+0.06*fbm3(mdc*46.0+19.0));
-      if(gCv>0.0){ float sm=1.0-0.85*erg; gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
+      if(gCv>0.0){ float sm=1.0-0.95*smoothstep(0.0,0.7,erg); gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
       /* PALE BASIN FLOORS (the colour round). A desert from orbit is bright
          floors between dark ranges -- the Great Basin's bajadas and playas,
@@ -6304,7 +6304,7 @@ void main(){
      run as pale sandy washes where it does not; crests are thin-soiled and
      lighter; steep faces show their rock. */
   if(gCv>0.004 && z>=wl && uSchem<0.5 && uCarveK.w>0.0){
-    float qa=gCv2.r*6.5, tp=cvS(gCv2.g,500.0), sl=gCv2.b*gCv2.b, k=gCv*uCarveK.w*(1.0-landIce);
+    float qa=gCv2.r*6.5, tp=cvS(gCv2.g,500.0), sl=gCv2.b*gCv2.b, k=gCv*uCarveK.w*(1.0-landIce)*(1.0-0.94*smoothstep(0.0,0.7,gErg));     // sand hides it all
     float dry=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     float bare=max(dry,1.0-uVeg), low=smoothstep(0.0,-90.0,tp), high=smoothstep(0.0,120.0,tp);
     /* CAST SHADOWS (3.32). A ridge between this place and the sun puts it in the
@@ -6357,7 +6357,7 @@ void main(){
          year. The rest are dry beds, drawn with the washes. */
       live=mix(1.0, mq, dryR);
       ra=rb=vec2(dC>15.6?99.0:dC, szC*mix(0.6,1.0,live));
-      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg); rise=max(rise,0.80*mq);          // it comes out of the side valleys, it does not start
+      rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg); rise=max(rise,0.80*mq); rise*=1.0-0.95*gErg*(1.0-live);          // it comes out of the side valleys, it does not start
       float hC=gCv1.b*gCv1.b*600.0;
       plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
     }
