@@ -6447,7 +6447,7 @@ void main(){
     if(z<wl && abs(gIceK)<=0.5 && uCarveIn<4.5){          // open sea: what lies on its floor
       vec3 oc=mixf<0.5 ? texture2D(oceanA,wA(uv)).rgb : texture2D(oceanB,wB(uv)).rgb; vec2 sp=oc.gb*2.0-1.0;
       /* ridges run straight for hundreds of km, and the age map's own grain would comb them into curls: the way of spreading is the mean of 150 km around */
-      if(length(sp)>0.25){ vec2 s0=sp, k0=vec2(1.0/max(cos((uv.y-0.5)*PI),0.08),2.0)/360.0; for(int i=0;i<12;i++){ float an=float(i)*2.39996, rr=0.45+0.30*float(i)*0.55; vec2 qv=uv+vec2(cos(an),sin(an))*rr*k0;
+      if(length(sp)>0.25){ vec2 s0=sp, k0=vec2(1.0/max(cos((uv.y-0.5)*PI),0.08),2.0)/360.0; for(int i=0;i<12;i++){ float an=float(i)*2.39996, rr=0.6+0.40*float(i); vec2 qv=uv+vec2(cos(an),sin(an))*rr*k0;
           vec2 s1=(mixf<0.5 ? texture2D(oceanA,wA(qv)).gb : texture2D(oceanB,wB(qv)).gb)*2.0-1.0; if(length(s1)>0.25)sp+=dot(s1,s0)<0.0?-s1:s1; } sp=length(sp)>0.25?sp:s0; }
       float shk=gShelfE>=0.0?gShelfK:999.0;
       if(uCarveIn<3.5){ vec2 of=vec2(gOff.x,gOff.y); gl_FragColor=vec4(length(sp)>0.25 ? 2.5*(exp(oc.r*3.0819)-1.0)*3.7065 : -1.0, abs(shk)<38.0&&length(of)>1.0 ? atan(of.y,of.x) : atan(sp.y,sp.x), z, shk); }
