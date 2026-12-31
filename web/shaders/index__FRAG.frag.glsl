@@ -4094,6 +4094,9 @@ void main(){
       vec3 alluv=mix(vec3(0.745,0.690,0.576), vec3(0.851,0.824,0.757), smoothstep(-150.0,-520.0,zp-gMac));
       alluv*=1.0+(fine*0.10+duri*0.08);
       col=mix(col, alluv, clamp(bfloor*0.55,0.0,0.55));
+      /* Old dry ground rusts: the red of the outback is the soil of a craton left
+         alone for hundreds of millions of years, and lies far past its dunes. */
+      col=mix(col, dot(col,vec3(0.30,0.59,0.11))*vec3(1.42,0.90,0.62), iron*smoothstep(0.05,0.55,desert)*(1.0-smoothstep(0.10,0.40,rugS))*(1.0-smoothstep(900.0,2000.0,zp))*(0.30+0.35*smoothstep(0.30,0.70,seamFbm(mdc,9.0,29.0))));
       col=mix(col, ergCol, clamp(max(erg*0.90,veil*0.50),0.0,0.90));
       col=mix(col, hamCol, clamp(ham*0.58,0.0,0.58));
     }
