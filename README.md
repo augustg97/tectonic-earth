@@ -912,6 +912,7 @@ The world sheets are baked without carving, and storms are not in them, so none 
 - *Strips into islands.* Where the heights keep narrow land that the coast line puts at sea, the map's cells left an unbroken ribbon at one distance from the shore, or a row of beads. It is broken by gaps every 40 to 120 km and the lowest scraps go under.
 - *Lakes and the sea.* The lake maps of old ages hold a band of false lakes along many shores. A lake within about 20 km of the sea is cleared, by the baked distance in the lakes' own texture.
 - *Fresh water to scale.* River half widths are `0.065*2^(1.5*size)` km: 130 m across for the least drawn, 350 m for a Rhine, a kilometre for a Mississippi, 3 for an Amazon. They had stood at four times that. Today's lake outlines ran 3 km wide on every side, since a 10 km cell that a lake touches is all lake; they are trimmed and their stepped corners cut. Fjords and drowned valleys follow the same rule, are drawn today only where it is cold enough, and not at all on Britain and Ireland, whose firths are on the survey.
+- *Inland seas* had faint squares at middle zoom. The outer shelf's blue (3.34) faded in between 2.4 and 1 km a pixel, so tiles of two sizes side by side differed in tone. It now holds at every zoom.
 - *The timeline in motion* (`LFRAG`). The carried ground holds what the close ground has over the world picture. Where one said land and the other sea, that difference was a glowing orange fringe on dry shores; it is left out, and old surf no longer rides out to sea.
 - *Madagascar* (`features.py`, `biota.py`, `feature_art.py`): named from 88 Ma, when it left India, to today, with its own life cards. The label was spliced into the shipped `labels.json`, since a full rebuild also nudges fifteen others.
 
@@ -1884,6 +1885,10 @@ The step directions `Eax` and `Nax` in `FRAG` point west and south on the globe,
 ### 7.112 Noise octaves on one lattice line up
 
 Value noise at 1, 2, 4 times one frequency on the same axes puts every octave's cell walls on the first one's, and dry ground came out corrugated. Turn each octave by a matrix (`TR`).
+
+### 7.113 A look that fades with the pixel's size draws the tiles
+
+The close ground is laid from tiles of several sizes at once. A tone, unlike a detail, that depends on `gPxKm` anywhere between 0.6 and 5 km differs from tile to tile, and the tiles' squares show wherever the surface is plain: it took an inland sea at 450 Ma to see it. Detail may fade in by pixel size if its mean is zero; colour may not.
 
 ## 8. Sources
 

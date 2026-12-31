@@ -2200,7 +2200,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
       /* Below 60 m or so the floor is lost to the eye, and the outer shelf is
          the blue of the slope beside it (3.34, seen from close up, where its
          own tone was a strip of slate along the coast). */
-      inW*=1.0-0.85*smoothstep(2.4,1.0,gPxKm)*smoothstep(45.0,150.0,dd);
+      inW*=1.0-0.85*smoothstep(45.0,150.0,dd);       // at every zoom (3.36): faded in between two tile sizes it drew the tiles' own squares on every inland sea
       c=mix(c,q,inW*0.94*era);
     }
   }
