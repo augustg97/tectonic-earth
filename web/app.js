@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1608';
+const DATA_V='20261231-1653';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3883,7 +3883,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-338a';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-341';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(24,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -3952,18 +3952,23 @@ function pyrIn(L,v,b,g){
 const PYR_TOP=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
 function pyrLevel(px){const q=_bigGpu?1:0.72; return px>4.1*q?1:px>2.3*q?2:px>1.15*q?3:4;}
 function pyrRes(L,px){return L===4&&px<0.55?2:1;}
-function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
+function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; _pyr.spare.push(t.img); t.img=null;} }
 function pyrClear(lost){
   if(lost){_mo.car=[];_mo.spare=[];_mo.lay=null;_mo.roll=null;for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true;for(const m of MINIS.values())m.tex=null;}
-  for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); }
+  for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); _pxDrop(t); _parDrop(t); }
   _pyr.tiles.clear(); _pyr.jobs.clear(); _pyr.dirty=true; if(lost){_pyr.bytes=0;_pyr.spare.length=0;_pyr.pbos.length=0;_pyr.reads.length=0;_pyr.win=null;}
 }
 /* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
 const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++; p[1]+=(ms-p[1])/Math.min(p[0],60); if(ms>p[2])p[2]=ms;}
+/* Buffers that go round (3.41): the parcels between the page and the workers, and the parents' ground. */
+const _slabs=[], _pars=[];
+function _pxDrop(t){ if(t.slab){_slabs.push(t.slab);t.slab=null;} t.px=null; }
+function _parDrop(t){ if(t.par){_pars.push(t.par);t.par=null;} }
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return; _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
-    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.par||null; t.state=3; _pyr.cut++; };
+  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabs.push(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
+    _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
+    _pxDrop(t); if(t.L<PYR_TOP&&t.img)_slabs.push(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -4051,7 +4056,7 @@ function _batchRun(){
        carried on, or the smaller copies mix the black in and the pole is a dark spot (3.38). */
     const e=0.6/S; _cellMat.uniforms.yl.value.set(Math.max(0,-q.win.v/q.win.dv+(q.win.v<0?e:0)),Math.min(1,(1-q.win.v)/q.win.dv-(q.win.v+q.win.dv>1?e:0)));
     img.texture.generateMipmaps=true; cell(img,0,0,S,S,_bRT.texture,q.at[0],q.at[1],S,4*n);
-    const had=!!t.img; _pyrDrop(t); t.img=img; t.res=q.res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
+    const had=!!t.img; _pyrDrop(t); t.img=img; t.res=q.res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; _pxDrop(t); t.state=3; _pyr.drawn++;
     if(!had){t.a=0;t.k=null;t.born=now;if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
   }
   _cellMat.uniforms.yl.value.set(0,1);
@@ -4071,13 +4076,13 @@ function _pyrHarvest(rawMs){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     if(!live){_pyr.pbos.push(q.b);_pyr.flight--;continue;}
-    const inp=new Float32Array(n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
+    const slab=_slabs.pop()||new ArrayBuffer(T.SLAB.size), inp=new Float32Array(slab,0,n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
     let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
-    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; continue; }      // open sea; or the parent's ground was let go meanwhile
+    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabs.push(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<CARVE_WORKERS&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
-    w.postMessage({id,level:t.L,row:t.r,col:t.c,inp,par},[inp.buffer]);
+    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
   }
 }
 function _pyrTile(q){
@@ -4178,7 +4183,7 @@ function _pyrDraw(t,res){             // asks for it: _batchRun() draws it with 
 }
 function _pyrTrim(){
   if(_pyr.bytes>PYR_BYTES){
-    for(const t of [..._pyr.tiles.values()].filter(t=>t.img&&t.used<_pyr.mark).sort((a,b)=>a.used-b.used)){ if(_pyr.bytes<PYR_BYTES*0.85)break; _pyrDrop(t); t.a=0; if(t.state===3)_pyr.tiles.delete(t.id); }
+    for(const t of [..._pyr.tiles.values()].filter(t=>t.img&&t.used<_pyr.mark).sort((a,b)=>a.used-b.used)){ if(_pyr.bytes<PYR_BYTES*0.85)break; _pyrDrop(t); t.a=0; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} }
   }
   /* Which parents' ground to let go: what no tile still to be cut is waiting
      for, then what the last in line wait for. By age or level alone, a busy
@@ -4187,7 +4192,7 @@ function _pyrTrim(){
   const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length<=PYR_PARS+20)return;
   const T=TectonicCarve, rank=new Map(); let k=0;
   for(const q of _pyr.want){ const t=_pyr.tiles.get(q.id); if(q.L<2||(t&&(t.img||t.px||t.sea)))continue; let p=T.parentOf(q.L,q.r,q.c); while(p){ const id=p.join('_'); if(rank.has(id))break; rank.set(id,k++); p=T.parentOf(p[0],p[1],p[2]); } }
-  const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
+  const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))_parDrop(t);
 }
 /* LOOKING AHEAD (3.37). A view takes a few hundred tiles, and even compiled the
    workers cut a few hundred a second, so a tile asked for once it is in view
@@ -4725,7 +4730,7 @@ function qualityGovernor(rawMs){
   // full minute of slideshow before the governor is even allowed to help.
   if(!_fSince)_fSince=performance.now();
   if(performance.now()-_fSince<8000)return;
-  _fEMA=_fEMA*0.95+rawMs*0.05;
+  _fEMA=_fEMA*0.95+Math.min(rawMs,150)*0.05;        // one long frame is a hitch, and not a slow machine (3.41): two of them took the whole picture down to three quarters of its sharpness for minutes
   if(state.quality!=='auto')return;
   if(_fEMA>95){_fGood=0;_fBad++;}
   else if(_fEMA<28){_fBad=0;_fGood++;}
