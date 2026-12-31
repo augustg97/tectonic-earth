@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (full detail on every Mac 3.41.1; crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -17,11 +17,18 @@ Paste this whole file as the first message of a new session.
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: crisp ground at every distance (3.41, 2026-12-31)
+## The latest round: full detail on every Mac (3.41.1, 2026-12-31)
+
+README §5.37, traps 7.128-7.129. August's ask: detail that took very long on an M5 Max and came only in regions, while an M3 Pro was fine.
+
+- Changed: `app.js` (`MACHINE`, `_cardProbe()`, `_poolCount()`, `pairWhole()`, the `?perf=1` report), `loader.js` (a stall limit in place of a time limit), `carve.js` (the probe). No field, sheet or shader changed. `CARVE_V` 20261231-3411.
+- **Not confirmed on the M5 Max itself.** If it is still slow there, the `?perf=1` report from it says which of machine, network or drawing it is.
+
+## The round before: crisp ground at every distance (3.41, 2026-12-31)
 
 README §5.36, traps 7.125-7.127. Asks of August's: no gap when the globe is turned while time runs or just after, no fuzz in motion, no stall on a zoom, and land that looks detailed from far out.
 
@@ -30,7 +37,7 @@ README §5.36, traps 7.125-7.127. Asks of August's: no gap when the globe is tur
 - **Known:** each new age needs its ground made again, 600 to 900 tiles in a close view, about 4 s; until then the older age's shows. The stack takes about 870 MB of graphics memory on a machine with twelve cores or more, 160 MB on a small one.
 - **Made in a cloud session** and measured in the Mac's browser pane (rig in the project's `tools-mac/rig.js`). `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
-## The round before: crust in motion, whole skies over the poles, no squares (3.40, 2026-12-31)
+## Earlier: crust in motion, whole skies over the poles, no squares (3.40, 2026-12-31)
 
 README §5.35, traps 7.121-7.124. Asks of August's: the star at the poles, clouds that hug or avoid coasts, squares that lag in a pan, and land that moves, merges, crumples and parts naturally at any speed, close in too.
 

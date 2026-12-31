@@ -1124,6 +1124,18 @@ python bake_sheets.py --width 2048         # the lean set the ambient build runs
 
 Verify the live `DATA_V` after every push.
 
+### 5.37 The machine is measured, and an age is begun once (3.41.1, 2026-12-31)
+
+**Why.** August tried the page on two Macs. On an M3 Pro it was fine; on an M5 Max, a faster machine, fine detail took very long to come and then came only in regions. The M5 Max could not be reached, so the cause there is inferred: what follows was reproduced on a Mac Studio by giving the page other machines' answers.
+
+**What a browser says about a machine.** Workers, tiles held and the finest level all followed `hardwareConcurrency` and `deviceMemory`. A browser that guards privacy reports two cores and little memory on any machine. With two reported, a Mac Studio cut its ground with one worker, one level coarser, held 300 tiles in place of 1,600, so almost nothing outside the view, and a view at 100 Ma took 5 to 8 s where it takes 2 to 3. Now `MACHINE` reads the graphics card's name (an Apple M chip has at least 8 cores and 8 GB); where that says nothing, `_cardProbe()` times the terrain shader; and at a report of 8 cores or fewer `_poolCount()` counts the cores by work: one worker does a sum alone, then twelve do it at once. With cores and name both hidden the same view takes 3 s.
+
+**An age is begun once.** `pyrKey()` holds the flags of the small-field stack, which fills file by file, so each of `_t _f _q _x` that landed made every tile out of date: up to five starts an age. `pairWhole()` holds the start until they are here, 2.5 s at most.
+
+**A slow line.** The broker gave a file fifteen seconds in all; now fifteen without a byte. Neighbouring ages wait until the pair on screen has its files, and the small sheets come one at a time until then.
+
+**The speed report.** `?perf=1` shows, and copies on a click, the machine as reported and as found, the workers, the ground still to come, how often it was begun, and the network. Ask for it first when one machine is slow and another is not.
+
 ---
 
 ## 7. Traps
@@ -2061,6 +2073,14 @@ In the Mac's hidden browser pane a page with one plain drawing of 3 ms a frame s
 ### 7.127 A coarse noise with a hard edge shows the plate seam
 
 `matDir()` jumps at a plate boundary, and a threshold on it draws the boundary's raster as a staircase. `seamNoise()` reads both plates' frames and mixes them.
+
+### 7.128 The browser's word on the machine is not the machine
+
+`navigator.hardwareConcurrency` and `navigator.deviceMemory` may be capped or made up by the browser (Firefox and its kin with fingerprint protection, Brave, Safari). Nothing that sets quality or speed may rest on them alone. Use `MACHINE` and the probes.
+
+### 7.129 A key that lists what has loaded restarts the work with every file
+
+If a cache's key changes when an optional input arrives, the work is thrown away once for each input. Wait for the set, then begin.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 
