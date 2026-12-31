@@ -7135,6 +7135,31 @@ float deckLand(vec2 q){
   if(mixf>0.00001){ float b=texture2D(elevB,q).r*2.0-1.0; h=mix(h,sign(b)*b*b*8000.0,mixf); }
   return smoothstep(-2500.0,300.0,h);
 }
+/* CLOUD UP CLOSE (3.34). The observed sky holds a point every 10 km, and from
+   1,000 km up that is a smear. Between the points the edge of a cloud is worn
+   into the lobes and streets clouds have, 30 km down to 2, each size only once
+   the screen can hold it. It rides the piece of sky it belongs to, so it moves
+   as the cloud moves. gPx is the pixel in km. */
+uniform float uCloudFine;
+float gPx=99.0;
+float fh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float cloudFine(vec2 q){
+  if(gPx>7.0||uCloudFine<=0.0)return 0.0;
+  vec3 p=sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0;
+  p+=(vec3(fn3(p/41.0),fn3(p/41.0+17.0),fn3(p/41.0+31.0))-0.5)*26.0;
+  float s=0.0,a=0.42,L=27.0;
+  for(int i=0;i<5;i++){
+    float k=smoothstep(0.55,0.22,gPx/L); if(k<=0.0)break;
+    float n=fn3(p/L+float(i)*7.3); s+=a*k*(1.35-2.7*abs(n-0.5)*1.45-0.62);   // rounded lobes with sharp creases between
+    L*=0.50; a*=0.72;
+  }
+  return s*uCloudFine;
+}
+/* The observed density with that wear on it: most at the edge, little in a solid sheet or a clear sky. */
+float worn(float raw,vec2 q){ return clamp(raw+cloudFine(q)*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
 vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
@@ -7150,7 +7175,7 @@ vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   float lift=0.045*cos(lat)*n1*sin(t*0.019+0.7);
   // Keep longitude unwrapped for continuous mip derivatives at the dateline.
   vec2 q=vec2((sourceLon+shear+bend)/(2.0*PI)+0.5,(lat+lift)/PI+0.5);
-  float raw=texture2D(uCloudDetail,q).r;
+  float raw=worn(texture2D(uCloudDetail,q).r,q);
   float broad=texture2D(uCloudDetail,q,2.0).r;
   float d=smoothstep(lo0,0.98,raw);
   float tau=2.8*pow(d,1.25)*gain;
@@ -7267,7 +7292,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
     if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
-    float raw=texture2D(uCloudDetail,q).r;
+    float raw=worn(texture2D(uCloudDetail,q).r,q);
     float broad=texture2D(uCloudDetail,q,2.0).r;
     float lo=min(lo0+(1.0-w)*0.45,0.90);
     float d=smoothstep(lo,0.98,raw)*smoothstep(0.0,0.22,w);
@@ -7312,7 +7337,7 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0){
       float f=fract(x/14.0+0.5*float(j));
       float tw=1.0-abs(2.0*f-1.0);            // this copy's share of its tile
       vec2 q=vec2((c-16.0+14.0*f)/360.0+0.5,sLat/180.0+0.5);
-      float raw=texture2D(uCloudDetail,q).r;
+      float raw=worn(texture2D(uCloudDetail,q).r,q);
       float broad=texture2D(uCloudDetail,q,2.0).r;
       // a deck persists, so its phases erode half as deep as the weather's;
       // the tile only gently, or two half-eroded copies of a thin deck would
@@ -7482,6 +7507,7 @@ void main(){
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
   vec3 sp=sphere(lon,lat);
+  gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
   vec3 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec3(0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
@@ -7631,27 +7657,41 @@ vec3 groundMean(vec3 c, float T, float h){
   pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
   return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
 }
+/* Which piece of a kind: the sand and the plants have their own by warmth, wetness and colour. */
+float pieceCol(int row, float z, float a, vec3 c, float T, float h){
+  if(row==0){ float cold=smoothstep(11.0,2.0,T); return a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
+  if(row==5) return T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+  return floor(z);
+}
 vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   float w[6]; groundKinds(c,T,h,w);
   vec3 wob=vec3(vnoise3(mk/21.0+3.0),vnoise3(mk/21.0+17.0),vnoise3(mk/21.0+31.0))-0.5;
   wob+=0.5*(vec3(vnoise3(mk/7.0+5.0),vnoise3(mk/7.0+23.0),vnoise3(mk/7.0+37.0))-0.5);
+  /* WHERE ONE KIND GIVES WAY TO THE NEXT (3.34). The choice is made for every
+     pixel from fields 10 km coarse, and a hard choice drew their stairs as
+     flat patches with square corners. The line is now ragged at the scale of
+     fields and gullies, and one ground thins into the other across it. */
+  float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
     float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g;   // far enough that no place is left without a piece
-    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0; int row=5; float cum=0.0;
-    for(int j=0;j<6;j++){ cum+=w[j]; if(k<cum){row=j;break;} }
-    float col=floor(z);
-    if(row==0){ float cold=smoothstep(11.0,2.0,T); col = a<cold ? (z<3.0?3.0:4.0) : (c.r/max(c.b,0.05)>2.0+0.7*fract(z*7.0) ? 2.0 : (z<2.0?0.0:z<4.0?1.0:5.0)); }
-    if(row==5) col = T<4.0 ? (h>0.55?3.0:5.0) : h<0.55 ? 4.0 : h<0.80 ? 2.0 : (z<3.0?0.0:1.0);
+    float k=hash3(id+71.7)+rag, a=hash3(id+93.1), z=hash3(id+113.5)*6.0;
     float sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/256.0;
     vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.10;
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
-    int ix=row*6+int(col);
-    vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(row))+u)/6.0,lod).rgb;
-    t*=pow(GM[ix],vec3(GEXP-1.0));
-    acc+=t*g; sum+=g;
+    float c0=0.0; const float E=0.09;
+    for(int j=0;j<6;j++){
+      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==5?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m*=smoothstep(0.0,0.03,w[j]); if(m<0.01)continue;
+      float ca0=pieceCol(j,z,a,c,T,h-0.07), ca1=pieceCol(j,z,a,c,T,h+0.07), f=1.0;
+      if(ca0!=ca1){ float H=h<0.675?0.55:0.80; f=smoothstep(H-0.07,H+0.07,h); }
+      for(int v=0;v<2;v++){
+        float col=v==0?ca1:ca0, mv=m*(v==0?f:1.0-f)*g; if(mv<0.002*g)continue;
+        vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb;
+        acc+=t*pow(GM[j*6+int(col)],vec3(GEXP-1.0))*mv; sum+=mv;
+      }
+    }
   }
   return acc/sum;
 }

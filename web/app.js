@@ -1170,7 +1170,7 @@ function initGL(){
       uNz:mat.uniforms.uNz,   // the baked noise lattice, shared with the terrain
       uWeatherTime:{value:0}, uEra:{value:state.age}, uRainReady:{value:0},
       uAir:mat.uniforms.uAir,   // one light for ground and cloud
-      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0},
+      uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0}, uCloudFine:{value:+(_sq.get('cfine')??1)},
       uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
       uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
@@ -4385,7 +4385,7 @@ function _groundPlane(rt,win,W,H){
     rt.scissorTest=false; renderer.setClearColor(cc,ca); return;
   }
   const w=Math.ceil(W/2), h=Math.ceil(H/2);
-  if(!_grRT)_grRT=[0,1,2].map(()=>new THREE.WebGLRenderTarget(w,h,{type:THREE.FloatType,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
+  if(!_grRT)_grRT=[0,1,2].map(k=>new THREE.WebGLRenderTarget(w,h,{type:k<2?THREE.HalfFloatType:THREE.FloatType,minFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,magFilter:k<2?THREE.LinearFilter:THREE.NearestFilter,depthBuffer:false,stencilBuffer:false}));
   const keep=[u.uAtlasOn.value,u.uCarveOn.value]; u.uAtlasOn.value=0; u.uCarveOn.value=0;
   for(let k=0;k<3;k++){ u.uCarveIn.value=3+k; drawWindow(_grRT[k],win,null,false); }
   u.uCarveIn.value=0; [u.uAtlasOn.value,u.uCarveOn.value]=keep;

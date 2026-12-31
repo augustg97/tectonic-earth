@@ -65,6 +65,31 @@ float deckLand(vec2 q){
   if(mixf>0.00001){ float b=texture2D(elevB,q).r*2.0-1.0; h=mix(h,sign(b)*b*b*8000.0,mixf); }
   return smoothstep(-2500.0,300.0,h);
 }
+/* CLOUD UP CLOSE (3.34). The observed sky holds a point every 10 km, and from
+   1,000 km up that is a smear. Between the points the edge of a cloud is worn
+   into the lobes and streets clouds have, 30 km down to 2, each size only once
+   the screen can hold it. It rides the piece of sky it belongs to, so it moves
+   as the cloud moves. gPx is the pixel in km. */
+uniform float uCloudFine;
+float gPx=99.0;
+float fh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
+float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+  return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float cloudFine(vec2 q){
+  if(gPx>7.0||uCloudFine<=0.0)return 0.0;
+  vec3 p=sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0;
+  p+=(vec3(fn3(p/41.0),fn3(p/41.0+17.0),fn3(p/41.0+31.0))-0.5)*26.0;
+  float s=0.0,a=0.42,L=27.0;
+  for(int i=0;i<5;i++){
+    float k=smoothstep(0.55,0.22,gPx/L); if(k<=0.0)break;
+    float n=fn3(p/L+float(i)*7.3); s+=a*k*(1.35-2.7*abs(n-0.5)*1.45-0.62);   // rounded lobes with sharp creases between
+    L*=0.50; a*=0.72;
+  }
+  return s*uCloudFine;
+}
+/* The observed density with that wear on it: most at the edge, little in a solid sheet or a clear sky. */
+float worn(float raw,vec2 q){ return clamp(raw+cloudFine(q)*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
 vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
@@ -80,7 +105,7 @@ vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   float lift=0.045*cos(lat)*n1*sin(t*0.019+0.7);
   // Keep longitude unwrapped for continuous mip derivatives at the dateline.
   vec2 q=vec2((sourceLon+shear+bend)/(2.0*PI)+0.5,(lat+lift)/PI+0.5);
-  float raw=texture2D(uCloudDetail,q).r;
+  float raw=worn(texture2D(uCloudDetail,q).r,q);
   float broad=texture2D(uCloudDetail,q,2.0).r;
   float d=smoothstep(lo0,0.98,raw);
   float tau=2.8*pow(d,1.25)*gain;
@@ -197,7 +222,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     float sLat=clamp(lat-W.y*age+oLat,-1.55,1.55);
     if(r.y<-1.5&&whash(r.y*3.3+5.1)>0.5)sLat=-sLat;
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
-    float raw=texture2D(uCloudDetail,q).r;
+    float raw=worn(texture2D(uCloudDetail,q).r,q);
     float broad=texture2D(uCloudDetail,q,2.0).r;
     float lo=min(lo0+(1.0-w)*0.45,0.90);
     float d=smoothstep(lo,0.98,raw)*smoothstep(0.0,0.22,w);
@@ -242,7 +267,7 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0){
       float f=fract(x/14.0+0.5*float(j));
       float tw=1.0-abs(2.0*f-1.0);            // this copy's share of its tile
       vec2 q=vec2((c-16.0+14.0*f)/360.0+0.5,sLat/180.0+0.5);
-      float raw=texture2D(uCloudDetail,q).r;
+      float raw=worn(texture2D(uCloudDetail,q).r,q);
       float broad=texture2D(uCloudDetail,q,2.0).r;
       // a deck persists, so its phases erode half as deep as the weather's;
       // the tile only gently, or two half-eroded copies of a thin deck would
@@ -412,6 +437,7 @@ void main(){
     lo0+=uWind.z*0.30*smoothstep(0.4,5.0,-up);      // lee: sinking air clears it
   }
   vec3 sp=sphere(lon,lat);
+  gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
   vec3 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec3(0.0);
   vec2 cloud;
   if(uWind.x<=0.0){
