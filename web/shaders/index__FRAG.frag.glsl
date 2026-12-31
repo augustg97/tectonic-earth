@@ -6701,6 +6701,7 @@ void main(){
       float zbD=baseElev(uv);
       float nowD=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);     // today only where the ice truly cut them: Norway, the west Highlands, Patagonia; the survey has the rest
       float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(mix(7.0,4.5,nowD),mix(12.5,9.0,nowD),T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
+      if(nowD>0.0){ vec2 gb=abs(vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(-4.0,55.2)); fjD*=1.0-nowD*(1.0-smoothstep(6.3,7.3,gb.x))*(1.0-smoothstep(5.3,6.0,gb.y)); }     // the firths of Britain and Ireland are on the survey
       float riD=(1.0-nowD)*uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
       vec3 sideD;
       float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
