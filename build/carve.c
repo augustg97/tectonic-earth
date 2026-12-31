@@ -41,12 +41,13 @@ static inline f32 log10_(f32 x){return logf_(x)*0.4342944819f;}
 static f64 cos_(f64 x){ f64 q=x*x,t=1,s=1; for(i32 k=1;k<14;k++){t*=-q/((2*k-1)*(2*k));s+=t;} return s; }      // |x| under 2
 
 static const f32 pK[4]={0.022f,0.027f,0.050f,0.050f}, pNoise[4]={0.10f,0.20f,0.25f,0.30f}, pLift[4]={0.20f,0.10f,0.10f,0.10f}, pUp[4]={0.035f,0.065f,0.090f,0.080f},
-  pCreep[4]={0.24f,0.10f,0.08f,0.08f}, pUn[4]={2,3,3,3}, pKn[4]={1.5f,1.5f,1.5f,1.5f}, pWander[4]={2.5f,1.5f,0.5f,0}, pBend[4]={0,3,8,8};
+  pCreep[4]={0.24f,0.10f,0.08f,0.08f}, pUn[4]={2,3,3,3}, pKn[4]={1.5f,1.5f,1.5f,1.5f}, pWander[4]={2.5f,1.5f,0.5f,0}, pBend[4]={0,3,8,8},
+  pFk[4]={1.6f,2.2f,2.4f,2.2f}, pFu[4]={1.4f,2.0f,2.4f,2.0f}, pSk[4]={0,1.4f,2.0f,2.0f}, pFill[4]={0,1,1,1}, pPlain[4]={0,1,1,1};
 static const i32 pIt[4]={24,9,7,6};
 static const i32 OFF[8]={-N-1,-N,-N+1,-1,1,N-1,N,N+1};
 
 static f32 inp[NN*8], pard[NN], parA[NN]; static i32 parRec[NN]; static u8 px_[NN*12];
-static f32 zt[NN],z[NN],run_[NN],A[NN],lr[NN],K[NN],t1[NN],lo[NN],ltz[NN],zs[NN],pz[NN],ns[NN],un[NN],wX[NN],wY[NN],known[NN],spine[NN],rz[NN],fz[NN],dst[NN],d_[NN],wx[N];
+static f32 zt[NN],z[NN],run_[NN],A[NN],lr[NN],K[NN],t1[NN],lo[NN],ltz[NN],zs[NN],pz[NN],ns[NN],un[NN],wX[NN],wY[NN],gf[NN],kd[NN],wd[NN],sq[NN],known[NN],spine[NN],rz[NN],fz[NN],dst[NN],d_[NN],wx[N];
 static i32 rec[NN],order[NN],lab[NN],st[NN],nxt[NN],src[NN],ends[NN];
 static u8 fix[NN],hold[NN],corr[NN],fed[NN],done[NN];
 static f32 tie[NN], scat[8][NN]; static i32 ready=0;
@@ -148,6 +149,7 @@ static void pack(f32 km){
   }
 }
 
+static inline f32 ease(f32 a,f32 b,f32 x){ x=(x-a)/(b-a); x=x<0?0:x>1?1:x; return x*x*(3-2*x); }
 EXPORT("carve") void carve(i32 level,i32 row,i32 col,i32 par){
   if(!ready)init();
   const i32 L=level-1; const f32 km=(f32)(KMV/((ROWS<<L)*CORE)), cellA=km*km; const f32 *I2=inp+NN*4;
@@ -157,10 +159,13 @@ EXPORT("carve") void carve(i32 level,i32 row,i32 col,i32 par){
   for(i32 i=0;i<NN;i++){ f32 zi=inp[i*4], rain=fmaxx(inp[i*4+2],0), lake=inp[i*4+3], zp=fmaxx(zi,0); zt[i]=zi; z[i]=zp; A[i]=zp*zp;
     if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;
     f32 rw=0.05f+1.6f*rain; run_[i]=cellA*wx[i/N]*rw; K[i]=pK[L]*(1.35f-0.7f*inp[i*4+1])*fsqrt(fmaxx(rw,0.34f+0.75f*rw)/rw); }
-  { i32 r=imax(1,rnd(8.2f/km)); blur(z,r,t1,lo); blur(A,r,t1,ltz);
-    for(i32 i=0;i<NN;i++){ lr[i]=reliefOf(z[i],fsqrt(fmaxx(ltz[i]-lo[i]*lo[i],0))); un[i]=I2[i*4+3]; }
+  for(i32 i=0;i<NN;i++){ i32 q=(i32)I2[i*4+2]; f32 g=(q>>8)/31.5f-1; if(fabs_(g)<0.02f)g=0; gf[i]=g; kd[i]=((q>>4)&15)/15.0f; wd[i]=(q&15)/15.0f; sq[i]=fabs_(g); }
+  { i32 r=imax(1,rnd(8.2f/km)); blur(z,r,t1,lo); blur(A,r,t1,ltz); blur(sq,r,t1,un);
+    for(i32 i=0;i<NN;i++){ f32 sd=fsqrt(fmaxx(ltz[i]-lo[i]*lo[i],0)), dl=wd[i]*(1-ease(15,60,sd)), w=(1-wd[i])*ease(4,30,z[i]);
+      const f32 fl=0.18f+0.82f*ease(6,26,sd), zc=z[i]>1500?z[i]-0.8f*(1-ease(90,220,sd))*(z[i]-1500):z[i];
+      lr[i]=(reliefOf(zc,sd)*(1-0.75f*dl)+w*(30*ease(0.45f,0.80f,inp[i*4+1])+170*un[i]*ease(20,150,z[i])))*fl; K[i]*=0.1f+0.9f*fl; K[i]*=1-0.85f*dl; gf[i]*=1-0.45f*ease(450,900,lr[i]); un[i]=I2[i*4+3]; }
     blur(un,par?6:4,t1,ltz); for(i32 i=0;i<NN;i++)ns[i]=un[i]-ltz[i];
-    for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x, j=imax(0,y-7)*N+imin(N-1,x+11); K[i]*=expf_(5*pKn[L]*ns[j]); un[i]=fmaxx(0,1+5*pUn[L]*ns[i]); }
+    for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x, j=imax(0,y-7)*N+imin(N-1,x+11); f32 q=1-0.6f*fabs_(gf[i]); K[i]*=expf_(5*pKn[L]*ns[j]*q-pFk[L]*gf[i]); un[i]=fmaxx(0,1+5*pUn[L]*ns[i]*q+pFu[L]*gf[i]); }
     if(par)for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x; wX[i]=pBend[L]*ltz[i]; wY[i]=pBend[L]*ltz[imax(0,y-19)*N+imin(N-1,x+17)]; } }
   blur(zt,imax(1,rnd(3.4f/km)),t1,zs);
   const i32 px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2, M=N/2;
@@ -201,10 +206,15 @@ EXPORT("carve") void carve(i32 level,i32 row,i32 col,i32 par){
     for(i32 i=0;i<NN;i++){ if(fix[i]||hold[i])continue; f32 u=lift*(ltz[i]-lo[i])+up*lr[i]*un[i]; z[i]+=u>-20?u:-20; f32 f=fz[i]-rz[i]; if(f>0&&!corr[i])z[i]+=0.6f*f; }
     for(i32 q=n-1;q>=0;q--){ i32 i=order[q], r=rec[i]; if(r!=i&&corr[i]&&corr[r]&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }
     for(i32 i=0;i<NN;i++)spine[i]=K[i]*fsqrt(A[i])*4.886f/(dst[i]*km);
+    if(pSk[L]>0)for(i32 i=0;i<NN;i++){ f32 a=kd[i]*pSk[L]; if(a<0.02f)continue; f32 q=z[i]*(1/170.0f); q-=__builtin_floorf(q); spine[i]*=expf_(a*(q<0.30f?-1:0.45f)); }
     for(i32 q=0;q<n;q++){ i32 i=order[q], r=rec[i]; if(r==i||hold[i])continue; f32 f=spine[i], zn=(z[i]+f*z[r])/(1+f); if(zn<z[i])z[i]=zn; }
     COPY(t1,z); for(i32 y=1;y<N-1;y++){ const f32 *a=t1+y*N, *b=a-N, *c=a+N; f32 *o=z+y*N; const u8 *f=fix+y*N, *g=hold+y*N; for(i32 x=1;x<N-1;x++){ f32 v=a[x]+cr*(0.25f*(a[x-1]+a[x+1]+b[x]+c[x])-a[x]); o[x]=(f[x]|g[x])?a[x]:v; } }
   }
+  if(pFill[L]>0){ i32 r=imax(1,rnd(7.5f/km)); for(i32 i=0;i<NN;i++)pz[i]=z[i]*z[i]; blur(z,r,t1,lo); blur(pz,r,t1,sq);
+    for(i32 i=0;i<NN;i++){ if(fix[i]||hold[i])continue; f32 sd=fsqrt(fmaxx(sq[i]-lo[i]*lo[i],0)), b=lo[i]-0.42f*sd; if(b>z[i])z[i]+=pFill[L]*wd[i]*(b-z[i]); } }
   n=flow(L); gather(n);
+  if(pPlain[L]>0)for(i32 q=0;q<n;q++){ i32 i=order[q], r=rec[i]; if(A[i]>=RIV||fix[i]==1){lo[i]=z[i]; ltz[i]=fix[i]==1?2:4*powf_(A[i]/RIV,0.36f);} else if(r==i){lo[i]=z[i];ltz[i]=0;} else {lo[i]=lo[r];ltz[i]=ltz[r];}
+      if(fix[i]||hold[i]||A[i]>=RIV)continue; f32 d=z[i]-lo[i], H=ltz[i]*pPlain[L]; if(d>0&&d<1.6f*H)z[i]=lo[i]+(d<H?0.12f*d:0.12f*H+(d-H)*(1.6f-0.12f)/0.6f); }
   for(i32 q=n-1;q>=0;q--){ i32 i=order[q], r=rec[i]; if(r!=i&&A[i]>RIV&&!hold[r]&&!fix[r]&&z[r]>z[i])z[r]=z[i]; }
   for(i32 i=0;i<NN;i++){ if(fix[i]!=1&&z[i]<0.5f)z[i]=fminn(0.5f,fmaxx(zt[i],0.05f)); d_[i]=fix[i]==1?0:z[i]-zt[i]; }
   pack(km);
