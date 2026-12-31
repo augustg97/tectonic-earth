@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2116';
+const DATA_V='20261231-2123';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4022,8 +4022,11 @@ function pyrLost(){
 const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++; p[1]+=(ms-p[1])/Math.min(p[0],60); if(ms>p[2])p[2]=ms;}
 /* Buffers that go round (3.41): the parcels between the page and the workers, and the parents' ground. */
 const _slabs=[], _pars=[];
-function _pxDrop(t){ if(t.slab){_slabs.push(t.slab);t.slab=null;} t.px=null; }
-function _parDrop(t){ if(t.par){_pars.push(t.par);t.par=null;} }
+/* A parcel is 3.4 MB. Every one ever made used to be kept for the next tile, and when drawing fell behind the cutting
+   there were 340 of them: more than a gigabyte, for as long as the page was open (3.42.1). */
+function _slabBack(b){ if(_slabs.length<2*_workers)_slabs.push(b); }
+function _pxDrop(t){ if(t.slab){_slabBack(t.slab);t.slab=null;} t.px=null; }
+function _parDrop(t){ if(t.par){ if(_pars.length<60)_pars.push(t.par); t.par=null; } }
 /* HOW MANY WORKERS PAY (3.41.1). A report of eight cores or fewer may be a browser's cap, so the cores are counted by
    work: one worker does a fixed sum alone, then twelve do it at once, each timing itself. Twelve that are each as fast as
    the one stand on twelve cores; on two cores they take six times as long. Slow cores count for their share. */
@@ -4038,9 +4041,9 @@ function _poolProbe(ms){
 function _workersSet(n){ _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabs.push(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
+  w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
-    _pxDrop(t); if(t.img&&!t.deep)_slabs.push(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
+    _pxDrop(t); if(t.img&&!t.deep)_slabBack(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -4099,8 +4102,8 @@ function _batchRun(){
     _bClear(_bRT); C.forEach(q=>{ for(let k=0;k<3;k++){ const j=q.i*3+k; u.uCarveIn.value=3+k; _winCell(q.win,j%8*h,(j>>3)*h,h); } }); u.uCarveIn.value=0;
     if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uFlE:{value:null},uFlN:{value:null},uFlib:{value:null},uOc0:{value:null},uFlod:{value:0},uFine:{value:null},uFs:{value:Array.from({length:8},()=>new THREE.Vector3(0,0,-1))},uAgeMa:{value:0},uKm:{value:1},uHave:{value:0},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
     const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uIce.value=_iceTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
-    if(_floorTex){ [g.uFlE.value,g.uFlN.value,g.uFlib.value,g.uOc0.value]=_floorTex; g.uHave.value=h; g.uAgeMa.value=state.age; }
-    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; if(_floorTex){ const S=_fineOf(q.t); g.uFine.value=_fine&&_fine.tex; for(let i=0;i<8;i++){ const s=S&&S[i], e=s&&_fine&&_fine.on.get(s.id); g.uFs.value[i].set(s?s.c:0,s?s.r:0,e&&e.ok?e.at*2:-1); } }
+    if(_floorTex){ [g.uFlE.value,g.uFlN.value,g.uFlib.value,g.uOc0.value]=_floorTex; g.uHave.value=h; g.uAgeMa.value=_groundAge(); }
+    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; if(_floorTex){ const S=_fine?_fineOf(q.t):null; g.uFine.value=_fine&&_fine.tex; for(let i=0;i<8;i++){ const s=S&&S[i], e=s&&_fine&&_fine.on.get(s.id); g.uFs.value[i].set(s?s.c:0,s?s.r:0,e&&e.ok?e.at*2:-1); } }
       _flat(_grMat,_bGr,q.i%4*gn,(q.i>>2)*gn,gn,gn); }
   }
   for(const q of C){
@@ -4163,7 +4166,7 @@ function _pyrHarvest(rawMs){
     const slab=_slabs.pop()||new ArrayBuffer(T.SLAB.size), inp=new Float32Array(slab,0,n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
     let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
-    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabs.push(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
+    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
     if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
@@ -4191,7 +4194,7 @@ const _deep=[];
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
 function _pyrStep(q){
   const t=_pyrTile(q); t.used=++_pyr.clock;
-  if(t.img)return -1;
+  if(t.img){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
   if(!CARVE_ON||_pyr.failed||t.sea)return _pyrDraw(t);
   if(t.L>PYR_CUT){
     const T=TectonicCarve, p=T.parentOf(t.L,t.r,t.c), o=_pyrTile({id:p.join('_'),L:p[0],r:p[1],c:p[2]}); o.used=++_pyr.clock;
@@ -4282,7 +4285,7 @@ function _cardProbe(){
 }
 function _pyrDraw(t){                 // asks for it: _batchRun() draws it with the frame's others
   if(_bq.cells+1>BATCH){_bq.full=true;return 0;}
-  if(_floorTex&&!_fineReady(t.on||t))return 0;
+  t.rough=!!_floorTex&&_floorWait(t.on||t); if(t.rough&&!t.sea&&_fineRest()&&performance.now()-((t.on||t).fw||0)<900)return 0;
   const page=_page(); if(!page){_bq.full=true;return 0;}
   const T=TectonicCarve; _bq.cells++; _bq.draw.push({t,page,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
@@ -4374,7 +4377,7 @@ function pumpPyramid(rawMs){
   const full=_pyrBehind(now)>PYR_LAG, p1=performance.now(); _pt('list',p1-now);
   const left=full?1:_pyrWork(want,now);
   A.done=_pyr.left===0;
-  _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true; else if(rest&&_refs.length&&A.done){ for(const r of _refs)_refFree(r); _refs.length=0; _pyr.n++; }       // the whole planet is of this age now: the older ground can go
+  _pyr.busy=left>0||_pyr.dirty||!!_fine&&_fine.fly+_fine.up.length>0; if(_pyr.busy)_refineBusy=true; else if(rest&&_refs.length&&A.done){ for(const r of _refs)_refFree(r); _refs.length=0; _pyr.n++; }       // the whole planet is of this age now: the older ground can go
   const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
 }
 /* How many pixels a frame may draw. About 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed. */
@@ -4503,7 +4506,7 @@ function _gsTarget(W,H){
    the older ground, the newer ground or the level of the view has changed. */
 const _cq=new THREE.Quaternion();
 function _tileSlots(r){                       // the plate under every tile of a ref, at the keyframe nearest to its age
-  let k=r.k; if(k<0){ const f=frameAt(r.age); k=f.t<0.5?f.i:f.j; } r.sk=k; const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return false;
+  let k=r.k; if(k<0){ const f=frameAt(r.age); k=f.t<0.5?f.i:f.j; } r.sk=k; if(!_slotPxs.has(k)){ const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return false; }
   for(const t of r.tiles.values())if(t.sl===undefined){ _fv.copy(_latOf(t)); t.sl=_slotUnder(k,_fv); } return true;
 }
 function _tileOver(r,N,Lv){                   // the tiles of r that no ground of N hides
@@ -4762,11 +4765,12 @@ function ageStep(){
   if(A&&A.k<0)_refOld();
 }
 /* ---- the ground ahead, in playback ---- */
-const _slotCv=document.createElement('canvas'); let _slotAt=-1,_slotPx=null;
+const _slotCv=document.createElement('canvas'), _slotPxs=new Map();      // a few keyframes at a time: the ground of several ages asks in turn, and one picture was read again for each (3.42.1)
 function _slotUnder(k,p){              // the plate slot under p at keyframe k, read once a keyframe
-  if(_slotAt!==k){ const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return -1; _slotCv.width=512; _slotCv.height=256; const g=_slotCv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingEnabled=false; g.drawImage(e.bm,0,0,512,256); _slotPx=g.getImageData(0,0,512,256).data; _slotAt=k; }
+  let px=_slotPxs.get(k);
+  if(!px){ const e=TEXCACHE.get('p'+k); if(!(e&&e.bm))return -1; _slotCv.width=512; _slotCv.height=256; const g=_slotCv.getContext('2d',{willReadFrequently:true}); g.imageSmoothingEnabled=false; g.drawImage(e.bm,0,0,512,256); px=g.getImageData(0,0,512,256).data; _slotPxs.set(k,px); if(_slotPxs.size>10)_slotPxs.delete(_slotPxs.keys().next().value); }
   const u=(Math.atan2(p.z,-p.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,p.y)))/Math.PI+0.5;
-  return _slotPx[(Math.min(255,Math.floor(v*256))*512+Math.min(511,Math.floor(u*512)))*4];      // the bitmap is decoded south row first, as the texture is
+  return px[(Math.min(255,Math.floor(v*256))*512+Math.min(511,Math.floor(u*512)))*4];      // the bitmap is decoded south row first, as the texture is
 }
 /* One ref after another, each for a keyframe the clock has yet to reach, as far ahead as making one takes. The one in
    the making follows the view as it is turned, and is drawn from its first tile on. */
@@ -4846,13 +4850,14 @@ function _fineInit(){
   if(_fine)return _fine; const gl=renderer.getContext(), h=gl.createTexture(), st=renderer.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,h);
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R8,FINE_W,FINE_W,FINE_N*2); for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); st.unbindTexture();
   const tex=new THREE.DataArrayTexture(null,FINE_W,FINE_W,FINE_N*2); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
-  _fine={tex,h,on:new Map(),free:Array.from({length:FINE_N},(_,i)=>i),got:null,up:[],n:0};
+  _fine={tex,h,on:new Map(),free:Array.from({length:FINE_N},(_,i)=>i),got:null,up:[],n:0,fly:0};
   fetch('floor/index.json?v='+IMAGERY_V).then(r=>r.json()).then(j=>{_fine.got=new Set(j.have);}).catch(e=>{_fine.got=new Set();console.warn('sea floor sheets',e.message);}); return _fine;
 }
 /* The sheets under a tile: where its crust is today, at nine points of it. */
 const _fq=new THREE.Quaternion(), _fv=new THREE.Vector3();
+const _groundAge=()=>_pyr.ref?_pyr.ref.age:state.age;                // in playback the ground is made for a keyframe ahead of the clock (3.42.1)
 function _fineOf(t){
-  if(t.L<2)return null; const f=curFrame(), k=f.t<0.5?f.i:f.j, key=k+':'+state.age; if(t.fk===key)return t.fs; const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map(), A=state.age;
+  if(t.L<2)return null; const A=_groundAge(), f=frameAt(A), key=A; if(t.fk===key)return t.fs; const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map();
   for(let j=0;j<3;j++)for(let i=0;i<3;i++){
     const lo=(t.c+i/2)/nc*2*Math.PI, la=((t.r+j/2)/R-0.5)*Math.PI*0.9999; _fv.set(-Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo));
     if(Math.abs(A)>0.5){ const s=_slotUnder(f.i,_fv); if(s<0||!_crustTurn(f.i,s,A,_fq))continue; _fv.applyQuaternion(_fq.conjugate()); }
@@ -4861,13 +4866,22 @@ function _fineOf(t){
   t.fk=key; return t.fs=[...S.values()].slice(0,8);
 }
 function _fineReady(t){
-  const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return now-t.fw>5000;
+  const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return false;
   for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id);
     if(!e){ if(!F.free.length){ let o=null; for(const [id,x] of F.on)if(x.ok&&(!o||x.used<F.on.get(o).used))o=id; if(!o||now-F.on.get(o).used<400){all=false;continue;} F.free.push(F.on.get(o).at); F.on.delete(o); }
       e={ok:false,bad:false,at:F.free.pop(),used:now}; F.on.set(s.id,e); const cut=(b,x)=>createImageBitmap(b,x,0,FINE_W,FINE_W,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'}), me=e;
-      fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;}); }
+      F.fly++; fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;}).finally(()=>{F.fly--;}); }
     e.used=now; if(!e.ok&&!e.bad)all=false; }
-  return all||now-t.fw>5000;
+  return all;
+}
+/* NOTHING WAITS FOR THE SEA'S FLOOR (3.42.1). Every tile used to stand by for its sheets, up to five seconds, and while time
+   ran new ones were called for at every age: the ground came late and the cut tiles piled up in memory. Now a tile is drawn
+   with the floor there is. While nothing moves the finer sheets are fetched, and open sea is drawn once more with them;
+   only a tile with a coast in it, whose ground is let go once drawn, waits, and for under a second. */
+const _fineRest=()=>!timeMoving()&&performance.now()-(loop._sigAt||0)>250;
+function _floorWait(t){                       // true: sheets this tile should have are not on the card yet
+  if(!_fineRest()){ const S=_fineOf(t); if(!S||!S.length)return false; if(!_fine)return true; const now=performance.now(); let w=false; for(const s of S){ const e=_fine.on.get(s.id); if(e){e.used=now; if(!e.ok&&!e.bad)w=true;} else if(!_fine.got||_fine.got.has(s.id))w=true; } return w; }
+  return !_fineReady(t);
 }
 /* One sheet a frame onto the card. */
 function _finePump(){
