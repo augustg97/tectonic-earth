@@ -25,14 +25,21 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
 vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
-/* The satellite's mean colour for this mixture, to the power GEXP. */
+const vec3 GT[42]=vec3[42](
+  vec3(0.889,0.780,0.632),vec3(0.725,0.626,0.506),vec3(0.603,0.517,0.418),vec3(0.517,0.447,0.363),vec3(0.479,0.433,0.375),vec3(0.413,0.389,0.327),vec3(0.373,0.374,0.298),
+  vec3(0.799,0.734,0.628),vec3(0.696,0.637,0.559),vec3(0.604,0.544,0.480),vec3(0.514,0.460,0.402),vec3(0.465,0.419,0.360),vec3(0.457,0.410,0.340),vec3(0.453,0.417,0.333),
+  vec3(0.697,0.660,0.586),vec3(0.624,0.589,0.535),vec3(0.532,0.488,0.442),vec3(0.463,0.424,0.376),vec3(0.456,0.409,0.346),vec3(0.500,0.437,0.364),vec3(0.522,0.450,0.354),
+  vec3(0.695,0.668,0.620),vec3(0.653,0.620,0.576),vec3(0.533,0.510,0.476),vec3(0.449,0.437,0.403),vec3(0.452,0.426,0.377),vec3(0.500,0.449,0.383),vec3(0.477,0.424,0.297),
+  vec3(0.802,0.792,0.771),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
+  vec3(0.814,0.803,0.788),vec3(0.688,0.633,0.610),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
+/* The satellite's colour for ground of this warmth and cover, read off 2,674 squares of 28 km in 179 places (3.42,
+   build/ground_color.py; the rows are -12, -3, 5, 12, 19 and 25 degrees, the columns a cover of 0, .12, .3, .5, .7, .87 and 1),
+   with our own colour's mean for such ground taken out to the power 1-GEXP, so what is left of it is how this place differs. */
 vec3 groundMean(vec3 c, float T, float h){
-  float w[6]; groundKinds(c,T,h,w);
-  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=sandMean(cold,redS);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
-  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
-  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+  float x=T<-3.0?(T+12.0)/9.0:T<5.0?1.0+(T+3.0)/8.0:T<12.0?2.0+(T-5.0)/7.0:T<19.0?3.0+(T-12.0)/7.0:4.0+(T-19.0)/6.0;
+  float y=h<0.12?h/0.12:h<0.3?1.0+(h-0.12)/0.18:h<0.5?2.0+(h-0.3)/0.2:h<0.7?3.0+(h-0.5)/0.2:h<0.87?4.0+(h-0.7)/0.17:5.0+(h-0.87)/0.13;
+  x=clamp(x,0.0,4.999); y=clamp(y,0.0,5.999); int i=int(x)*7+int(y); vec2 f=vec2(fract(x),fract(y));
+  return mix(mix(GT[i],GT[i+1],f.y),mix(GT[i+7],GT[i+8],f.y),f.x);
 }
 /* Which piece of a kind: the sand and the plants have their own by warmth, wetness and colour. */
 float pieceCol(int row, float z, float a, vec3 c, float T, float h){
@@ -112,6 +119,7 @@ vec3 iceTiles(vec3 mk, float k, float lod){
    The answer is a slope, east and north, root-coded about the middle. */
 uniform sampler2D uFlE, uFlN, uFlib, uOc0;
 uniform float uAgeMa, uKm, uHave, uFlod;
+uniform sampler2DArray uFine; uniform vec3 uFs[8];     // the same floor at 1.85 km in sheets of 22.5 degrees: which of them are on the card, and on which page
 vec2 floorDec(vec2 c){ vec2 q=(c*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); return q*abs(q)*160.0; }
 vec2 sphUv(vec3 d){ return vec2(atan(d.z,d.x)/6.2831853+0.5, 0.5-asin(clamp(d.y,-1.0,1.0))/3.14159265); }
 /* one piece: row from the top, column, place in it, and how sharp */
@@ -141,7 +149,7 @@ vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
       if(j==0){ row=hash3(id+7.7)<0.5?4.0:5.0; u=vec2(0.60+S/307.2, 0.5+u.y+(r.y-0.5)*0.3); }
       else if(j==1){ row=6.0; u=vec2(0.30-K/307.2, 0.5+u.y+(r.y-0.5)*0.4); }
       else{ row=float(j)-2.0; u+=0.5+(r.xy-0.5)*0.25; if(j<4)amp=mix(1.0,0.55,smoothstep(8.0,70.0,age)); if(j==2)amp*=0.75; }
-      vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,3.1); s.y*=fl;
+      vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,fine); s.y*=fl;
       if(j>3){ vec3 t=e0*(s.x*ca-s.y*sa)+n0*(s.x*sa+s.y*ca); s=vec2(dot(t,Ec),dot(t,Nc)); } else s=vec2(s.x*ca-s.y*sa, s.x*sa+s.y*ca);
       acc+=s*m*amp; sum+=m;
     }
@@ -159,16 +167,18 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   vec2 uv=sphUv(up); vec3 oc=texture2DLodEXT(uOc0,uv,0.0).rgb; float have=length(oc.gb*2.0-1.0)>0.25?2.5*(exp(oc.r*3.0819)-1.0)*3.7065:-1.0, A=uAgeMa;
   float wr=a.x>=0.0&&have>=0.0 ? 1.0-smoothstep(10.0,26.0,abs(have-(a.x+A))) : 1.0-smoothstep(4.0,25.0,abs(A)); if(abs(A)<1.0)wr=1.0;
   vec3 e0=normalize(vec3(-up.z,0.0,up.x)), n0=normalize(vec3(0.0,-1.0,0.0)+up*up.y); float lod=max(0.0,uFlod);
-  vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)); vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
+  vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)), g=vec2(uv.x*16.0,(1.0-uv.y)*8.0), gi=floor(g), gt=(5.0+fract(g)*1350.0)/1360.0; float full=3.03;
+  for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
+  vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
   float l2=max(0.0,uLod+3.03);
-  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<2.6)o+=libFloor(c,E,N,a,b,l2,1.0)*wr*0.55;
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
 void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
-  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG); }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }

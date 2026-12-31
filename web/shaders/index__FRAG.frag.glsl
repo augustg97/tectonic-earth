@@ -690,14 +690,21 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
 vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
-/* The satellite's mean colour for this mixture, to the power GEXP. */
+const vec3 GT[42]=vec3[42](
+  vec3(0.889,0.780,0.632),vec3(0.725,0.626,0.506),vec3(0.603,0.517,0.418),vec3(0.517,0.447,0.363),vec3(0.479,0.433,0.375),vec3(0.413,0.389,0.327),vec3(0.373,0.374,0.298),
+  vec3(0.799,0.734,0.628),vec3(0.696,0.637,0.559),vec3(0.604,0.544,0.480),vec3(0.514,0.460,0.402),vec3(0.465,0.419,0.360),vec3(0.457,0.410,0.340),vec3(0.453,0.417,0.333),
+  vec3(0.697,0.660,0.586),vec3(0.624,0.589,0.535),vec3(0.532,0.488,0.442),vec3(0.463,0.424,0.376),vec3(0.456,0.409,0.346),vec3(0.500,0.437,0.364),vec3(0.522,0.450,0.354),
+  vec3(0.695,0.668,0.620),vec3(0.653,0.620,0.576),vec3(0.533,0.510,0.476),vec3(0.449,0.437,0.403),vec3(0.452,0.426,0.377),vec3(0.500,0.449,0.383),vec3(0.477,0.424,0.297),
+  vec3(0.802,0.792,0.771),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
+  vec3(0.814,0.803,0.788),vec3(0.688,0.633,0.610),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
+/* The satellite's colour for ground of this warmth and cover, read off 2,674 squares of 28 km in 179 places (3.42,
+   build/ground_color.py; the rows are -12, -3, 5, 12, 19 and 25 degrees, the columns a cover of 0, .12, .3, .5, .7, .87 and 1),
+   with our own colour's mean for such ground taken out to the power 1-GEXP, so what is left of it is how this place differs. */
 vec3 groundMean(vec3 c, float T, float h){
-  float w[6]; groundKinds(c,T,h,w);
-  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=sandMean(cold,redS);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
-  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
-  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+  float x=T<-3.0?(T+12.0)/9.0:T<5.0?1.0+(T+3.0)/8.0:T<12.0?2.0+(T-5.0)/7.0:T<19.0?3.0+(T-12.0)/7.0:4.0+(T-19.0)/6.0;
+  float y=h<0.12?h/0.12:h<0.3?1.0+(h-0.12)/0.18:h<0.5?2.0+(h-0.3)/0.2:h<0.7?3.0+(h-0.5)/0.2:h<0.87?4.0+(h-0.7)/0.17:5.0+(h-0.87)/0.13;
+  x=clamp(x,0.0,4.999); y=clamp(y,0.0,5.999); int i=int(x)*7+int(y); vec2 f=vec2(fract(x),fract(y));
+  return mix(mix(GT[i],GT[i+1],f.y),mix(GT[i+7],GT[i+8],f.y),f.x);
 }
 float fbm3(vec3 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*vnoise3(p); p*=2.07; a*=0.5; } return s; }
 /* Band-limited fractal for the abyssal fabric. Marine geophysics describes sea
@@ -2259,14 +2266,14 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      the dark green of river water. An old sea keeps its green. */
   if(uFloor.y>0.0){
     float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
-    vec3 g=mix(vec3(0.385,0.452,0.685), vec3(0.292,0.360,0.605), smoothstep(-150.0,-1500.0,zr));
-    g=mix(g, vec3(0.222,0.286,0.530), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.166,0.224,0.462), smoothstep(-2900.0,-4500.0,zr));
-    g=mix(g, vec3(0.108,0.150,0.350), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.030,0.048,0.140), smoothstep(-6000.0,-8800.0,zr));
+    vec3 g=mix(vec3(0.278,0.324,0.494), vec3(0.206,0.253,0.433), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
-    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.62,0.90,gSeaRing);
-    g=mix(g, c, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
-    g=mix(g, mix(vec3(0.150,0.250,0.240),vec3(0.120,0.215,0.245),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
-    c=mix(c, g/1.25, uFloor.y);         // the light on flat floor is 1.25
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.42,0.66,gSeaRing);
+    g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
+    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    c=mix(c, g, uFloor.y);         // what gives those colours once the light (1.25), the noon sun and the air have been laid over it
   }
   return c;
 }
@@ -6424,7 +6431,7 @@ void main(){
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
   if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
     vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
-    q=q<1.0 ? 0.10+0.90*pow(max(q,0.0),1.15) : 1.0+0.62*(1.0-exp(-(q-1.0)*1.7));
+    q=q<1.0 ? 0.08+0.92*pow(max(q,0.0),1.2) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
@@ -6449,7 +6456,7 @@ void main(){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
-    col=mix(col, groundMean(cG,T,hG)*pow(cG,vec3(1.0-GEXP))*q, kG);
+    col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
@@ -6907,7 +6914,6 @@ void main(){
   /* THE AIR BETWEEN (3.32): a thin blue veil over the land, thicker where it is
      low and damp. It is most of why ground seen from orbit is never as strong
      in colour as the same ground from a plane. */
-  if(z>=wl && uSchem<0.5 && uGround.x>0.5) col=mix(col, vec3(0.480,0.560,0.660), (0.045+0.050*smoothstep(0.10,0.45,Rf))*mix(1.0,0.35,smoothstep(300.0,3500.0,zp)));
 
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));

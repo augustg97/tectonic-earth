@@ -1651,7 +1651,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -1672,8 +1672,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -2159,14 +2159,21 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
 vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
-/* The satellite's mean colour for this mixture, to the power GEXP. */
+const vec3 GT[42]=vec3[42](
+  vec3(0.889,0.780,0.632),vec3(0.725,0.626,0.506),vec3(0.603,0.517,0.418),vec3(0.517,0.447,0.363),vec3(0.479,0.433,0.375),vec3(0.413,0.389,0.327),vec3(0.373,0.374,0.298),
+  vec3(0.799,0.734,0.628),vec3(0.696,0.637,0.559),vec3(0.604,0.544,0.480),vec3(0.514,0.460,0.402),vec3(0.465,0.419,0.360),vec3(0.457,0.410,0.340),vec3(0.453,0.417,0.333),
+  vec3(0.697,0.660,0.586),vec3(0.624,0.589,0.535),vec3(0.532,0.488,0.442),vec3(0.463,0.424,0.376),vec3(0.456,0.409,0.346),vec3(0.500,0.437,0.364),vec3(0.522,0.450,0.354),
+  vec3(0.695,0.668,0.620),vec3(0.653,0.620,0.576),vec3(0.533,0.510,0.476),vec3(0.449,0.437,0.403),vec3(0.452,0.426,0.377),vec3(0.500,0.449,0.383),vec3(0.477,0.424,0.297),
+  vec3(0.802,0.792,0.771),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
+  vec3(0.814,0.803,0.788),vec3(0.688,0.633,0.610),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
+/* The satellite's colour for ground of this warmth and cover, read off 2,674 squares of 28 km in 179 places (3.42,
+   build/ground_color.py; the rows are -12, -3, 5, 12, 19 and 25 degrees, the columns a cover of 0, .12, .3, .5, .7, .87 and 1),
+   with our own colour's mean for such ground taken out to the power 1-GEXP, so what is left of it is how this place differs. */
 vec3 groundMean(vec3 c, float T, float h){
-  float w[6]; groundKinds(c,T,h,w);
-  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=sandMean(cold,redS);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
-  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
-  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+  float x=T<-3.0?(T+12.0)/9.0:T<5.0?1.0+(T+3.0)/8.0:T<12.0?2.0+(T-5.0)/7.0:T<19.0?3.0+(T-12.0)/7.0:4.0+(T-19.0)/6.0;
+  float y=h<0.12?h/0.12:h<0.3?1.0+(h-0.12)/0.18:h<0.5?2.0+(h-0.3)/0.2:h<0.7?3.0+(h-0.5)/0.2:h<0.87?4.0+(h-0.7)/0.17:5.0+(h-0.87)/0.13;
+  x=clamp(x,0.0,4.999); y=clamp(y,0.0,5.999); int i=int(x)*7+int(y); vec2 f=vec2(fract(x),fract(y));
+  return mix(mix(GT[i],GT[i+1],f.y),mix(GT[i+7],GT[i+8],f.y),f.x);
 }
 float fbm3(vec3 p){ float s=0.0,a=0.5; for(int i=0;i<5;i++){ s+=a*vnoise3(p); p*=2.07; a*=0.5; } return s; }
 /* Band-limited fractal for the abyssal fabric. Marine geophysics describes sea
@@ -3728,14 +3735,14 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      the dark green of river water. An old sea keeps its green. */
   if(uFloor.y>0.0){
     float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
-    vec3 g=mix(vec3(0.385,0.452,0.685), vec3(0.292,0.360,0.605), smoothstep(-150.0,-1500.0,zr));
-    g=mix(g, vec3(0.222,0.286,0.530), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.166,0.224,0.462), smoothstep(-2900.0,-4500.0,zr));
-    g=mix(g, vec3(0.108,0.150,0.350), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.030,0.048,0.140), smoothstep(-6000.0,-8800.0,zr));
+    vec3 g=mix(vec3(0.278,0.324,0.494), vec3(0.206,0.253,0.433), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
-    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.62,0.90,gSeaRing);
-    g=mix(g, c, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
-    g=mix(g, mix(vec3(0.150,0.250,0.240),vec3(0.120,0.215,0.245),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
-    c=mix(c, g/1.25, uFloor.y);         // the light on flat floor is 1.25
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.42,0.66,gSeaRing);
+    g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
+    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    c=mix(c, g, uFloor.y);         // what gives those colours once the light (1.25), the noon sun and the air have been laid over it
   }
   return c;
 }
@@ -7893,7 +7900,7 @@ void main(){
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
   if(z<wl && gFl>0.0){       // lit straight, as a slope of rock: flat ground is 1, and the shade is not pressed together
     vec3 nf=normalize(vec3(nrm.xy*0.75/max(nrm.z,0.2)+gFlS,1.0)); float q=dot(nf,normalize(vec3(Lh,0.63)))/0.6295;
-    q=q<1.0 ? 0.10+0.90*pow(max(q,0.0),1.15) : 1.0+0.62*(1.0-exp(-(q-1.0)*1.7));
+    q=q<1.0 ? 0.08+0.92*pow(max(q,0.0),1.2) : 1.0+0.30*(1.0-exp(-(q-1.0)*2.4));
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
@@ -7918,7 +7925,7 @@ void main(){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
-    col=mix(col, groundMean(cG,T,hG)*pow(cG,vec3(1.0-GEXP))*q, kG);
+    col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
@@ -8376,7 +8383,6 @@ void main(){
   /* THE AIR BETWEEN (3.32): a thin blue veil over the land, thicker where it is
      low and damp. It is most of why ground seen from orbit is never as strong
      in colour as the same ground from a plane. */
-  if(z>=wl && uSchem<0.5 && uGround.x>0.5) col=mix(col, vec3(0.480,0.560,0.660), (0.045+0.050*smoothstep(0.10,0.45,Rf))*mix(1.0,0.35,smoothstep(300.0,3500.0,zp)));
 
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
@@ -8548,7 +8554,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -8569,8 +8575,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -8920,7 +8926,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -8941,8 +8947,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -9487,14 +9493,21 @@ void groundKinds(vec3 c, float T, float h, out float w[6]){
   w[0]=sand; w[3]=q*cold; q*=1.0-cold; w[4]=q*red*0.8; q-=w[4]; w[2]=q*rug*0.75; w[1]=q-w[2]; w[5]=1.0-bare;
 }
 vec3 sandMean(float cold, float redS){return mix(mix(vec3(0.801,0.708,0.619),vec3(0.701,0.539,0.451),redS*0.8), vec3(0.706,0.656,0.591), cold);}
-/* The satellite's mean colour for this mixture, to the power GEXP. */
+const vec3 GT[42]=vec3[42](
+  vec3(0.889,0.780,0.632),vec3(0.725,0.626,0.506),vec3(0.603,0.517,0.418),vec3(0.517,0.447,0.363),vec3(0.479,0.433,0.375),vec3(0.413,0.389,0.327),vec3(0.373,0.374,0.298),
+  vec3(0.799,0.734,0.628),vec3(0.696,0.637,0.559),vec3(0.604,0.544,0.480),vec3(0.514,0.460,0.402),vec3(0.465,0.419,0.360),vec3(0.457,0.410,0.340),vec3(0.453,0.417,0.333),
+  vec3(0.697,0.660,0.586),vec3(0.624,0.589,0.535),vec3(0.532,0.488,0.442),vec3(0.463,0.424,0.376),vec3(0.456,0.409,0.346),vec3(0.500,0.437,0.364),vec3(0.522,0.450,0.354),
+  vec3(0.695,0.668,0.620),vec3(0.653,0.620,0.576),vec3(0.533,0.510,0.476),vec3(0.449,0.437,0.403),vec3(0.452,0.426,0.377),vec3(0.500,0.449,0.383),vec3(0.477,0.424,0.297),
+  vec3(0.802,0.792,0.771),vec3(0.613,0.549,0.475),vec3(0.529,0.500,0.459),vec3(0.446,0.454,0.430),vec3(0.434,0.442,0.411),vec3(0.451,0.447,0.385),vec3(0.545,0.488,0.388),
+  vec3(0.814,0.803,0.788),vec3(0.688,0.633,0.610),vec3(0.638,0.581,0.561),vec3(0.596,0.554,0.554),vec3(0.569,0.530,0.527),vec3(0.537,0.521,0.489),vec3(0.561,0.539,0.484));
+/* The satellite's colour for ground of this warmth and cover, read off 2,674 squares of 28 km in 179 places (3.42,
+   build/ground_color.py; the rows are -12, -3, 5, 12, 19 and 25 degrees, the columns a cover of 0, .12, .3, .5, .7, .87 and 1),
+   with our own colour's mean for such ground taken out to the power 1-GEXP, so what is left of it is how this place differs. */
 vec3 groundMean(vec3 c, float T, float h){
-  float w[6]; groundKinds(c,T,h,w);
-  float cold=smoothstep(11.0,2.0,T), redS=smoothstep(2.0,2.7,c.r/max(c.b,0.05));
-  vec3 sd=sandMean(cold,redS);
-  vec3 pl=mix(mix(vec3(0.577,0.540,0.493),vec3(0.448,0.470,0.419),smoothstep(0.24,0.82,h)), vec3(0.397,0.457,0.411), smoothstep(0.70,0.95,h));
-  pl=mix(pl, mix(vec3(0.491,0.468,0.419),vec3(0.440,0.455,0.415),smoothstep(0.5,0.9,h)), smoothstep(12.0,3.0,T));
-  return sd*w[0]+vec3(0.716,0.657,0.596)*w[1]+vec3(0.679,0.637,0.591)*w[2]+vec3(0.647,0.601,0.546)*w[3]+vec3(0.650,0.573,0.505)*w[4]+pl*w[5];
+  float x=T<-3.0?(T+12.0)/9.0:T<5.0?1.0+(T+3.0)/8.0:T<12.0?2.0+(T-5.0)/7.0:T<19.0?3.0+(T-12.0)/7.0:4.0+(T-19.0)/6.0;
+  float y=h<0.12?h/0.12:h<0.3?1.0+(h-0.12)/0.18:h<0.5?2.0+(h-0.3)/0.2:h<0.7?3.0+(h-0.5)/0.2:h<0.87?4.0+(h-0.7)/0.17:5.0+(h-0.87)/0.13;
+  x=clamp(x,0.0,4.999); y=clamp(y,0.0,5.999); int i=int(x)*7+int(y); vec2 f=vec2(fract(x),fract(y));
+  return mix(mix(GT[i],GT[i+1],f.y),mix(GT[i+7],GT[i+8],f.y),f.x);
 }
 /* Which piece of a kind: the sand and the plants have their own by warmth, wetness and colour. */
 float pieceCol(int row, float z, float a, vec3 c, float T, float h){
@@ -9574,6 +9587,7 @@ vec3 iceTiles(vec3 mk, float k, float lod){
    The answer is a slope, east and north, root-coded about the middle. */
 uniform sampler2D uFlE, uFlN, uFlib, uOc0;
 uniform float uAgeMa, uKm, uHave, uFlod;
+uniform sampler2DArray uFine; uniform vec3 uFs[8];     // the same floor at 1.85 km in sheets of 22.5 degrees: which of them are on the card, and on which page
 vec2 floorDec(vec2 c){ vec2 q=(c*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); return q*abs(q)*160.0; }
 vec2 sphUv(vec3 d){ return vec2(atan(d.z,d.x)/6.2831853+0.5, 0.5-asin(clamp(d.y,-1.0,1.0))/3.14159265); }
 /* one piece: row from the top, column, place in it, and how sharp */
@@ -9603,7 +9617,7 @@ vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
       if(j==0){ row=hash3(id+7.7)<0.5?4.0:5.0; u=vec2(0.60+S/307.2, 0.5+u.y+(r.y-0.5)*0.3); }
       else if(j==1){ row=6.0; u=vec2(0.30-K/307.2, 0.5+u.y+(r.y-0.5)*0.4); }
       else{ row=float(j)-2.0; u+=0.5+(r.xy-0.5)*0.25; if(j<4)amp=mix(1.0,0.55,smoothstep(8.0,70.0,age)); if(j==2)amp*=0.75; }
-      vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,3.1); s.y*=fl;
+      vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,fine); s.y*=fl;
       if(j>3){ vec3 t=e0*(s.x*ca-s.y*sa)+n0*(s.x*sa+s.y*ca); s=vec2(dot(t,Ec),dot(t,Nc)); } else s=vec2(s.x*ca-s.y*sa, s.x*sa+s.y*ca);
       acc+=s*m*amp; sum+=m;
     }
@@ -9621,16 +9635,18 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   vec2 uv=sphUv(up); vec3 oc=texture2DLodEXT(uOc0,uv,0.0).rgb; float have=length(oc.gb*2.0-1.0)>0.25?2.5*(exp(oc.r*3.0819)-1.0)*3.7065:-1.0, A=uAgeMa;
   float wr=a.x>=0.0&&have>=0.0 ? 1.0-smoothstep(10.0,26.0,abs(have-(a.x+A))) : 1.0-smoothstep(4.0,25.0,abs(A)); if(abs(A)<1.0)wr=1.0;
   vec3 e0=normalize(vec3(-up.z,0.0,up.x)), n0=normalize(vec3(0.0,-1.0,0.0)+up*up.y); float lod=max(0.0,uFlod);
-  vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)); vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
+  vec2 f=floorDec(vec2(texture2DLodEXT(uFlE,uv,lod).r,texture2DLodEXT(uFlN,uv,lod).r)), g=vec2(uv.x*16.0,(1.0-uv.y)*8.0), gi=floor(g), gt=(5.0+fract(g)*1350.0)/1360.0; float full=3.03;
+  for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
+  vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
   float l2=max(0.0,uLod+3.03);
-  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<2.6)o+=libFloor(c,E,N,a,b,l2,1.0)*wr*0.55;
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
 void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
-  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG); }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
@@ -10112,7 +10128,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -10133,8 +10149,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -10241,7 +10257,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -10262,8 +10278,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -10462,7 +10478,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -10483,8 +10499,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -10645,7 +10661,7 @@ vec3 airWarm(float sd){ float e=exp(-max(sd,0.0)/0.16); return vec3(1.0,1.0-0.14
    it lengthens (multiple scattering), and turns amber along the dusk line. */
 vec3 airOver(vec3 lin,float sd,float mu){
   float path=1.0/max(mu,0.085);
-  float a=1.0-exp(-0.055*uAir.x*path);
+  float a=1.0-exp(-0.034*uAir.x*path);
   vec3 sky=mix(vec3(0.23,0.42,0.86),vec3(0.50,0.66,0.92),smoothstep(0.16,0.58,a));
   sky=mix(sky,vec3(0.62,0.58,0.50),0.45*uAir.w);
   float amber=exp(-pow((sd-0.02)/0.13,2.0));
@@ -10666,8 +10682,8 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   float gw=water*uAir.z*t;
   if(gw>0.001 && nh>0.70){
     float s=seaRough(gSeaP);
-    lin+=gw*mix(0.42*pow(nh,240.0)+0.07*pow(nh,70.0), 0.26*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
-    lin+=gw*(0.006+0.060*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
+    lin+=gw*mix(0.13*pow(nh,240.0)+0.022*pow(nh,70.0), 0.055*pow(nh,52.0), s)*vec3(1.0,0.96,0.88);
+    lin+=gw*(0.002+0.014*s)*pow(nh,15.0)*vec3(0.62,0.82,1.0);     // the sheen's skirt is mostly sky
   }
   return airOut(airOver(lin,sd,mu));
 }
@@ -11438,7 +11454,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1846';
+const DATA_V='20261231-1850';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12134,7 +12150,7 @@ function initGL(){
     uTrench:{value:new THREE.Vector3(0,0,+(_sq.get('trench')??1))},
     uCoast:{value:new THREE.Vector2(+(_sq.get('coast')??1),COAST_KM)},   // natural waterline: strength, lateral scale (km)   // subduction trenches from the _f alpha (x,y: keyframe has it; z strength, 0 off)
     uFloor:{value:new THREE.Vector4(+(_sq.get('floor')??1),+(_sq.get('floorC')??1),+(_sq.get('floorL')??11),0)},   // the real sea floor (3.42): relief, colours, light
-    uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.85),+(_sq.get('grP')??0.55),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
+    uGround:{value:new THREE.Vector4(+(_sq.get('ground')??1)>0?1:0,+(_sq.get('grB')??0.94),+(_sq.get('grP')??0.94),+(_sq.get('grD')??1))},   // the satellite's ground (3.32): on, bare, plants, detail
     uCarveIn:{value:0},uCarveKm:{value:4.886},uCarveOn:{value:0},uCarveWin:{value:new THREE.Vector4(0,0,1,1)},   // carved ground (3.31, carve.js)
     uCarveK:{value:new THREE.Vector4(+(_sq.get('cvN')??1),+(_sq.get('cvH')??1),+(_sq.get('cvF')??1),+(_sq.get('cvS')??1))},   // its light, height, floodplains, side valleys
     uShow:{value:+(_sq.get('show')||0)},       // mask view: draw one gate as grey (see FRAG)
@@ -15140,17 +15156,18 @@ function _batchRun(){
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0; u.uAtlasOn.value=0; u.uCarveOn.value=0; renderer.autoClear=false;
   /* the ground each tile stands on: its own, or the parent's under level 5, which serves all of its children at once */
   const C=[], own=new Map();
-  for(const q of D){ const o=q.t.on||q.t; let g=own.get(o); if(!g){ g={win:o===q.t?q.win:T.tileWin(o.L,o.r,o.c),px:o.px,i:-1}; own.set(o,g);
+  for(const q of D){ const o=q.t.on||q.t; let g=own.get(o); if(!g){ g={t:o,win:o===q.t?q.win:T.tileWin(o.L,o.r,o.c),px:o.px,i:-1}; own.set(o,g);
       if(_groundTex&&!g.px&&o.sea&&(_floorTex||icySea(g.win)))g.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4));       // no ground there: only the fourth plane counts (3.39)
       if(g.px){g.i=C.length;C.push(g);} } q.g=g; }
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
     _bClear(_bRT); C.forEach(q=>{ for(let k=0;k<3;k++){ const j=q.i*3+k; u.uCarveIn.value=3+k; _winCell(q.win,j%8*h,(j>>3)*h,h); } }); u.uCarveIn.value=0;
-    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uFlE:{value:null},uFlN:{value:null},uFlib:{value:null},uOc0:{value:null},uFlod:{value:0},uAgeMa:{value:0},uKm:{value:1},uHave:{value:0},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
+    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uFlE:{value:null},uFlN:{value:null},uFlib:{value:null},uOc0:{value:null},uFlod:{value:0},uFine:{value:null},uFs:{value:Array.from({length:8},()=>new THREE.Vector3(0,0,-1))},uAgeMa:{value:0},uKm:{value:1},uHave:{value:0},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
     const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uIce.value=_iceTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
     if(_floorTex){ [g.uFlE.value,g.uFlN.value,g.uFlib.value,g.uOc0.value]=_floorTex; g.uHave.value=h; g.uAgeMa.value=state.age; }
-    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; _flat(_grMat,_bGr,q.i%4*gn,(q.i>>2)*gn,gn,gn); }
+    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; if(_floorTex){ const S=_fineOf(q.t); g.uFine.value=_fine&&_fine.tex; for(let i=0;i<8;i++){ const s=S&&S[i], e=s&&_fine&&_fine.on.get(s.id); g.uFs.value[i].set(s?s.c:0,s?s.r:0,e&&e.ok?e.at*2:-1); } }
+      _flat(_grMat,_bGr,q.i%4*gn,(q.i>>2)*gn,gn,gn); }
   }
   for(const q of C){
     let s=_bSlot[q.i]; if(!s){ const x=new THREE.DataTexture(q.px,n,3*n,THREE.RGBAFormat); x.minFilter=x.magFilter=THREE.NearestFilter; s=_bSlot[q.i]={rt:flat8(n,4*n),px:x}; }
@@ -15331,6 +15348,7 @@ function _cardProbe(){
 }
 function _pyrDraw(t){                 // asks for it: _batchRun() draws it with the frame's others
   if(_bq.cells+1>BATCH){_bq.full=true;return 0;}
+  if(_floorTex&&!_fineReady(t.on||t))return 0;
   const page=_page(); if(!page){_bq.full=true;return 0;}
   const T=TectonicCarve; _bq.cells++; _bq.draw.push({t,page,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
@@ -15397,7 +15415,7 @@ function pumpPyramid(rawMs){
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
   const v=_pyr.view, A=_pyr.ref; if(!A&&_pyr.wait&&pyrWanted())_pyr.busy=true; if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full'||!v||!A)return;
   _pyrPace(rawMs);
-  const p0=performance.now(); _pyrHarvest(rawMs);
+  _finePump(); const p0=performance.now(); _pyrHarvest(rawMs);
   const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), rest=now-(loop._sigAt||0)>400, H=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
   const sig=[A.id,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
   let want=_pyr.want;
@@ -15793,7 +15811,7 @@ const _hq=new THREE.Quaternion();
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
   const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), T=DATA.timeline, v=_pyr.view; if(!v)return;
-  _pyrPace(rawMs); _pyrHarvest(rawMs);
+  _finePump(); _pyrPace(rawMs); _pyrHarvest(rawMs);
   let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   let next=at(e+dir*ahead); for(const k of [next,at(next-dir),at(next+dir),e])if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;}      // or one whose maps are here
   if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _refOld(); R=null; }      // the clock has passed it by
@@ -15856,6 +15874,43 @@ function floorLoad(){
     t.minFilter=wrap[1]?THREE.LinearFilter:THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=!wrap[1]; t.unpackAlignment=1; t.onUpdate=()=>{bm.close&&bm.close();}; t.needsUpdate=true; return t; });
   const q=f=>'imagery/'+f+'?v='+IMAGERY_V, s=big?{}:{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'};
   Promise.all([one(q('floor_e.webp'),s,[1,0]),one(q('floor_n.webp'),s,[1,0]),one(q('floorlib.webp'),{},[0,0]),one(fieldSrc('phan_0000_o.webp'),{},[1,1])]).then(t=>{ for(const x of t)renderer.initTexture(x); _floorTex=t; }).catch(e=>console.warn('sea floor',e.message));
+}
+/* The floor at one minute (3.42), web/floor/: 124 sheets of 22.5 degrees, about 340 KB each, fetched as the view comes near
+   the crust they belong to, at any age that still has it. Twenty-four stay on the card, each on two pages. A tile waits for its
+   sheets a few seconds at most, with the coarser ground on the screen, and is drawn from the 4.9 km map if they do not come. */
+let _fine=null; const FINE_N=24, FINE_W=1360;
+function _fineInit(){
+  if(_fine)return _fine; const gl=renderer.getContext(), h=gl.createTexture(), st=renderer.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,h);
+  gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R8,FINE_W,FINE_W,FINE_N*2); for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); st.unbindTexture();
+  const tex=new THREE.DataArrayTexture(null,FINE_W,FINE_W,FINE_N*2); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
+  _fine={tex,h,on:new Map(),free:Array.from({length:FINE_N},(_,i)=>i),got:null,up:[],n:0};
+  fetch('floor/index.json?v='+IMAGERY_V).then(r=>r.json()).then(j=>{_fine.got=new Set(j.have);}).catch(e=>{_fine.got=new Set();console.warn('sea floor sheets',e.message);}); return _fine;
+}
+/* The sheets under a tile: where its crust is today, at nine points of it. */
+const _fq=new THREE.Quaternion(), _fv=new THREE.Vector3();
+function _fineOf(t){
+  if(t.L<2)return null; const f=curFrame(), k=f.t<0.5?f.i:f.j, key=k+':'+state.age; if(t.fk===key)return t.fs; const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map(), A=state.age;
+  for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+    const lo=(t.c+i/2)/nc*2*Math.PI, la=((t.r+j/2)/R-0.5)*Math.PI*0.9999; _fv.set(-Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo));
+    if(Math.abs(A)>0.5){ const s=_slotUnder(f.i,_fv); if(s<0||!_crustTurn(f.i,s,A,_fq))continue; _fv.applyQuaternion(_fq.conjugate()); }
+    const u=(Math.atan2(_fv.z,-_fv.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,_fv.y)))/Math.PI+0.5, c=Math.min(15,Math.floor(u*16)), r=Math.min(7,Math.floor((1-v)*8)); S.set(r+'_'+c,{id:r+'_'+c,r,c});
+  }
+  t.fk=key; return t.fs=[...S.values()].slice(0,8);
+}
+function _fineReady(t){
+  const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return now-t.fw>5000;
+  for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id);
+    if(!e){ if(!F.free.length){ let o=null; for(const [id,x] of F.on)if(x.ok&&(!o||x.used<F.on.get(o).used))o=id; if(!o||now-F.on.get(o).used<400){all=false;continue;} F.free.push(F.on.get(o).at); F.on.delete(o); }
+      e={ok:false,bad:false,at:F.free.pop(),used:now}; F.on.set(s.id,e); const cut=(b,x)=>createImageBitmap(b,x,0,FINE_W,FINE_W,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'}), me=e;
+      fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;}); }
+    e.used=now; if(!e.ok&&!e.bad)all=false; }
+  return all||now-t.fw>5000;
+}
+/* One sheet a frame onto the card. */
+function _finePump(){
+  const F=_fine; if(!F||!F.up.length)return; const [e,bm]=F.up.shift(), gl=renderer.getContext(), st=renderer.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,F.h);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false); gl.pixelStorei(gl.UNPACK_ALIGNMENT,1); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
+  bm.forEach((b,i)=>{ gl.texSubImage3D(gl.TEXTURE_2D_ARRAY,0,0,0,e.at*2+i,FINE_W,FINE_W,1,gl.RED,gl.UNSIGNED_BYTE,b); b.close&&b.close(); }); st.unbindTexture(); e.ok=true; F.n++;
 }
 let _grMat=null;
 /* Draw the ground of an equirect window through the terrain material, flat and

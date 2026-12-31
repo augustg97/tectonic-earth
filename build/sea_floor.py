@@ -2,6 +2,7 @@
 
     python sea_floor.py --fetch     # the one-minute overview of the grid into build/cache/gebco
     python sea_floor.py             # web/imagery/floor_e.webp, floor_n.webp: how the floor slopes to the east and to the north
+    python sea_floor.py --fine      # web/floor/: the same at one minute, in 128 sheets that the page asks for as it comes near
     python sea_floor.py --lib       # web/imagery/floorlib.webp: pieces of real floor by kind, for crust that is gone
 
 The two maps are 8192 x 4096 (4.9 km), row 0 the north pole, grey, the slope in
@@ -92,7 +93,28 @@ def lib():
         print(nm,'rms slope m/km',round(float(np.sqrt((sx**2+sy**2).mean())),1))
     p=os.path.join(OUT,'floorlib.webp'); Image.fromarray(out).save(p,quality=66,method=6); print(out.shape,os.path.getsize(p)//1024,'KB')
 
+FC,FR,FT,FA=16,8,1350,5          # the one-minute floor in 16 x 8 sheets, five cells of the neighbours round each
+def fine():
+    """web/floor/<row>_<col>.webp, row 0 at the north: the same slopes at one minute (1.85 km), east half and north half side by side."""
+    from concurrent.futures import ThreadPoolExecutor
+    a=np.load(os.path.join(RAW,'g1m.npy')).astype('f4'); z=np.minimum(a,60.0); n=z.shape[0]; km=20015.09/n
+    # the wide shapes are taken out on every fourth cell
+    lo=smooth_km(z.reshape(n//4,4,-1,4).mean((1,3)),22.0,km*4); f=os.path.join(OUT,'..','floor'); os.makedirs(f,exist_ok=True); names=[]
+    lat=np.pi/2-(np.arange(n)+.5)/n*np.pi; W1=z.shape[1]
+    def one(q):
+        r,c=q; y=np.clip(np.arange(r*FT-FA-1,(r+1)*FT+FA+1),0,n-1); x=np.arange(c*FT-FA-1,(c+1)*FT+FA+1)%W1; w=z[np.ix_(y,x)]
+        if a[np.ix_(y,x)].min()>-20: return None
+        yy=(y+.5)/4-.5; xx=(np.arange(c*FT-FA-1,(c+1)*FT+FA+1)+.5)/4-.5; y0=np.clip(np.floor(yy).astype(int),0,n//4-2); x0=np.floor(xx).astype(int); fy=np.clip(yy-y0,0,1)[:,None]; fx=(xx-x0)[None]
+        L=lambda dy,dx:lo[np.ix_(y0+dy,(x0+dx)%(W1//4))]
+        w=w-((L(0,0)*(1-fx)+L(0,1)*fx)*(1-fy)+(L(1,0)*(1-fx)+L(1,1)*fx)*fy)
+        dx=np.maximum(np.cos(lat[y]),0.03)[:,None]*40030.17/W1; k=np.clip(-a[np.ix_(y,x)]/40.0,0,1)
+        se=np.gradient(w,axis=1)/dx*k; sn=-np.gradient(w,axis=0)/km*k; e=code(se[1:-1,1:-1]); m=code(sn[1:-1,1:-1])
+        p=os.path.join(f,f'{r}_{c}.webp'); Image.fromarray(np.concatenate([e,m],1)).save(p,quality=int(os.environ.get('Q','55')),method=4); return f'{r}_{c}',os.path.getsize(p)
+    with ThreadPoolExecutor(4) as ex: got=[g for g in ex.map(one,[(r,c) for r in range(FR) for c in range(FC)]) if g]
+    json.dump(dict(cols=FC,rows=FR,cell=FT,apron=FA,credit='GEBCO Compilation Group (2024) GEBCO 2024 Grid, public domain',have=sorted(g[0] for g in got)),open(os.path.join(f,'index.json'),'w'))
+    print(len(got),'sheets',round(sum(g[1] for g in got)/1e6,1),'MB')
 if __name__=='__main__':
     if '--fetch' in sys.argv: fetch()
     if '--lib' in sys.argv: lib()
+    elif '--fine' in sys.argv: fine()
     else: maps()
