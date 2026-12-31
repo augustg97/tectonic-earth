@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1608';
+const DATA_V='20261231-1759';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1102,10 +1102,8 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
-    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},trc0:{value:null},trc1:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
-    car0:{value:null},car1:{value:null},uCarK:{value:new THREE.Vector4(0,0,0,0)},uCarW0:{value:new THREE.Vector4(0,0,1,1)},uCarW1:{value:new THREE.Vector4(0,0,1,1)},
-    uCarC0:{value:new THREE.Vector3()},uCarE0:{value:new THREE.Vector3()},uCarN0:{value:new THREE.Vector3()},uCarC1:{value:new THREE.Vector3()},uCarE1:{value:new THREE.Vector3()},uCarN1:{value:new THREE.Vector3()},
-    tile:{value:null},uTileOn:{value:0},uWinDraw:{value:0},uWin:{value:new THREE.Vector4(0,0,1,1)},uWinC:{value:new THREE.Vector3()},uWinE:{value:new THREE.Vector3()},uWinN:{value:new THREE.Vector3()}},   // the ground pyramid's window (3.32)
+    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
+    tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0}},   // the close ground (3.41)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
     uPreview:{value:null},uFrames:{value:new THREE.Vector2(0,0)},mixf:{value:0},
@@ -1191,7 +1189,7 @@ function initGL(){
   mapClouds.renderOrder=2; mapClouds.visible=false; mapClouds.layers.set(CLOUD_LAYER); scene.add(mapClouds);
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
-  cv.addEventListener('webglcontextlost',()=>{pyrClear(true); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
+  cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -3883,13 +3881,13 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-338a';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-341';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
-const CARVE_WORKERS=Math.max(1,Math.min(24,_cores<=4?_cores-1:_cores-2));
+const CARVE_WORKERS=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?400:120, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_LAG=30, PYR_FADE=360;
-const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
-            jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
+const PYR_CAP=_bigGpu?_cores>=12?1600:1050:300, PYR_PARS=_bigGpu?400:120, PYR_LAG=_bigGpu?45:30, PYR_FADE=360;
+const _pyr={tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
+            jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0,ref:null,left:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
 /* Is the ground pyramid the picture for this view? */
 function pyrHere(){
@@ -3920,7 +3918,7 @@ function pyrView(){
   const C=new THREE.Vector3(); if(!at(0,0,C))return null;
   const E=new THREE.Vector3(0,1,0); if(Math.abs(C.y)>0.999)E.set(1,0,0);
   E.cross(C).normalize(); const N=new THREE.Vector3().crossVectors(C,E);
-  const v={C,E,N,pts:[],x0:0,x1:0,y0:0,y1:0,px:footprintKm()};
+  const v={C,E,N,pts:[],x0:0,x1:0,y0:0,y1:0,px:footprintKm(),P:globe.worldToLocal(new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld))};
   for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
     const p=new THREE.Vector3(), hit=at(i/4,j/4,p), x=p.dot(E), y=p.dot(N); if(p.dot(C)<0.05)continue;
     if(hit)v.pts.push(p); v.x0=Math.min(v.x0,x); v.x1=Math.max(v.x1,x); v.y0=Math.min(v.y0,y); v.y1=Math.max(v.y1,y);
@@ -3939,31 +3937,67 @@ function pyrLattice(L){
 }
 /* The tiles of a level that touch a box round C, grown by g of its size, nearest the middle first. */
 function pyrIn(L,v,b,g){
-  const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N;
-  for(const t of pyrLattice(L)){
-    if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
+  const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N, lat=pyrLattice(L), R=TectonicCarve.rows(L);
+  const far=Math.hypot(Math.max(Math.abs(b.x0-mx),Math.abs(b.x1+mx)),Math.max(Math.abs(b.y0-my),Math.abs(b.y1+my)))+0.12/L, ang=far>=0.99?2:Math.asin(far), la=Math.asin(Math.max(-1,Math.min(1,C.y)))/Math.PI+0.5;      // only the rows that can touch it (3.41)
+  const r0=Math.max(0,Math.floor((la-ang/Math.PI)*R)), r1=Math.min(R,Math.ceil((la+ang/Math.PI)*R)+1), end=r1<R?lat.at[r1]:lat.length;
+  for(let i=lat.at[Math.min(r0,R-1)];i<end;i++){
+    const t=lat[i]; if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
     const x=t.x*E.x+t.y*E.y+t.z*E.z, y=t.x*N.x+t.y*N.y+t.z*N.z;
     if(x+t.rad<b.x0-mx||x-t.rad>b.x1+mx||y+t.rad<b.y0-my||y-t.rad>b.y1+my)continue;
     out.push([x*x+y*y,t]);
   }
   return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
-/* The finest level the picture can show, and how finely a tile of it is drawn. */
-const PYR_TOP=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
-function pyrLevel(px){const q=_bigGpu?1:0.72; return px>4.1*q?1:px>2.3*q?2:px>1.15*q?3:4;}
-function pyrRes(L,px){return L===4&&px<0.55?2:1;}
-function _pyrDrop(t){ if(t.img){_pyr.bytes-=t.size; if(_pyr.spare.length<12)_pyr.spare.push(t.img); else t.img.dispose(); t.img=null;} }
-function pyrClear(lost){
-  if(lost){_mo.car=[];_mo.spare=[];_mo.lay=null;_mo.roll=null;for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true;for(const m of MINIS.values())m.tex=null;}
-  for(const t of _pyr.tiles.values()){ if(lost)t.img=null; else _pyrDrop(t); }
-  _pyr.tiles.clear(); _pyr.jobs.clear(); _pyr.dirty=true; if(lost){_pyr.bytes=0;_pyr.spare.length=0;_pyr.pbos.length=0;_pyr.reads.length=0;_pyr.win=null;}
+/* The finest level the picture can show. Its cells are about as wide as a pixel. Level 5 has no carving of its own: it
+   is the terrain shader at 300 m a pixel over its parent's ground (3.41; till then a level 4 tile was drawn twice as
+   large there, which did not fit a stack of equal pages). */
+const PYR_TOP=5, PYR_CUT=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
+const PYR_PER=_bigGpu?_cores>=12?1.06:1.3:1.8;
+function pyrLevel(px){return Math.max(1,Math.min(PYR_TOP,Math.ceil(1+Math.log2(4.886/(PYR_PER*px))-1e-6)));}
+/* THE STACK (3.41). Every finished tile is a page of one array texture, taken once at the start and used again and
+   again. A texture of its own for each, made and thrown away by the hundred, was half of the freezes of a second in a
+   zoom; and a stack can be drawn in one call however many tiles there are. */
+let _stack=null;
+function _stackInit(){
+  if(_stack)return _stack; const gl=renderer.getContext(), n=TectonicCarve.N, st=renderer.state; let cap=Math.min(PYR_CAP,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), h=null;
+  for(let i=0;i<20&&gl.getError();i++);
+  for(;cap>=60;cap>>=1){ h=gl.createTexture(); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,h); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,5,gl.RGBA8,n,n,cap); if(!gl.getError())break; st.unbindTexture(); gl.deleteTexture(h); h=null; }
+  if(!h){_pyr.failed=true;return null;}
+  const P=(k,v)=>gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); P(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); P(gl.TEXTURE_MAG_FILTER,gl.LINEAR); P(gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  const an=gl.getExtension('EXT_texture_filter_anisotropic'); if(an)P(an.TEXTURE_MAX_ANISOTROPY_EXT,_bigGpu?4:1);
+  const tex=new THREE.DataArrayTexture(null,n,n,cap); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
+  const free=[]; for(let i=cap;i>0;i--)free.push(i);
+  return _stack={tex,h,cap,free,fb:[]};
+}
+/* A free page; when there is none, of the tiles nobody is looking at: first those of the ages gone by, the finest first,
+   then the ones the view has left behind, and last of all what an older age still shows. */
+function _page(){ if(!_stack)return 0; if(!_stack.free.length)_pageFree(32); return _stack.free.pop()||0; }
+function _pageFree(n){
+  const c=[], seen=_pyr.drawnAt||0, st=_pyr.stamp;
+  _refs.forEach((r,i)=>{ for(const t of r.tiles.values())c.push([(t.seen>=seen?1e9+i*10:i)+(PYR_TOP-t.L)*0.1+(t.seen>=seen?0:(PYR_TOP-t.L)*10),t,r]); });
+  for(const t of _pyr.tiles.values())if(t.img){ const q=_latOf(t); if(q.nd!==st&&q.sp!==st)c.push([1e3+t.used*1e-3,t,null]); }
+  c.sort((a,b)=>a[0]-b[0]); for(const [,t,r] of c.slice(0,n)){ _pyrDrop(t); if(r){r.tiles.delete(t.id);r.n++;} else{ t.a=0;t.k=null; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} } }
+  _pyr.dirty=true;
+}
+const _latOf=t=>{const l=pyrLattice(t.L); return l[l.at[t.r]+t.c];};
+function _pyrDrop(t){ if(t.img){_stack.free.push(t.img); t.img=0;} }
+function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_parDrop(t);} r.tiles.clear(); if(r.low)_lows.push(r.low); if(r.T)_mv.pool.push(r.T.rt); if(r.fwd)_mv.pool.push(r.fwd); r.low=r.T=r.fwd=null; }
+/* Everything goes: the graphics card has lost it. */
+function pyrLost(){
+  _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
+  for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true; for(const m of MINIS.values())m.tex=null;
 }
 /* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
 const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++; p[1]+=(ms-p[1])/Math.min(p[0],60); if(ms>p[2])p[2]=ms;}
+/* Buffers that go round (3.41): the parcels between the page and the workers, and the parents' ground. */
+const _slabs=[], _pars=[];
+function _pxDrop(t){ if(t.slab){_slabs.push(t.slab);t.slab=null;} t.px=null; }
+function _parDrop(t){ if(t.par){_pars.push(t.par);t.par=null;} }
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return; _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
-    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.par||null; t.state=3; _pyr.cut++; };
+  w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabs.push(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
+    _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
+    _pxDrop(t); if(t.img&&!t.deep)_slabs.push(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -3990,7 +4024,7 @@ function carveInputs(win,w,h,km){
    know, the ground laid from it, then the tiles themselves with the inputs of
    the next ones to be cut beside them. */
 const BATCH=16, _bq={draw:[],read:[],cells:0,full:false};
-let _flatPx=null,_bRT=null,_bGr=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
+let _flatPx=null,_bRT=null,_bGr=null,_bOut=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
 /* One window of the ground through the terrain shader, into a part of the batch's picture. */
 function _winCell(win,x,y,s){
   if(!_winScene){_winScene=new THREE.Scene();_winMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);_winMesh.frustumCulled=false;_winMesh.position.z=0;_winScene.add(_winMesh);}
@@ -4011,10 +4045,11 @@ function _batchRun(){
   const cell=(rt,x,y,w,hh,tex,rx,ry,rs,W)=>{ _cellMat.uniforms.tex.value=tex; _cellMat.uniforms.r.value.set(rx/W,ry/W,rs/W,rs/W); _cellMat.uniforms.pad.value=0.5/W; _flat(_cellMat,rt,x,y,w,hh); };
   const keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0; u.uAtlasOn.value=0; u.uCarveOn.value=0; renderer.autoClear=false;
-  if(_groundTex)for(const q of D)if(!q.t.px&&q.t.sea&&icySea(q.win)){ q.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4)); }      // no ground there: only the fourth plane counts (3.39)
-  else if(q.t.px)q.px=q.t.px;
-  if(!_groundTex)for(const q of D)q.px=q.t.px;
-  const C=D.filter(q=>q.px); C.forEach((q,i)=>{ q.i=i; });
+  /* the ground each tile stands on: its own, or the parent's under level 5, which serves all of its children at once */
+  const C=[], own=new Map();
+  for(const q of D){ const o=q.t.on||q.t; let g=own.get(o); if(!g){ g={win:o===q.t?q.win:T.tileWin(o.L,o.r,o.c),px:o.px,i:-1}; own.set(o,g);
+      if(_groundTex&&!g.px&&o.sea&&icySea(g.win))g.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4));       // no ground there: only the fourth plane counts (3.39)
+      if(g.px){g.i=C.length;C.push(g);} } q.g=g; }
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
@@ -4030,29 +4065,36 @@ function _batchRun(){
     else{ const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); s.rt.scissorTest=true; s.rt.scissor.set(0,3*n,n,n); renderer.setRenderTarget(s.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear(); s.rt.scissorTest=false; renderer.setClearColor(cc,ca); }
   }
   /* the tiles, the finer pictures first in blocks of 2 by 2 cells, and the inputs of the next */
-  let at=0; const put=k=>{ const b=at>>2, i=at&3; at+=k; return [((b&1)*2+(k>1?0:i&1))*n,((b>>1)*2+(k>1?0:i>>1))*n]; };
+  let at=0; const put=()=>{ const i=at++; return [(i&3)*n,(i>>2)*n]; };
   _bClear(_bRT);
-  for(const q of D.sort((a,b)=>b.res-a.res)){
-    q.at=put(q.res*q.res); const on=!!q.px; if(on){u.uAtlas.value=_bSlot[q.i].rt.texture; u.uCarveWin.value.set(q.win.u,q.win.v,q.win.du,q.win.dv);} u.uCarveOn.value=on?1:0;
-    _winCell(q.win,q.at[0],q.at[1],n*q.res);
+  for(const q of D){
+    q.at=put(); const g=q.g, on=g.i>=0; if(on){u.uAtlas.value=_bSlot[g.i].rt.texture; u.uCarveWin.value.set(g.win.u,g.win.v,g.win.du,g.win.dv);} u.uCarveOn.value=on?1:0;
+    _winCell(q.win,q.at[0],q.at[1],n);
   }
   u.uAtlas.value=keep[3]; u.uCarveOn.value=0; u.uCarveIn.value=2.25;
-  for(const q of R){ q.at=put(1); u.uCarveKm.value=T.cellKm(q.t.L); _winCell(q.win,q.at[0],q.at[1],n); }
+  for(const q of R){ q.at=put(); u.uCarveKm.value=T.cellKm(q.t.L); _winCell(q.win,q.at[0],q.at[1],n); }
   [u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value]=keep; _bRT.scissorTest=false;
   for(const q of R){
     const b=_pyr.pbos.pop()||gl.createBuffer(); renderer.setRenderTarget(_bRT);
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,b); if(!b.size_){gl.bufferData(gl.PIXEL_PACK_BUFFER,n*n*16,gl.STREAM_READ);b.size_=n*n*16;}
     gl.readPixels(q.at[0],q.at[1],n,n,gl.RGBA,gl.FLOAT,0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); q.b=b;
   }
-  for(const q of D){
-    const t=q.t, S=n*q.res; let img=null; { const i=_pyr.spare.findIndex(x=>x.width===S); if(i>=0)img=_pyr.spare.splice(i,1)[0]; }
-    if(!img){ img=flat8(S,S); img.texture.minFilter=THREE.LinearMipmapLinearFilter; }
-    /* A tile at a pole reaches past it, where nothing is drawn: its last row is
-       carried on, or the smaller copies mix the black in and the pole is a dark spot (3.38). */
-    const e=0.6/S; _cellMat.uniforms.yl.value.set(Math.max(0,-q.win.v/q.win.dv+(q.win.v<0?e:0)),Math.min(1,(1-q.win.v)/q.win.dv-(q.win.v+q.win.dv>1?e:0)));
-    img.texture.generateMipmaps=true; cell(img,0,0,S,S,_bRT.texture,q.at[0],q.at[1],S,4*n);
-    const had=!!t.img; _pyrDrop(t); t.img=img; t.res=q.res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
-    if(!had){t.a=0;t.k=null;t.born=now;if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
+  /* onto their pages, with four smaller copies each: all in one picture first, made smaller once, then page by page */
+  if(D.length){
+    if(!_bOut){ _bOut=flat8(4*n,4*n); _bOut.texture.minFilter=THREE.LinearMipmapLinearFilter; }
+    D.forEach((q,i)=>{
+      /* A tile at a pole reaches past it, where nothing is drawn: its last row is
+         carried on, or the smaller copies mix the black in and the pole is a dark spot (3.38). */
+      const e=0.6/n; _cellMat.uniforms.yl.value.set(Math.max(0,-q.win.v/q.win.dv+(q.win.v<0?e:0)),Math.min(1,(1-q.win.v)/q.win.dv-(q.win.v+q.win.dv>1?e:0)));
+      _bOut.texture.generateMipmaps=i===D.length-1; cell(_bOut,q.at[0],q.at[1],n,n,_bRT.texture,q.at[0],q.at[1],n,4*n); });
+    const S=_stack, h=renderer.properties.get(_bOut.texture).__webglTexture;
+    for(let l=0;l<5;l++){
+      let fb=S.fb[l]; if(fb)gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb); else{ fb=S.fb[l]=gl.createFramebuffer(); gl.bindFramebuffer(gl.READ_FRAMEBUFFER,fb); gl.framebufferTexture2D(gl.READ_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,h,l); }
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY,S.h);
+      for(const q of D)gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY,l,0,0,q.page-1,q.at[0]>>l,q.at[1]>>l,n>>l,n>>l);
+    }
+    renderer.resetState();
+    for(const q of D){ const t=q.t, had=!!t.img; _pyrDrop(t); t.img=q.page; _pyr.drawn++; if(!t.deep)_pxDrop(t); t.state=3; if(!had){t.a=0;t.k=null;t.born=now;} _pyr.dirty=true; }
   }
   _cellMat.uniforms.yl.value.set(0,1);
   if(R.length){ const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); R.forEach((q,i)=>_pyr.reads.push({t:q.t,b:q.b,s,last:i===R.length-1})); gl.flush(); }
@@ -4067,22 +4109,23 @@ function _pyrRead(t){
    machine with many cores: more where frames come at full rate (3.38). */
 function _pyrHarvest(rawMs){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
-  while(_pyr.reads.length&&performance.now()-t0<(rawMs<19?8:rawMs<26?5:3)){
+  const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
+  while(_pyr.reads.length&&performance.now()-t0<most){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     if(!live){_pyr.pbos.push(q.b);_pyr.flight--;continue;}
-    const inp=new Float32Array(n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
+    const slab=_slabs.pop()||new ArrayBuffer(T.SLAB.size), inp=new Float32Array(slab,0,n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,q.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,inp); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); _pyr.pbos.push(q.b);
     let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
-    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; continue; }      // open sea; or the parent's ground was let go meanwhile
+    if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabs.push(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<CARVE_WORKERS&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
-    w.postMessage({id,level:t.L,row:t.r,col:t.c,inp,par},[inp.buffer]);
+    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
   }
 }
 function _pyrTile(q){
   let t=_pyr.tiles.get(q.id);
-  if(!t){t={id:q.id,L:q.L,r:q.r,c:q.c,state:0,used:0,img:null,res:0,size:0,a:0,born:0,px:null,par:null,sea:false};_pyr.tiles.set(q.id,t);}
+  if(!t){t={id:q.id,L:q.L,r:q.r,c:q.c,state:0,used:0,img:0,a:0,born:0,seen:0,px:null,par:null,sea:false,deep:false,on:null};_pyr.tiles.set(q.id,t);}
   return t;
 }
 /* Get a tile's ground cut, or its parent's first: 0 waiting to be cut, 1 being read, 2 in a worker, 3 done. */
@@ -4097,12 +4140,22 @@ function _pyrCut(t){
   if(_pyr.flight>=3*CARVE_WORKERS)return 0;
   _pyrRead(t); return _bq.full?0:T.N*T.N;
 }
+/* How much ground the parents of level 5 may keep, for a view that lingers there. */
+const _deep=[]; const PYR_DEEP=_bigGpu?90:24;
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
-function _pyrStep(q,res){
+function _pyrStep(q){
   const t=_pyrTile(q); t.used=++_pyr.clock;
-  if(t.img&&t.res>=res)return -1;
-  if(CARVE_ON&&!_pyr.failed&&!t.sea&&!(t.state===3&&t.px))return _pyrCut(t);
-  return _pyrDraw(t,res);
+  if(t.img)return -1;
+  if(!CARVE_ON||_pyr.failed||t.sea)return _pyrDraw(t);
+  if(t.L>PYR_CUT){
+    const T=TectonicCarve, p=T.parentOf(t.L,t.r,t.c), o=_pyrTile({id:p.join('_'),L:p[0],r:p[1],c:p[2]}); o.used=++_pyr.clock;
+    if(o.sea){t.sea=true;return _pyrDraw(t);}
+    if(!o.deep){ o.deep=true; _deep.push(o); if(_deep.length>PYR_DEEP){ const x=_deep.shift(); x.deep=false; if(x.img)_pxDrop(x); } }
+    if(!o.px)return _pyrCut(o);
+    t.on=o; return _pyrDraw(t);
+  }
+  if(!(t.state===3&&t.px))return _pyrCut(t);
+  return _pyrDraw(t);
 }
 /* ---- a tile's picture ---- */
 /* THE CRUST IN MOTION (3.40, index__MVFRAG). For the pair f and the moment between them: which crust is under each point
@@ -4169,17 +4222,16 @@ function pyrWarm(){
   if(!TILE_ON||_pyr.warm!==undefined||!renderer.capabilities.isWebGL2||!renderer.compileAsync){_pyr.warm=1;return;}
   _pyr.warm=0; const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
   one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
-  renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warm=1;_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose();});
+  renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose(); if(_stackInit())_warmDraws(); _pyr.warm=1;
+    let n=0; const more=()=>{ if(CARVE_ON&&_pyr.pool.length<CARVE_WORKERS){_pyr.pool.push(_pyrWorker());} if(_slabs.length<2*CARVE_WORKERS&&n<2*CARVE_WORKERS){_slabs.push(new ArrayBuffer(TectonicCarve.SLAB.size));} if(++n<2*CARVE_WORKERS)setTimeout(more,25); }; more(); });      // the workers and their parcels one by one, before the first zoom wants them all in one frame (3.41)
   renderer.setRenderTarget(prev);
 }
-function _pyrDraw(t,res){             // asks for it: _batchRun() draws it with the frame's others
-  if(_bq.cells+res*res>BATCH){_bq.full=true;return 0;}
-  const T=TectonicCarve; _bq.cells+=res*res; _bq.draw.push({t,res,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(res*res+(t.px?0.3:0));
+function _pyrDraw(t){                 // asks for it: _batchRun() draws it with the frame's others
+  if(_bq.cells+1>BATCH){_bq.full=true;return 0;}
+  const page=_page(); if(!page){_bq.full=true;return 0;}
+  const T=TectonicCarve; _bq.cells++; _bq.draw.push({t,page,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
 function _pyrTrim(){
-  if(_pyr.bytes>PYR_BYTES){
-    for(const t of [..._pyr.tiles.values()].filter(t=>t.img&&t.used<_pyr.mark).sort((a,b)=>a.used-b.used)){ if(_pyr.bytes<PYR_BYTES*0.85)break; _pyrDrop(t); t.a=0; if(t.state===3)_pyr.tiles.delete(t.id); }
-  }
   /* Which parents' ground to let go: what no tile still to be cut is waiting
      for, then what the last in line wait for. By age or level alone, a busy
      background let go of the very ones the view needed, and it was never
@@ -4187,7 +4239,7 @@ function _pyrTrim(){
   const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length<=PYR_PARS+20)return;
   const T=TectonicCarve, rank=new Map(); let k=0;
   for(const q of _pyr.want){ const t=_pyr.tiles.get(q.id); if(q.L<2||(t&&(t.img||t.px||t.sea)))continue; let p=T.parentOf(q.L,q.r,q.c); while(p){ const id=p.join('_'); if(rank.has(id))break; rank.set(id,k++); p=T.parentOf(p[0],p[1],p[2]); } }
-  const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
+  const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))_parDrop(t);
 }
 /* LOOKING AHEAD (3.37). A view takes a few hundred tiles, and even compiled the
    workers cut a few hundred a second, so a tile asked for once it is in view
@@ -4209,9 +4261,21 @@ function _pyrAhead(v,now){
 }
 function _pyrSpare(v,L,room){
   const out=[], add=(l,g,n)=>{ if(l>=1&&l<=PYR_TOP&&out.length<room)for(const t of pyrIn(l,v,v,g).slice(0,n||9999))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
-  add(L,0.22); add(L+1,-0.25); add(L-1,0.5); add(L,0.5); add(L+2,-0.36); add(L-1,1.2); add(L-2,2.5);
-  if(L===1){ const C=v.C; for(const t of pyrLattice(1).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp)out.push(t); }
+  const round=l=>{ if(out.length>=room)return; const C=v.C; for(const t of pyrLattice(l).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
+  /* a margin, then the whole planet at the coarsest level, so that however the globe is turned there is ground of this
+     age (3.41), then closer and wider */
+  add(L,0.12); round(1); add(L-1,0.5); add(L+1,-0.25); add(L,0.35); add(L-1,1.2); add(L+2,-0.36); if(L>2)add(L-2,2.5); if(L===2)round(2); add(L,0.8);
   return out.slice(0,room);
+}
+/* What the view needs, coarse levels first and the middle first. Toward the limb the ground is farther off and seen
+   aslant, and takes a coarser level. More than cap, and the finest level stops short of the edges. */
+function _pyrNeed(v,L,b,cap){
+  const P=v.P, d0=Math.max(0.05,P.distanceTo(v.C)), out=[];
+  for(let l=1;l<=L;l++)for(const t of pyrIn(l,v,b||v,0)){
+    if(l>1&&!b){ const x=P.x-t.x, y=P.y-t.y, z=P.z-t.z, d=Math.sqrt(x*x+y*y+z*z), c=(t.x*x+t.y*y+t.z*z)/d; if(c<-t.rad)continue; if(pyrLevel(v.px*Math.max(0.05,d-t.rad)/d0/Math.sqrt(Math.min(1,Math.max(0.12,c+t.rad))))<l)continue; }
+    if(out.length>=cap)return out; out.push(t);
+  }
+  return out;
 }
 /* How far behind the card is: the age of the oldest work it has not finished.
    Handed more than it can draw between two frames, it holds the page up
@@ -4226,54 +4290,92 @@ function _pyrFence(now){ const gl=renderer.getContext(); _pyrQ.push({s:gl.fenceS
 function pumpPyramid(rawMs){
   _pyr.busy=false;
   if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
+  if(_pyr.failed&&!_stack)return;
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
-  if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full')return;
-  const v=_pyr.view; if(!v)return;
-  if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.12);      // about 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed
+  const v=_pyr.view, A=_pyr.ref; if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full'||!v||!A)return;
+  _pyrPace(rawMs);
   const p0=performance.now(); _pyrHarvest(rawMs);
-  const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
-  const sig=[_pyr.key,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,A.on].join();
+  const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), rest=now-(loop._sigAt||0)>400, H=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
+  const sig=[A.id,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
   let want=_pyr.want;
-  if(sig!==_pyr.sig||A.on){
-    _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=[]; for(let l=1;l<=L;l++)for(const t of pyrIn(l,v,v,0)){t.nd=st;need.push(t);} _pyr.need=need.length;
-    if(A.on){
+  if(sig!==_pyr.sig||H.on){
+    _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=_pyrNeed(v,L,null,Math.floor(_stack.cap*0.74)); for(const t of need)t.nd=st; _pyr.need=need.length;
+    if(H.on){
       /* first the coarsest level under all of it, then what will still be in view, each level from the middle of that view */
-      want=[]; const La=Math.max(1,pyrLevel(v.px*A.q)), put=t=>{ if(t.sp!==st){t.sp=st;want.push(t);} }, X=A.sx||0, Y=A.sy||0;
+      want=[]; const La=Math.max(1,pyrLevel(v.px*H.q)), put=t=>{ if(t.sp!==st){t.sp=st;want.push(t);} }, X=H.sx||0, Y=H.sy||0;
       const mid=(T)=>T.map(t=>{const x=t.x*v.E.x+t.y*v.E.y+t.z*v.E.z-X, y=t.x*v.N.x+t.y*v.N.y+t.z*v.N.z-Y; return [x*x+y*y,t];}).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
       for(const t of need)if(t.L===1)put(t);
-      for(let l=1;l<=Math.max(L,La);l++){ mid(l<=La?pyrIn(l,v,A.box,0):[]).forEach(put); if(A.q>0.8)mid(need.filter(t=>t.L===l)).forEach(put); }
-      need.forEach(put);
-    }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(PYR_BYTES*0.82/(_pyr.each||5.5e5))-need.length))):need;
+      for(let l=1;l<=Math.max(L,La);l++){ mid(l<=La?pyrIn(l,v,H.box,0):[]).forEach(put); if(H.q>0.8)mid(need.filter(t=>t.L===l)).forEach(put); }
+      need.forEach(put); if(want.length>_stack.cap*0.8)want.length=Math.floor(_stack.cap*0.8);
+    }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(_stack.cap*0.9)-need.length))):need;
+    /* RIGHT AFTER THE TIMELINE STOPS (3.41) the view still shows the ground of the age before, carried along, and looks whole.
+       What it lacks is the ground round about, which a turn of the globe brings in: that goes first, then the coarsest level
+       of the whole planet, and only then the same view over again at its own age. */
+    if(_refs.length&&want.length){ const [bare,rest]=_bareFirst(want.filter(t=>t.nd===st||H.on),A.age);
+      if(rest.length){ const seen=new Set(bare), C=v.C, one=pyrLattice(1).filter(t=>!seen.has(t)).sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z); for(const t of one)if(t.nd!==st)t.sp=st;      // asked for, or _pageFree() takes them as fast as they come
+        want=[...new Set(bare.concat(one,rest,want))]; } }
     _pyr.want=want;
   }
-  const full=_pyrBehind(now)>PYR_LAG;
-  const p1=performance.now(); _pt('list',p1-now); let room=_pyr.px, left=0, n=0, first=0, rough=0; const st=_pyr.stamp;
-  if(!full)for(const q of want){
-    const nd=q.nd===st, k=_pyrStep(q,nd&&q.L===L?res:1); n++; if(k<0)continue; left++; if(nd){first++; if(q.L<L)rough++;}
+  const full=_pyrBehind(now)>PYR_LAG, p1=performance.now(); _pt('list',p1-now);
+  const left=full?1:_pyrWork(want,now);
+  A.done=_pyr.left===0;
+  _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true; else if(rest&&_refs.length&&A.done){ for(const r of _refs)_refFree(r); _refs.length=0; _pyr.n++; }       // the whole planet is of this age now: the older ground can go
+  const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
+}
+/* How many pixels a frame may draw. About 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed. */
+function _pyrPace(rawMs){
+  const still=!state.playing&&performance.now()-(loop._sigAt||0)>250, m=_bigGpu?still?1e6:state.playing?6e5:4e5:1.5e5;      // nothing moves but the weather: a frame may take longer, and the ground is there sooner (3.41)
+  if(rawMs>(still?55:30))_pyr.px=_pyr.px*0.75; else if(rawMs<(still?36:20))_pyr.px=_pyr.px*1.12; _pyr.px=Math.max(m,Math.min(1.6e6,_pyr.px));
+}
+/* Go down the list as far as this frame allows. Returns how many are still to come; _pyr.left counts those the view needs. */
+function _pyrWork(want,now){
+  const st=_pyr.stamp; let room=_pyr.px, left=0, n=0, first=0;
+  for(const q of want){
+    const nd=q.nd===st, k=_pyrStep(q); n++; if(k<0)continue; left++; if(nd)first++;
     if(k>0){room-=k; if(room<=0)break;} if(_bq.full)break;
   }
   _batchRun();
-  for(;n<want.length;n++)if(want[n].nd===st){ const t=_pyr.tiles.get(want[n].id); if(!t||!t.img){first++; if(want[n].L<L)rough++;} }      // stopped short of them
-  _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=now; if(!first&&_pyr.t0){_pyr.ms=now-_pyr.t0;_pyr.t0=0;}
-  if(room<_pyr.px)_pyrFence(now);
-  _pyr.busy=left>0||full||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
-  const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
+  for(;n<want.length;n++)if(want[n].nd===st){ const t=_pyr.tiles.get(want[n].id); if(!t||!t.img)first++; }      // stopped short of them
+  _pyr.left=first; if(first&&!_pyr.t0)_pyr.t0=now; if(!first&&_pyr.t0){_pyr.ms=now-_pyr.t0;_pyr.t0=0;}
+  if(room<_pyr.px)_pyrFence(now); return left;
 }
-/* ---- the window ---- */
-let _baseMat=null,_layMat=null,_layScene=null,_layMesh=null;
-function _pyrWindowMats(){
-  _baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,tile:{value:null},uTileOn:{value:0},uWinDraw:{value:1}},      // its own `tile`: with the window bound as a texture while it is the target, the card refuses the draw and the old ground stays (trap 7.105)
+/* ================= THE CLOSE GROUND ON THE SCREEN (3.41) =================
+   Until now finished tiles were laid into a window, a flat picture of the
+   ground round the view, which the globe then read. The window was capped at
+   16 million pixels and had margins, so on a large screen a pixel of it covered
+   one and a half of the screen's; it was laid afresh, in a frame of its own,
+   each time the view outran it; and for a moving timeline a difference picture
+   of it was carried along, which covered only what had been in view.
+
+   Now the tiles themselves are drawn, all in a few calls, straight into a
+   picture the size of the screen (index__TVERT, index__TFRAG), every time the
+   view or the tiles change. The globe's shader takes that picture pixel by pixel.
+
+   Tiles belong to an age, a "ref". The one being made is _pyr.ref; when the age
+   changes, all of its tiles, those outside the view too, go to _refs and are
+   drawn where their crust has moved since, under the new ones. So the globe can
+   be turned while time runs, and right after, and there is close ground all over. */
+let _baseMat=null, _refN=0; const _refs=[], _lows=[], _gs={rt:null,scene:null,g:[],key:'',depth:null,cam:new THREE.Vector3(),mag:1,on:false,now:{low:null},nowKey:''};
+function _refNew(o){ _pyr.tiles=new Map(); _pyr.sig=''; _pyr.want=[]; _pyr.left=1; return _pyr.ref=Object.assign({id:++_refN,tiles:_pyr.tiles,key:'',age:state.age,k:-1,T:null,fwd:null,low:null,lowKey:'',mk:'',it:0,n:0,done:false,snow:mat.uniforms.uSnowball.value,born:performance.now()},o); }
+/* The ref in the making becomes one of the older ones, with every tile it has. */
+function _refOld(){
+  const A=_pyr.ref; if(!A)return; _pyr.ref=null; _pyr.jobs.clear(); _deep.length=0;
+  for(const t of [...A.tiles.values()]){ _pxDrop(t); _parDrop(t); if(!t.img)A.tiles.delete(t.id); }
+  if(!A.tiles.size||!CARRY_ON||!A.low){_refFree(A);}
+  else{
+    const T=TectonicCarve;                            // a corner counts where the tiles that meet there are all present
+    for(const t of A.tiles.values()){ const R=T.rows(t.L), lat=pyrLattice(t.L), nc=T.cols(t.L,t.r); t.k=[1,1,1,1]; t.a=1;
+      for(let j=0;j<4;j++){ const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1); for(let i=0;i<4;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(!A.tiles.has(lat[lat.at[r]+c].id)){t.k[j]=0;break;} } } }
+    _refs.push(A); while(_refs.length>4)_refFree(_refs.shift()); _mo.took++;
+  }
+  _pyr.tiles=new Map(); _pyr.n++;
+}
+/* The broad tone of the world picture as it is bound now, to be kept with the ground drawn over it. */
+function _lowBake(r){
+  if(!_baseMat)_baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:1}},
     vertexShader:'varying vec2 vUv;varying vec3 vVN;varying vec3 vVP;void main(){vUv=uv;vVN=vec3(0.0,0.0,1.0);vVP=vec3(0.0,0.0,-1.0);gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:liteMat.fragmentShader});
-  const n=TectonicCarve.N.toFixed(1), pd=TectonicCarve.PAD.toFixed(1);
-  _layMat=[0,1].map(k=>new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
-    // the colour is blended by how far the tile covers; the land flag in alpha is put in whole, in a second draw
-    blendSrc:k?THREE.ZeroFactor:THREE.SrcAlphaFactor,blendDst:k?THREE.OneFactor:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:k?THREE.OneFactor:THREE.ZeroFactor,blendDstAlpha:k?THREE.ZeroFactor:THREE.OneFactor,
-    side:THREE.DoubleSide,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},a:{value:new THREE.Vector4(1,1,1,1)},uWin:liteMat.uniforms.uWin,uWinC:liteMat.uniforms.uWinC,uWinE:liteMat.uniforms.uWinE,uWinN:liteMat.uniforms.uWinN},
-    vertexShader:'uniform vec4 rect,uWin;uniform vec3 uWinE,uWinN;varying vec2 vUv;void main(){vUv=uv;float lo=(rect.x+uv.x*rect.z)*6.283185307,la=(clamp(rect.y+uv.y*rect.w,0.0,1.0)-0.5)*3.141592654,c=cos(la);'+
-      'vec3 p=vec3(-c*cos(lo),sin(la),c*sin(lo));vec2 q=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;gl_Position=vec4(q*2.0-1.0,0.0,1.0);}',
-    fragmentShader:'precision highp float;uniform sampler2D tex;uniform vec4 a;varying vec2 vUv;void main(){vec2 e=min(vUv,1.0-vUv)*'+n+',h=smoothstep(0.0,1.0,(vUv*'+n+'-'+pd+')/('+n+'-2.0*'+pd+'));float k=mix(mix(a.x,a.y,h.x),mix(a.z,a.w,h.x),h.y)*smoothstep(3.0,31.0,min(e.x,e.y));vec4 c=texture2D(tex,vUv);'+
-      (k?'if(k<0.5)discard;gl_FragColor=c;}':'gl_FragColor=vec4(c.rgb,k);}')}));
-  _layScene=new THREE.Scene(); _layMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1,16,16),_layMat[0]); _layMesh.frustumCulled=false; _layScene.add(_layMesh);
+  if(!r.low){ r.low=_lows.pop(); if(!r.low){ r.low=new THREE.WebGLRenderTarget(1024,512,{depthBuffer:false,stencilBuffer:false}); const x=r.low.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.wrapS=THREE.RepeatWrapping; x.colorSpace=THREE.NoColorSpace; } }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false; _flat(_baseMat,r.low,0,0,1024,512); renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
 /* NO SQUARES (3.40). A tile used to fade in whole, so a pan met the edge of the
    ground already cut as a row of large squares, each one lit at its own moment.
@@ -4282,87 +4384,118 @@ function _pyrWindowMats(){
    and a single tile among coarser ones never shows its outline. A neighbour
    outside the view counts as there once the view rests, since nothing waits
    for it. A share only ever rises. */
-const _one4=new THREE.Vector4(1,1,1,1), _lay4=new THREE.Vector4();
 const _pyrTo=(t,now)=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
-function _pyrCorners(t,now,rest,put){           // the shares now; false while any of them is still to rise
-  const T=TectonicCarve, R=T.rows(t.L), lat=pyrLattice(t.L), at=lat.at, nc=T.cols(t.L,t.r), me=_pyrTo(t,now); let all=true, up=false;
+function _pyrCorners(t,now,rest){
+  const T=TectonicCarve, R=T.rows(t.L), lat=pyrLattice(t.L), at=lat.at, nc=T.cols(t.L,t.r), me=_pyrTo(t,now); let all=true;
   if(!t.k)t.k=[0,0,0,0];
   for(let j=0;j<4;j++){
     let m=me; const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1);
     if(m>t.k[j])for(let i=0;i<4&&m>0;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(r===t.r&&c===t.c)continue;
       const q=lat[at[r]+c], o=_pyr.tiles.get(q.id); if(o&&o.img)m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
-    if(m>t.k[j]){ put[j]=(m-t.k[j])/(1-t.k[j]); t.k[j]=m; up=true; }else put[j]=0;
+    if(m>t.k[j])t.k[j]=m;
     if(t.k[j]<1)all=false;
   }
-  t.a=all?1:Math.min(0.999,Math.max(t.k[0],t.k[1],t.k[2],t.k[3])); return up;
+  t.a=all?1:Math.min(0.999,Math.max(t.k[0],t.k[1],t.k[2],t.k[3]));
 }
-function _layTile(w,t,a){
-  const win=TectonicCarve.tileWin(t.L,t.r,t.c); w.rt.viewport.set(0,0,w.W,w.H); renderer.setRenderTarget(w.rt);
-  for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value.copy(a); _layMesh.material=m; renderer.render(_layScene,_flatCam); }
-}
-/* THE HAND-OVER (3.35). After a move in time the carried ground lies under the
-   window, as fine as it was when it was cut. Laid as they came, the coarse
-   tiles covered it first: ridges twice too broad for a second or two, then the
-   fine ones. So the new ground waits, and comes in whole once every tile the
-   view needs is there, unless the view has moved off the carried piece, that
-   piece is faint with age, or six seconds have gone. */
-const _hold={key:'',done:'',C:new THREE.Vector3(),px:0,at:0};
-function _pyrHold(v,now){
-  if(_hold.done===_pyr.key)return false;
-  if(_hold.key!==_pyr.key){_hold.key=_pyr.key;_hold.C.copy(v.C);_hold.px=v.px;_hold.at=now;}
-  const K=liteMat.uniforms.uCarK.value, there=_pyr.fresh===_pyr.key&&_pyr.left===0;
-  if(!there&&_mo.car.length&&Math.max(K.x,K.y)>0.45&&now-_hold.at<6000&&_hold.C.distanceTo(v.C)<0.25*(v.x1-v.x0)&&v.px<_hold.px*1.35&&v.px>_hold.px*0.65)return true;
-  _hold.done=_pyr.key; for(const t of _pyr.tiles.values())if(t.img){t.a=0;t.k=null;t.born=now;} _pyr.dirty=true; return false;
-}
-/* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
-function pyrWindow(){
-  const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
-  if(!pyrHere()||!_mo.pic){_pyr.fresh='';return;}
-  if(timeMoving())return;                             // the sheet material draws the globe itself, with the carried ground
-  cam.updateMatrixWorld(); globe.updateMatrixWorld();
-  const v=pyrView(); if(!v)return; _pyr.view=v;
-  if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
-  const now=performance.now(), wk=_pyr.key+'|'+_picKey();
-  const live=_pyr.key===pyrKey()&&!_pyrHold(v,now);                     // the tiles are of the age on screen; between two ages the window is sheets alone
-  let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.86||v.px>w.px*1.5;
-  if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
-  if(whole){
-    const zi=_ah.on&&_ah.q<0.93, m=zi?0.07:0.2, gx=Math.max((v.x1-v.x0)*m,0.004), gy=Math.max((v.y1-v.y0)*m,0.004), x0=Math.max(-1,v.x0-gx), x1=Math.min(1,v.x1+gx), y0=Math.max(-1,v.y0-gy), y1=Math.min(1,v.y1+gy);
-    const X=(x1-x0)*6371, Y=(y1-y0)*6371, cap=Math.min(6144,renderer.capabilities.maxTextureSize), km=Math.max(v.px*(zi?0.64:0.85),X/cap,Y/cap,Math.sqrt(X*Y/PYR_WIN_PX));      // going in, a finer window with a narrower margin, good for the next stretch of the zoom (3.38)
-    const W=Math.ceil(X/km/64)*64, H=Math.ceil(Y/km/64)*64;
-    let rt=w&&w.rt; if(!rt||rt.width!==W||rt.height!==H){ if(rt)rt.dispose(); rt=new THREE.WebGLRenderTarget(W,H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture;
-      x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
-    w=_pyr.win={rt,W,H,C:v.C,E:v.E,N:v.N,x0,x1,y0,y1,km,px:zi?Math.min(v.px,km*1.18):v.px,key:wk};
+function _gsInit(){
+  _gs.scene=new THREE.Scene(); _gs.scene.matrixWorldAutoUpdate=false; const U=liteMat.uniforms;
+  _gs.depth=new THREE.Mesh(globe.geometry,new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,colorWrite:false,uniforms:{elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uMapProj:U.uMapProj,uWarp:U.uWarp},vertexShader:VERT,
+    fragmentShader:'layout(location=0) out highp vec4 a;layout(location=1) out highp vec4 b;void main(){a=b=vec4(0.0);}'}));
+  _gs.depth.frustumCulled=false; _gs.depth.matrixAutoUpdate=false; _gs.depth.renderOrder=-1; _gs.scene.add(_gs.depth);
+  for(let i=0;i<7;i++){
+    const G=new THREE.InstancedBufferGeometry(), P=new THREE.PlaneGeometry(1,1,16,16), A=(n,k)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(_stack.cap*k),k); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n,a); return a;};
+    G.setIndex(P.index); G.setAttribute('position',P.attributes.position); G.setAttribute('uv',P.attributes.uv); const a=[A('aRect',4),A('aK',4),A('aLay',1)]; G.instanceCount=0;
+    const m=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthWrite:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
+      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uMag:{value:1},uCamP:{value:_gs.cam}}});
+    const M=new THREE.Mesh(G,m); M.frustumCulled=false; M.matrixAutoUpdate=false; M.renderOrder=i; _gs.scene.add(M); _gs.g.push({M,G,a,m,key:''});
   }
-  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
+}
+/* One group of tiles, ready to be drawn. pick(t) says how a tile counts: 0 not at all. */
+function _gsFill(i,ref,key,tiles){
+  const g=_gs.g[i], u=g.m.uniforms; g.M.visible=true;
+  if(key===''||g.key!==key){ g.key=key; const T=TectonicCarve, [R,K,Y]=g.a; let n=0;
+    for(const t of tiles()){ const w=t.w||(t.w=T.tileWin(t.L,t.r,t.c)); R.array.set([w.u,w.v,w.du,w.dv],n*4); K.array.set(t.k,n*4); Y.array[n]=t.img-1; n++; }
+    g.G.instanceCount=n; for(const a of g.a){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;} }
+  if(!g.G.instanceCount){g.M.visible=false;return;}
+  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uMag.value=_gs.mag; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
+}
+/* A tile under four finer ones that all show is not drawn. */
+function _under(tiles,t,top){
+  if(t.L>=top)return false; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2;
+  for(const i of [a,a+1,b,b+1]){ const o=tiles.get(l[i].id); if(!o||!o.img||o.a<1||(o.k&&(o.k[0]+o.k[1]+o.k[2]+o.k[3]<4)))return false; } return true;
+}
+const _sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
+let _fwm=null;
+function _fwMat(){ return _fwm||(_fwm=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.FWFRAG,uniforms:{was:{value:null},trace:{value:null},drift:{value:null},uHave:{value:new THREE.Vector2()},uM:{value:0}}})); }
+/* THE FIRST TIME (3.41). A shader is only half built when three.js has compiled it: the card finishes it at its first
+   draw into each kind of picture, and stands still for that. The ones a first move in time would meet are drawn once
+   here, a few pixels each, while the page is still starting. */
+function _warmDraws(){
+  const now=performance.now(), prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false; _mvInit();
+  const a=_traceRt(), b=_traceRt(); _flat(_mv.m,a,0,0,4,2); _flat(_fwMat(),b,0,0,4,2); _mv.pool.push(a,b); if(!_gs.scene)_gsInit();
+  const rt=_gsTarget(64,64), g=_gs.g[0]; g.M.visible=true; g.G.instanceCount=1; g.m.uniforms.uMov.value=0; renderer.setRenderTarget(rt); renderer.render(_gs.scene,cam); rt.dispose(); g.G.instanceCount=0; g.key='';
+  if(liteMat.uniforms.sheetA.value)_lowBake(_gs.now); _gs.nowKey='';
+  renderer.setRenderTarget(prev); renderer.autoClear=ac; _pyr.warmDraws=Math.round(performance.now()-now);
+}
+function _gsTarget(W,H){
+  const rt=new THREE.WebGLMultipleRenderTargets(W,H,2,{depthBuffer:true,stencilBuffer:false}), hf=renderer.extensions.has('EXT_color_buffer_float');
+  rt.texture.forEach((x,i)=>{x.minFilter=x.magFilter=THREE.NearestFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;x.type=i||!hf?THREE.UnsignedByteType:THREE.HalfFloatType;x.format=i?THREE.RedFormat:THREE.RGBAFormat;}); return rt;
+}
+/* Where a ref's crust is now, and how much its ground still counts. False: nothing to draw. */
+function _refPlace(r){
+  const d=Math.abs(r.age-state.age); r.mov=!(d<1e-6&&_mo.pic.own);
+  r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,d),0.6*(1-_sm(150,600,d)));      // a frozen sea's cracks are not the open sea's
+  if(r.w<0.01||!r.low)return false; if(!r.mov){r.w=1;r.mk='';return true;}
+  r.st=_sm(1,6,d); if(!_traceTo(r,_mo.pic.i))return false;
+  const U=liteMat.uniforms, pair=U.uWarp.value>0.5?U.uPair.value:0, key=[_mo.pic.i,pair,_mv.mom,_mv.have[0],_mv.have[1],r.T.rough].join('|');
+  if(key!==r.mk){r.mk=key;r.it=0;} if(r.it>=12)return true;
+  /* the way forward is found from where it was a frame ago (index__FWFRAG), so a few more frames after time has stopped make it exact */
+  const to=_traceRt(), m=_fwMat(), w=m.uniforms, prev=renderer.getRenderTarget(), ac=renderer.autoClear; w.uHave.value.set(pair,r.fwd?1:0); w.uM.value=(_frameNo%97)*2.399; w.was.value=r.fwd?r.fwd.texture:null; w.drift.value=pair>0?U.dispA.value:null; w.trace.value=r.T.rt.texture;
+  renderer.autoClear=false; _flat(m,to,0,0,MV_W,MV_W/2); w.was.value=w.trace.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  if(r.fwd)_mv.pool.push(r.fwd); r.fwd=to; r.it++; return true;
+}
+/* Before a frame: draw the tiles there are into the screen's own picture, if anything about them or the view has changed. */
+function pyrWindow(){
+  const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null; _gs.on=false;
+  if(!pyrHere()||!_mo.pic||!_pyr.warm||globe.material!==liteMat)return;
+  if(!_stack){ if(_pyr.failed||!_stackInit())return; }
+  if(!_gs.scene)_gsInit();
+  cam.updateMatrixWorld(); globe.updateMatrixWorld();
+  const v=pyrView(); if(!v)return; _pyr.view=v; const moving=timeMoving(), now=performance.now();
+  if(!moving&&_surface.mode==='full'&&_bakeJob===null&&_mo.pic.own){ const k=pyrKey(); if(!_pyr.ref||_pyr.ref.key!==k){ _refOld(); _refNew({key:k}); } }
+  const A=_pyr.ref;
+  if(A&&A.k<0&&!moving){ const k=_picKey(); if(A.lowKey!==k){A.lowKey=k;_lowBake(A);A.n++;_pyr.dirty=true;} }
   /* A tile finer than this view calls for, cut ahead for a zoom that may come,
      is held back until the view gets there. Laid as they came they sharpened
      the middle of a resting picture a second after it had been finished (3.38).
      One already shown stays while the view draws back. */
-  const Lv=pyrLevel(v.px); if(w.L!==Lv){ for(const t of _pyr.tiles.values())if(t.img&&t.a===0&&t.L>(w.L||0)&&t.L<=Lv)t.born=now; w.L=Lv; _pyr.dirty=true; }
+  const Lv=pyrLevel(v.px); if(_gs.L!==Lv){ for(const t of _pyr.tiles.values())if(t.img&&!(t.a>0)&&t.L>(_gs.L||0)&&t.L<=Lv)t.born=now; _gs.L=Lv; _pyr.dirty=true; }
   const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1);
-  if(whole||(_pyr.dirty&&now-(_pyr.laidAt||0)>22)){                         // tiles fade in at 45 steps a second, which leaves the card a frame in two for cutting more
-    _pyr.laidAt=now; if(!_layMat)_pyrWindowMats();
-    const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=Lv; renderer.autoClear=false;
-    let fresh=[];
-    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){if(!held(t))fresh.push(t);} 
-    fresh.sort((a,b)=>a.L-b.L); let more=false; const inc=[0,0,0,0], rest=now-(loop._sigAt||0)>120;
-    if(!whole)for(const t of fresh)t.up=_pyrCorners(t,now,rest,t.inc||(t.inc=[0,0,0,0]));
-    if(!whole)for(const t of fresh)if(t.up&&t.L<L+1){                    // a coarse tile must go under the finer ones already laid over it
-      const q=pyrLattice(t.L)[pyrLattice(t.L).at[t.r]+t.c];
-      for(const o of _pyr.tiles.values())if(o.L>t.L&&o.img&&o.a>0){ const p=pyrLattice(o.L)[pyrLattice(o.L).at[o.r]+o.c]; if((p.x-q.x)**2+(p.y-q.y)**2+(p.z-q.z)**2<(p.rad+q.rad)**2){whole=true;break;} }
-      if(whole)break;
-    }
-    const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
-    if(whole){
-      _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img||held(t))continue; _pyrCorners(t,now,rest,inc); if(t.a>0.003)_layTile(w,t,_lay4.fromArray(t.k)); if(t.a<1)more=true; }
-      _pyr.laid++; _pyr.winLive=false;
-    }else for(const t of fresh){ if(t.up)_layTile(w,t,_lay4.fromArray(t.inc)); if(t.a<1)more=true; }
-    if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
-    _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<PYR_TOP); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
+  let more=false; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
+  if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
+  const old=[]; if(_refs.length&&!(live&&A.done&&!more&&!_pyr.left))for(const r of _refs)if(_refPlace(r))old.push(r);
+  /* anything new? */
+  const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
+  const step=_pyr.dirty&&now-(_pyr.laidAt||0)>14||old.some(r=>r.mov&&r.it<12)||(live&&A.mov&&A.it<12), pk=e.join()+'|'+old.map(r=>r.id+':'+r.n+':'+r.w.toFixed(3)+':'+r.mk).join()+'|'+(A&&live?A.id+':'+A.mk+':'+A.w:'')+'|'+U.mixf.value+'|'+(old.length||A&&A.mov?_picKey():'');
+  if(step||pk!==_gs.key){
+    if(step)_pyr.n++; if(_pyr.dirty)_pyr.laidAt=now; _pyr.dirty=more; _gs.key=pk; const st=++_pyr.laid; _pyr.drawnAt=st;
+    if(!_gs.rt||_gs.rt.width!==W||_gs.rt.height!==H){ if(_gs.rt)_gs.rt.dispose(); _gs.rt=_gsTarget(W,H); }
+    if(old.some(r=>r.mov)||live&&A.mov){ const k=_picKey()+_mv.mom; if(k!==_gs.nowKey){_gs.nowKey=k;_lowBake(_gs.now);} }
+    for(const g of _gs.g)g.M.visible=false; let n=0; _gs.cam.copy(v.P); _gs.mag=Math.max(1,0.305/v.px/1.6);      // as close as the globe goes, even the finest level is magnified
+    const sorted=T=>T.sort((a,b)=>a.L-b.L), base=Math.min(Lv,A&&A.L||Lv);
+    /* Under a leaning camera the far ground needs a coarser level than the near. A tile is on top of the older ages as soon as
+       it is as fine as the view asks for in ITS place: none of its four children is wanted. */
+    const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2, q=_pyr.stamp; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&l[a].nd!==q&&l[a+1].nd!==q&&l[b].nd!==q&&l[b+1].nd!==q; };
+    const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&t.a>0.003&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st;o.push(t);} return sorted(o); };
+    if(live)_gsFill(n++,A,'',old.length?act(false):act(null));
+    for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.n+':'+Lv,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!_under(r.tiles,t,Lv)))); }
+    if(live&&old.length)_gsFill(n++,A,'',act(true));
+    for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
+    const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
+    renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca); cam.layers.mask=ly; _gs.any=n>0;
   }
-  U.tile.value=w.rt.texture; U.uTileOn.value=1;
+  if(!_gs.any)return;
+  U.tile.value=_gs.rt.texture[0]; U.tileL.value=_gs.rt.texture[1]; U.uTileOn.value=1; _gs.on=true;
 }
 /* ================= THE TIMELINE IN MOTION (3.33) =================
    Two things used to happen the moment the age changed. The close ground was
@@ -4387,7 +4520,7 @@ function pyrWindow(){
    blend, so close detail never runs out. ?carry=0 and ?roll=0 turn these off. */
 const MINI_KEEP=20, CARRY_ON=_sq.get('carry')!=='0', ROLL_ON=_sq.get('roll')!=='0';
 const MINIS=new Map(); let _miniFiles=null, _miniBusy=0, _miniDec=0, _miniClock=0;
-const _mo={at:-1e9,age:null,pic:null,lvl:new Map(),pk:1,car:[],mix:0,spare:[],busy:false,li:0,roll:null,rollS:5.5,wait:0,log:[],took:0,rolled:0};
+const _mo={at:-1e9,age:null,pic:null,lvl:new Map(),pk:1,busy:false,li:0,rollS:3,wait:0,log:[],took:0,rolled:0};
 function timeMoving(){return state.playing||_scrubbing||performance.now()-_mo.at<160;}
 async function loadMinis(){
   if(_sq.has('nominis')||!_BITMAPS)return;
@@ -4483,11 +4616,11 @@ function showPicture(f,rawMs){
   L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
   _mo.pk=own?Math.min(1,_mo.pk+dt/300):0; if(own&&_mo.pk<1)busy=true; L.uPair.value=_mo.pk;
-  if(p.hold)busy=true; else if(showCarry(dt))busy=true;
+  if(p.hold)busy=true;
   _mo.busy=busy;
 }
 function _picKey(){ const L=liteMat.uniforms, id=x=>x.value?x.value.id:-1;
-  return [id(L.sheetA),id(L.sheetB),id(L.miniA),id(L.miniB),L.uFull.value.x,L.uFull.value.y,L.uPair.value,L.mixf.value,id(L.car0),id(L.car1),L.uCarK.value.x,L.uCarK.value.y,id(L.iceTex)].join(','); }
+  return [id(L.sheetA),id(L.sheetB),id(L.miniA),id(L.miniB),L.uFull.value.x,L.uFull.value.y,L.uPair.value,L.mixf.value,id(L.iceTex)].join(','); }
 /* ---- where a plate's crust was ---- */
 /* The turn that takes today's place of the crust to its place at keyframe k, in the sheets' own frame. */
 function _slotTurn(k,s,q){ const r=((DATA.platerot.rot[String(DATA.timeline[k].age)]||[])[s])||[0,0,1,0], h=-r[3]/2, l=Math.hypot(r[0],r[1],r[2])||1, n=Math.sin(h)/l; return q.set(r[0]*n,r[2]*n,-r[1]*n,Math.cos(h)); }
@@ -4532,35 +4665,12 @@ function _traceTo(c,i){
   }
   return true;
 }
-function _carDrop(c){ _mo.spare.push(c.rt); if(c.T)_mv.pool.push(c.T.rt); }
-function showCarry(dt){
-  const L=liteMat.uniforms, K=L.uCarK.value, C=_mo.car, g=curFrame(), i0=_mo.pic?_mo.pic.i:g.i; let busy=false;
-  if(C.length>1){ _mo.mix=Math.min(1,_mo.mix+dt/1400); busy=true; if(_mo.mix>=1){_carDrop(C.shift());_mo.mix=0;} }
-  K.set(0,0,0,0); if(!C.length||!pyrHere())return busy;
-  const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
-  const w=c=>!_traceTo(c,i0)?0:(1-sm(0.02,0.35,Math.abs(c.snow-mat.uniforms.uSnowball.value)))*Math.max(      // a frozen sea's cracks are not the open sea's
-    1-sm(6,45,Math.abs(c.age-state.age)),0.6*(1-sm(150,600,Math.abs(c.age-state.age)))), st=c=>sm(1,6,Math.abs(c.age-state.age)), m=sm(0,1,_mo.mix);
-  K.set(w(C[0])*(C[1]?1-m:1),C[1]?w(C[1])*m:0,st(C[0]),C[1]?st(C[1]):0);
-  for(let i=0;i<C.length;i++){ const c=C[i]; if(!c.T)continue; L['car'+i].value=c.rt.texture; L['trc'+i].value=c.T.rt.texture; L['uCarW'+i].value.copy(c.W); L['uCarC'+i].value.copy(c.C); L['uCarE'+i].value.copy(c.E); L['uCarN'+i].value.copy(c.N); }
-  return busy;
-}
-let _carN=0;
-function _carryFrom(w,age){            // the window w, laid at `age`, less the world picture under it; the sheet uniforms still stand as they did when it was laid
-  if(!_layMat)_pyrWindowMats();
-  let rt=null; for(let i=_mo.spare.length-1;i>=0;i--){ const s=_mo.spare[i]; if(!rt&&s.width===w.W&&s.height===w.H){rt=s;_mo.spare.splice(i,1);} else if(_mo.spare.length>2){s.dispose();_mo.spare.splice(i,1);} }
-  if(!rt){ rt=new THREE.WebGLRenderTarget(w.W,w.H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
-  const U=liteMat.uniforms, B=_baseMat.uniforms, prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false;
-  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
-  B.tile.value=w.rt.texture; B.uTileOn.value=1; B.uWinDraw.value=2; _flat(_baseMat,rt,0,0,w.W,w.H); B.tile.value=null; B.uTileOn.value=0; B.uWinDraw.value=1;
-  renderer.setRenderTarget(prev); renderer.autoClear=ac;
-  return {rt,age,T:_traceStart(age),snow:mat.uniforms.uSnowball.value,n:++_carN,C:w.C.clone(),E:w.E.clone(),N:w.N.clone(),W:new THREE.Vector4(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0)};
-}
-/* The age is about to leave where it stood: keep what the close ground had. Runs before anything of the new age is bound. */
+/* The age is about to leave where it stood: the ground drawn for it goes along. Runs before anything of the new age is bound. */
 function ageStep(){
   if(state.age===_mo.age)return;
-  const first=_mo.age===null; _mo.age=state.age; _mo.at=first?-1e9:performance.now(); if(first)return;
-  if(CARRY_ON&&_pyr.winLive&&_pyr.win&&_pyr.winAge!==state.age){ const c=_carryFrom(_pyr.win,_pyr.winAge); for(const o of _mo.car)_carDrop(o); _mo.car=[c]; _mo.mix=0; _mo.took++; }
-  _pyr.winLive=false; if(!state.playing)_mo.roll=null;
+  const first=_mo.age===null, was=_mo.age; _mo.age=state.age; _mo.at=first?-1e9:performance.now(); if(first)return;
+  const A=_pyr.ref; for(const r of A?[A,..._refs]:_refs)if(!r.T&&Math.abs(r.age-was)<1e-6)r.T=_traceStart(r.age);
+  if(A&&A.k<0)_refOld();
 }
 /* ---- the ground ahead, in playback ---- */
 const _slotCv=document.createElement('canvas'); let _slotAt=-1,_slotPx=null;
@@ -4569,44 +4679,53 @@ function _slotUnder(k,p){              // the plate slot under p at keyframe k, 
   const u=(Math.atan2(p.z,-p.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,p.y)))/Math.PI+0.5;
   return _slotPx[(Math.min(255,Math.floor(v*256))*512+Math.min(511,Math.floor(u*512)))*4];      // the bitmap is decoded south row first, as the texture is
 }
+/* One ref after another, each for a keyframe the clock has yet to reach, as far ahead as making one takes. The one in
+   the making follows the view as it is turned, and is drawn from its first tile on. */
+const _hq=new THREE.Quaternion();
 function pumpRoll(rawMs){
-  if(!ROLL_ON||!CARRY_ON||!_mo.pic||state.speed>14)return;
-  const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), A=DATA.timeline;
-  if(rawMs>26)_pyr.px=Math.max(1.5e5,_pyr.px*0.8); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.08);
-  _pyrHarvest(rawMs);
-  let R=_mo.roll;
-  if(R&&(A[R.k].age-state.age)*dir<-8){_mo.log.push([A[R.k].age,'late',Math.round(R.t?R.t-R.at:-1),Math.round(now-R.at)]); if(R.t)_mo.rollS=Math.min(8,_mo.rollS+1.5); R=_mo.roll=null;}                     // the clock has passed it by
-  if(!R){
-    if(_mo.car.length>1)return;                                              // the last one is still blending in
-    const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(3,Math.round(state.speed*_mo.rollS/5))), k=Math.max(0,Math.min(n-1,e+dir*ahead)); 
-    if(_mo.car[0]&&Math.abs(_mo.car[0].age-A[k].age)<2)return;
-    R=_mo.roll={k,at:now,v:null,want:null,L:0,res:1}; pyrClear(); _pyr.key='roll'+k;
+  if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
+  const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), T=DATA.timeline, v=_pyr.view; if(!v)return;
+  _pyrPace(rawMs); _pyrHarvest(rawMs);
+  let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
+  let next=at(e+dir*ahead); for(const k of [next,at(next-dir),at(next+dir),e])if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;}      // or one whose maps are here
+  if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _refOld(); R=null; }      // the clock has passed it by
+  if(!R||R.k<0||(R.first&&(T[next].age-T[R.k].age)*dir>2)){
+    if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
+    if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
+    const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
+    U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
   }
-  if(!_sheetKindsResident(R.k)||!sheetReady(R.k)||_pyrBehind(now)>PYR_LAG)return;
-  if(!R.v){
-    cam.updateMatrixWorld(); globe.updateMatrixWorld(); const v=pyrView(); if(!v)return;
-    const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, a=new THREE.Quaternion();
-    if(s>=0&&_crustTurn(_bound.p,s,A[R.k].age,a)&&_crustTurn(_bound.p,s,state.age,_q1)){ a.multiply(_q1.invert()); for(const x of [v.C,v.E,v.N])x.applyQuaternion(a); }
-    const m=0.16, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; v.x0=Math.max(-1,v.x0-gx); v.x1=Math.min(1,v.x1+gx); v.y0=Math.max(-1,v.y0-gy); v.y1=Math.min(1,v.y1+gy);
-    R.v=v; R.L=Math.min(3,pyrLevel(v.px)); R.want=[]; for(let l=1;l<=R.L;l++)R.want.push(...pyrIn(l,v,v,0)); R.t=now;
+  if(_pyrBehind(now)>PYR_LAG)return;
+  if(!R.want||now-R.at>70){
+    /* the view, where its crust is at that age */
+    const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, w={...v,C:v.C.clone(),E:v.E.clone(),N:v.N.clone(),P:v.P.clone()};
+    if(s>=0&&_crustTurn(_bound.p,s,T[R.k].age,_hq)&&_crustTurn(_bound.p,s,state.age,_q1)){ _hq.multiply(_q1.invert()); for(const x of [w.C,w.E,w.N,w.P])x.applyQuaternion(_hq); }
+    const m=0.08, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; w.x0-=gx; w.x1+=gx; w.y0-=gy; w.y1+=gy;
+    /* as fine as there is time and room for: two of these are in the stack at once */
+    const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?260:90,(_mo.rate||100)*4))); let L=pyrLevel(v.px), need=_pyrNeed(w,L,null,9999); while(L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} if(need.length>cap)need.length=cap;
+    const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
+    /* and first of all what no older ground shows: where the view has been turned to */
+    const [bare,rest]=_bareFirst(need,T[R.k].age);
+    R.bare=bare.length; R.want=bare.concat(rest,_pyrSpare(w,L,Math.max(0,cap-need.length)));
   }
-  bindStill(R.k);                                                            // bindTextures() puts the pair on screen back before the next frame
-  _pyr.mark=_pyr.clock+1; let room=_pyr.px, left=0;
-  for(const q of R.want){ const c=_pyrStep(q,1); if(c<0)continue; left++; if(c>0){room-=c;if(room<=0)break;} if(_bq.full)break; }
-  _batchRun();
-  if(room<_pyr.px)_pyrFence(now);
-  if(left){_pyrTrim();return;}
-  // all there: lay them over that age's own sheet, and keep the difference
-  const v=R.v, U=liteMat.uniforms, X=(v.x1-v.x0)*6371, Y=(v.y1-v.y0)*6371, cap=Math.min(4096,renderer.capabilities.maxTextureSize), km=Math.max(v.px*0.9,X/cap,Y/cap,Math.sqrt(X*Y/(PYR_WIN_PX/2)));
-  const W=Math.ceil(X/km/64)*64, H=Math.ceil(Y/km/64)*64; let rt=_mo.lay; if(!rt||rt.width!==W||rt.height!==H){ if(rt)rt.dispose(); rt=_mo.lay=new THREE.WebGLRenderTarget(W,H,{depthBuffer:false,stencilBuffer:false}); const x=rt.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; }
-  const w={rt,W,H,C:v.C,E:v.E,N:v.N,x0:v.x0,x1:v.x1,y0:v.y0,y1:v.y1}, S=SHEETS.get(R.k);
-  if(!_layMat)_pyrWindowMats();
-  U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; U.uCarK.value.set(0,0,0,0);
-  U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
-  const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false;
-  _flat(_baseMat,rt,0,0,W,H); for(let l=1;l<=R.L;l++)for(const q of pyrIn(l,w,w,0.02)){ const t=_pyr.tiles.get(q.id); if(t&&t.img)_layTile(w,t,_one4); }
-  renderer.setRenderTarget(prev); renderer.autoClear=ac;
-  _mo.car.push(_carryFrom(w,A[R.k].age)); _mo.log.push([A[R.k].age,R.want.length,Math.round(R.t-R.at),Math.round(now-R.at),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); _mo.mix=0; _mo.rolled++; _mo.rollS=Math.max(1.5,Math.min(8,(now-R.at)/1000+1)); _mo.roll=null;
+  if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
+  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); _mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
+  if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+0.7)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
+}
+/* Two lists: the tiles whose place no older ground shows, and those it does. The older ground is looked up where this
+   crust lay at its age, by the plate under the middle of the view; the answer is kept with the tile (3.41). */
+function _bareFirst(list,age){
+  const v=_pyr.view, s=_bound.p>=0&&v?_slotUnder(_bound.p,v.C):-1; if(s<0||!_refs.length)return [list,[]];
+  const G=TectonicCarve, key=[_pyr.ref?_pyr.ref.id:0,_bound.p,s].concat(_refs.filter(r=>r.w>0.85).map(r=>r.id)).join(), bare=[], rest=[]; let Qs=null;
+  for(const t of list){
+    if(t.bk!==key){
+      if(!Qs)Qs=_refs.filter(r=>r.w>0.85).map(r=>{const q=new THREE.Quaternion(); return _crustTurn(_bound.p,s,r.age,q)&&_crustTurn(_bound.p,s,age,_q1)?[r,q.multiply(_q1.invert())]:null;}).filter(x=>x);
+      let has=false; for(const [r,q] of Qs){ _tv.set(t.x,t.y,t.z).applyQuaternion(q); const nr=G.rows(t.L), y=Math.min(nr-1,Math.floor((Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5)*nr)), nc=G.cols(t.L,y), x=Math.min(nc-1,Math.floor(((Math.atan2(_tv.z,-_tv.x)/(2*Math.PI)+1)%1)*nc)); if(r.tiles.has(t.L+'_'+y+'_'+x)){has=true;break;} }
+      t.bk=key; t.bv=has;
+    }
+    (t.bv?rest:bare).push(t);
+  }
+  return [bare,rest];
 }
 /* The fourth plane: the real ground of 3.32, laid over the same window by the
    terrain shader itself (uCarveIn 3 to 5), which has the pieces on the atlas's
@@ -4643,6 +4762,25 @@ function drawWindow(rt,W,scissor,last){
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
+/* THE CLOUDS ON A LARGE SCREEN (3.41). On 17 million pixels the two cloud shells took 16 ms of the 19 a frame cost, on
+   every frame of a pan or a zoom, and left the card no time to make ground. Clouds have no edge finer than two pixels
+   of such a screen, so they are drawn at half its width and laid over the planet; and while the view rests, every
+   second frame, since the weather moves slowly. */
+const _air2={rt:null,q:null,key:'',n:0};
+function _cloudsApart(camera,W,H){
+  if(W*H<5e6||!(clouds.visible||mapClouds.visible||cloudShadow.visible))return false;
+  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  if(!_air2.rt||_air2.rt.width!==w||_air2.rt.height!==h){ if(_air2.rt)_air2.rt.dispose(); const t=_air2.rt=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false}), x=t.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; _air2.key=''; }
+  if(!_air2.q)_air2.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
+    fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);if(gl_FragColor.a<0.002)discard;}'}));
+  const e=[...camera.matrixWorld.elements,...camera.projectionMatrix.elements,...clouds.matrixWorld.elements,clouds.visible,mapClouds.visible,clouds.material.uniforms.uCloud.value,state.age].join(), ac=renderer.autoClear;
+  if(e!==_air2.key||++_air2.n%(_pyr.busy?4:2)===0){
+    _air2.key=e; const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); renderer.setClearColor(0,0); renderer.autoClear=true;
+    camera.layers.set(CLOUD_LAYER); renderer.setRenderTarget(_air2.rt); renderer.render(scene,camera); renderer.setClearColor(cc,ca);
+  }
+  renderer.setRenderTarget(null); renderer.autoClear=true; camera.layers.set(0); renderer.render(scene,camera);
+  _air2.q.material.uniforms.tex.value=_air2.rt.texture; renderer.autoClear=false; renderer.render(_air2.q,_groundQuadCam); renderer.autoClear=ac; camera.layers.enableAll(); return true;
+}
 function drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
   const cacheable=GROUND_ON&&(weather||fine)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
@@ -4651,8 +4789,7 @@ function drawScene(camera,weather){
   const g=cacheable?_groundTarget(W,H):null;
   if(!g){
     if(_ground){_ground.active=false;}
-    camera.layers.enableAll();
-    renderer.render(scene,camera);
+    if(!_cloudsApart(camera,W,H)){ camera.layers.enableAll(); renderer.render(scene,camera); }
     return false;
   }
   const sig=groundSig(), rt=g.rt;
@@ -4725,7 +4862,7 @@ function qualityGovernor(rawMs){
   // full minute of slideshow before the governor is even allowed to help.
   if(!_fSince)_fSince=performance.now();
   if(performance.now()-_fSince<8000)return;
-  _fEMA=_fEMA*0.95+rawMs*0.05;
+  _fEMA=_fEMA*0.95+Math.min(rawMs,150)*0.05;        // one long frame is a hitch, and not a slow machine (3.41): two of them took the whole picture down to three quarters of its sharpness for minutes
   if(state.quality!=='auto')return;
   if(_fEMA>95){_fGood=0;_fBad++;}
   else if(_fEMA<28){_fBad=0;_fGood++;}
@@ -5675,14 +5812,15 @@ function buildLegend(){
                         extraMB:Math.round(_extraBytes/1048576)};},
               carveInputs,
               /* The timeline in motion: which pictures stand for the age, the carried ground, and what is held. */
-              motion(){const p=_mo.pic,L=liteMat.uniforms,K=L.uCarK.value; return {s:[_surface.mode,p?A5(p.i)+'/'+A5(p.j)+(p.own?'':'!'):'-',L.uFull.value.x.toFixed(1)+L.uFull.value.y.toFixed(1),'p'+L.uPair.value.toFixed(1),'c'+K.x.toFixed(1)+K.y.toFixed(1)].join(' '),
-                minis:[MINIS.size,[...MINIS.values()].filter(m=>m.blob).length,[...MINIS.values()].filter(m=>m.tex).length],files:_miniFiles?Object.keys(_miniFiles).length:0,sheets:[...SHEETS.keys()].filter(sheetReady).map(A5),log:_mo.log,took:_mo.took,rolled:_mo.rolled,roll:_mo.roll&&[A5(_mo.roll.k),_mo.roll.L,!!_mo.roll.v],car:_mo.car.map(c=>c.age),mode:_surface.mode,tracks:!!DATA.platetrack.older,p:_bound.p<0?null:A5(_bound.p),slot:_mo.slot<0?null:A5(_mo.slot),K:K.toArray().map(x=>+x.toFixed(2)),q:L.uCarQ0.value.slice(0,24).map(q=>q.toArray().map(x=>+x.toFixed(3)).join())}; function A5(k){return DATA.timeline[k].age;} },
+              motion(){const p=_mo.pic,L=liteMat.uniforms; return {s:[_surface.mode,p?A5(p.i)+'/'+A5(p.j)+(p.own?'':'!'):'-',L.uFull.value.x.toFixed(1)+L.uFull.value.y.toFixed(1),'p'+L.uPair.value.toFixed(1)].join(' '),
+                minis:[MINIS.size,[...MINIS.values()].filter(m=>m.blob).length,[...MINIS.values()].filter(m=>m.tex).length],files:_miniFiles?Object.keys(_miniFiles).length:0,sheets:[...SHEETS.keys()].filter(sheetReady).map(A5),log:_mo.log,took:_mo.took,rolled:_mo.rolled,rollS:+_mo.rollS.toFixed(1),
+                refs:[...(_pyr.ref?[_pyr.ref]:[]),..._refs].map(r=>({age:r.age,k:r.k,n:r.tiles.size,w:r.w,mov:r.mov,done:r.done,it:r.it})),mode:_surface.mode,tracks:!!DATA.platetrack.older,p:_bound.p<0?null:A5(_bound.p)}; function A5(k){return DATA.timeline[k].age;} },
               /* The ground pyramid: what the view needs, what it has, and how the window stands. */
               pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--)for(const t of pyrLattice(l)){ const d=p.x*t.x+p.y*t.y+p.z*t.z; if(d<Math.cos(t.rad/1.15))continue;
                     const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
                     if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
-                return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,MB:Math.round(_pyr.bytes/1048576),
-                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_pyr.win?[_pyr.win.W,_pyr.win.H,+_pyr.win.km.toFixed(2)]:null};},
+                return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
+                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,

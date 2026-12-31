@@ -285,8 +285,8 @@ function wasm(){
   return _w;
 }
 /* The inputs as the card packs them, 4 floats a cell (uCarveIn 2.25 in the terrain shader), as carve() takes them, 8 floats a cell. */
-function unpack(q){
-  const o=new Float32Array(NN*8), h=NN*4;
+function unpack(q,o){
+  o=o||new Float32Array(NN*8); const h=NN*4;
   for(let i=0;i<h;i+=4){
     let a=q[i], k=Math.floor(a/32); o[i]=k/32; o[i+1]=(a-k*32)/31;
     a=q[i+1]; k=Math.floor(a/1024); o[h+i+2]=k*(8191/16383); o[h+i+3]=(a-k*1024)*(2.2/1023)-1.1;
@@ -305,24 +305,33 @@ function fast(level,row,col,inp,par){
    take 12, so that more than twice as many are at hand (3.38): the change in
    height to a quarter metre, the water to 1 part in 3,000, the way it runs. */
 const ROFF=[-N-1,-N,-N+1,-1,1,N-1,N,N+1];
-function keepPar(o){
-  const d=new Int16Array(NN), A=new Uint16Array(NN), r=new Uint8Array(NN), at=new Map(ROFF.map((v,k)=>[v,k]));
+function keepPar(o,to){
+  const d=to?to.d:new Int16Array(NN), A=to?to.A:new Uint16Array(NN), r=to?to.r:new Uint8Array(NN), at=new Map(ROFF.map((v,k)=>[v,k]));
   for(let i=0;i<NN;i++){ d[i]=Math.max(-32767,Math.min(32767,Math.round(o.d[i]*4))); A[i]=Math.min(65535,Math.round(Math.log2(1+Math.max(0,o.A[i]))*2048)); const k=at.get(o.rec[i]-i); r[i]=k===undefined?8:k; }
   return {d,A,r};
 }
-function readPar(p){
-  const d=new Float32Array(NN), A=new Float32Array(NN), rec=new Int32Array(NN);
+function readPar(p,to){
+  const d=to?to.d:new Float32Array(NN), A=to?to.A:new Float32Array(NN), rec=to?to.rec:new Int32Array(NN);
   for(let i=0;i<NN;i++){ d[i]=p.d[i]*0.25; A[i]=Math.pow(2,p.A[i]/2048)-1; const k=p.r[i]; rec[i]=k<8?i+ROFF[k]:i; }
   return {d,A,rec};
 }
+/* ONE PARCEL A TILE (3.41). A tile's inputs, its parent's ground, its own ground and its picture come to 3.4 MB. Made
+   anew for each of a few hundred tiles a second they had the browser clearing up after itself, and it stops the whole
+   page to do that: a third of a second to a second at a time, at any moment of a zoom. Now one buffer goes to the worker
+   with the inputs in it, comes back with the results in it, and is used again. */
+const SLAB={inp:0,par:NN*16,px:NN*21,size:NN*33};
+const slabPar=(b,o)=>({d:new Int16Array(b,o,NN),A:new Uint16Array(b,o+NN*2,NN),r:new Uint8Array(b,o+NN*4,NN)});
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
-  root.onmessage=e=>{ const q=e.data, t0=performance.now(); if(q.inp.length===NN*4)q.inp=unpack(q.inp); if(q.par&&q.par.r)q.par=readPar(q.par); let o=q.opt||q.slow?null:fast(q.level,q.row,q.col,q.inp,q.par);
-    if(!o){ const c=carve(q.level,q.row,q.col,q.inp,q.par,q.opt); o={px:pack(c),d:c.d,A:c.A,rec:c.rec}; }
-    if(q.level===LEVELS)root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px},[o.px.buffer]);
-    else{ const k=keepPar(o); root.postMessage({id:q.id,ms:performance.now()-t0,px:o.px,par:k},[o.px.buffer,k.d.buffer,k.A.buffer,k.r.buffer]); } };
+  root.onmessage=e=>{ const q=e.data, t0=performance.now(), b=q.slab, w=wasm(), top=q.level===LEVELS, inp=new Float32Array(b,SLAB.inp,NN*4), out=new Uint8Array(b,SLAB.px,NN*12);
+    if(w){ const m=w.memory.buffer, F=(p,n)=>new Float32Array(m,p,n);
+      unpack(inp,F(w.inp(),NN*8)); if(q.par)readPar(slabPar(b,SLAB.par),{d:F(w.pard(),NN),A:F(w.parA(),NN),rec:new Int32Array(m,w.parRec(),NN)});
+      w.carve(q.level,q.row,q.col,q.par?1:0);
+      out.set(new Uint8Array(w.memory.buffer,w.px(),NN*12)); if(!top){ const n=w.memory.buffer; keepPar({d:new Float32Array(n,w.d(),NN),A:new Float32Array(n,w.A(),NN),rec:new Int32Array(n,w.rec(),NN)},slabPar(b,SLAB.par)); } }
+    else{ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
+    root.postMessage({id:q.id,ms:performance.now()-t0,slab:b,par:!top},[b]); };
 }
-const api={pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={SLAB,pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);

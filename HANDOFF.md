@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -10,18 +10,27 @@ Paste this whole file as the first message of a new session.
 
 - Repo: `/Users/augustgweon/Tectonic Plate Model` (venv at `./venv/bin/python`; do NOT move it to `~/Desktop`)
 - Live: https://augustg97.github.io/tectonic-earth/ (GitHub Pages serves `main:/docs`)
-- **Read `README.md` first**: §2 working rules, §5.35 this round (crust in motion, the fitted drift, clouds, no squares), §5.34 the round before (the travelling ice edge, real ice, the ambient page), §5.33 the one before that (ice, tiles drawn together), §5.32 the one before that (compiled carving, looking ahead), §5.31 the one before that (sand, coasts, fresh water), §5.30 the one before that (mountains to scale, storm sizes), §5.29 the one before that (closer in), §5.28 the one before that (the timeline in motion, coasts, the sea floor), §5.27 the one before that (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
+- **Read `README.md` first**: §2 working rules, §5.36 this round (tiles straight to the screen, ages that keep their ground, valleys on plains), §5.35 the round before (crust in motion, the fitted drift, clouds, no squares), §5.34 the one before that (the travelling ice edge, real ice, the ambient page), §5.33 the one before that (ice, tiles drawn together), §5.32 the one before that (compiled carving, looking ahead), §5.31 the one before that (sand, coasts, fresh water), §5.30 the one before that (mountains to scale, storm sizes), §5.29 the one before that (closer in), §5.28 the one before that (the timeline in motion, coasts, the sea floor), §5.27 the one before that (the ground pyramid, real ground), §5.26 carved ground, §5.25 storms, §5.24 the round before that (rivers, clouds by climate, close tile, sea floor, polar rain, future), §5.23 ice, water, sun and cloud, §5.22 placeholder ground, §5.21 Cimmeria, §5.20 inland seas, §5.19 labels, §5.18 the round before (light, ground, sea, ice, rest), §5.17 fjords and rias, §5.16 the one before that (the waterline as a baked distance,
   shallow water by kind, the strand and the tidal fringe, lakes by kind), §5.15 the one before that (the
   sea's rainfall filled from the land, clouds that form and dissipate, the observed decks, trenches
   that bow), §5.14 the one before that (the Precambrian's own motion, weather, the shelf break, subduction trenches, the overlay's
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: crust in motion, whole skies over the poles, no squares (3.40, 2026-12-31)
+## The latest round: crisp ground at every distance (3.41, 2026-12-31)
+
+README §5.36, traps 7.125-7.127. Asks of August's: no gap when the globe is turned while time runs or just after, no fuzz in motion, no stall on a zoom, and land that looks detailed from far out.
+
+- New: `web/shaders/index__TVERT`, `index__TFRAG`, `index__FWFRAG`. Changed: `app.js` (the stack of pages, refs, `pyrWindow()`, `pumpRoll()`, `_bareFirst()`, `_cloudsApart()`), `carve.js` (one slab a tile), `FRAG` (valleys on plains, patchwork of deserts), `LFRAG`. No field changed, no sheet baked.
+- **Sheets are one look behind.** They hold the ground of 3.40; tiles cover them everywhere within a second or so. The flat map and the ambient page still show the sheets. The next bake brings both up.
+- **Known:** each new age needs its ground made again, 600 to 900 tiles in a close view, about 4 s; until then the older age's shows. The stack takes about 870 MB of graphics memory on a machine with twelve cores or more, 160 MB on a small one.
+- **Made in a cloud session** and measured in the Mac's browser pane (rig in the project's `tools-mac/rig.js`). `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
+
+## The round before: crust in motion, whole skies over the poles, no squares (3.40, 2026-12-31)
 
 README §5.35, traps 7.121-7.124. Asks of August's: the star at the poles, clouds that hug or avoid coasts, squares that lag in a pan, and land that moves, merges, crumples and parts naturally at any speed, close in too.
 
@@ -30,7 +39,7 @@ README §5.35, traps 7.121-7.124. Asks of August's: the star at the poles, cloud
 - **Known:** the drift still draws 5 to 12 % of land twice, mostly seas that come and go. The ambient page loads the height maps too now, about 400 KB an age, at 1024 wide.
 - **Made in a cloud session** and measured in the Mac's browser pane. `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
-## The round before: ice on the move, real ice, a sharp ambient page (3.39, 2026-12-31)
+## Earlier: ice on the move, real ice, a sharp ambient page (3.39, 2026-12-31)
 
 README §5.34, traps 7.118-7.120. Three asks of August's: ice that moves to the equator and back in playback, ice that looks real with cracks in proportion, and an ambient mode that is not blurry.
 
@@ -40,7 +49,7 @@ README §5.34, traps 7.118-7.120. Three asks of August's: ice that moves to the 
 - **Known:** the way the edge travels inside an interval is illustrative; the record gives the keyframes. A 4096 sheet is still wider than a pixel at the middle of a large screen in the ambient page.
 - **Made in a cloud session** and measured in the Mac's browser pane. `audit_biomes`, `audit_perf` and `audit_label_plate` did not run on it.
 
-## The round before that: ice, and ground that is there (3.38, 2026-12-31)
+## Earlier: ice, and ground that is there (3.38, 2026-12-31)
 
 README §5.33, traps 7.115-7.117. Two asks of August's: ice that looks real and is in proportion, and no visible lag on a zoom or a drag.
 

@@ -36,7 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.join(HERE, "..", "web")
 APP = os.path.join(WEB, "app.js")
 SOURCES = {"FRAG": "index__FRAG.frag.glsl", "LFRAG": "index__LFRAG.frag.glsl", "VERT": "index__VERT.vert.glsl",
-           "CFRAG": "index__CFRAG.frag.glsl", "GRFRAG": "index__GRFRAG.frag.glsl", "SKYFRAG": "index__SKYFRAG.frag.glsl", "MVFRAG": "index__MVFRAG.frag.glsl", "CVERT": "index__CVERT.vert.glsl",
+           "CFRAG": "index__CFRAG.frag.glsl", "GRFRAG": "index__GRFRAG.frag.glsl", "SKYFRAG": "index__SKYFRAG.frag.glsl", "MVFRAG": "index__MVFRAG.frag.glsl", "TFRAG": "index__TFRAG.frag.glsl", "FWFRAG": "index__FWFRAG.frag.glsl", "TVERT": "index__TVERT.vert.glsl", "CVERT": "index__CVERT.vert.glsl",
            # the time preview (the Atlas port, 2026-09-07): thumbnails of the sheets while a seek's fields load
            "PFRAG": "index__PFRAG.frag.glsl", "PVERT": "index__PVERT.vert.glsl",
            # the ambient page (2026-09-08): its globe and its cloud shell, cross-checked against ambient.html
