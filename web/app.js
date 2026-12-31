@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0403';
+const DATA_V='20261231-0433';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3883,11 +3883,11 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-335';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20261231-337';   // bump it with carve.js
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_BYTES=(_bigGpu?480:170)*1048576, PYR_PARS=_bigGpu?110:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_FADE=320;
+const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?170:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_FADE=320;
 const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
@@ -3961,7 +3961,7 @@ function pyrClear(lost){
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id); _pyr.jobs.delete(q.id); if(!t)return;
-    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par={d:q.d,A:q.A,rec:q.rec}; t.state=3; _pyr.cut++; };
+    t.px=t.L<PYR_TOP&&t.img?null:q.px; t.par=q.d?{d:q.d,A:q.A,rec:q.rec}:null; t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -3991,8 +3991,8 @@ function _pyrRead(t){
   _pyr.reads.push({t,b,s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}); gl.flush(); t.state=1; _pyr.flight++;
 }
 function _pyrHarvest(){
-  const T=TectonicCarve, n=T.N, gl=renderer.getContext();
-  while(_pyr.reads.length){
+  const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
+  while(_pyr.reads.length&&performance.now()-t0<4){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     if(!live){_pyr.pbos.push(q.b);_pyr.flight--;continue;}
@@ -4019,7 +4019,7 @@ function _pyrCut(t){
     if(!(pt.state===3&&(pt.par||pt.sea)))return _pyrCut(pt);
     if(pt.sea){t.sea=true;t.state=3;return 1;}
   }
-  if(_pyr.flight>=2*CARVE_WORKERS)return 0;
+  if(_pyr.flight>=3*CARVE_WORKERS)return 0;
   _pyrRead(t); return 2*T.N*T.N;
 }
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
@@ -4081,6 +4081,30 @@ function _pyrTrim(){
   }
   const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length>PYR_PARS+20)for(const t of ps.sort((a,b)=>(b.L-a.L)*1e9+a.used-b.used).slice(0,ps.length-PYR_PARS))t.par=null;
 }
+/* LOOKING AHEAD (3.37). A view takes a few hundred tiles, and even compiled the
+   workers cut a few hundred a second, so a tile asked for once it is in view
+   is always late. The ground is asked for where the view will be: _pyrAhead()
+   follows how fast the zoom and the middle of the view move and gives the box
+   half a second on, and how much closer it will be by then. While the view
+   rests, _pyrSpare() goes on to what the next move could show: a margin, the
+   middle at one and two levels finer, and a wide ring of the coarser levels. */
+const _ah={t:0,px:0,C:new THREE.Vector3(),z:0,V:new THREE.Vector3(),q:1,box:null}, _hv=new THREE.Vector3();
+function _pyrAhead(v,now){
+  const dt=(now-_ah.t)/1000;
+  if(dt>0.3||!_ah.px){_ah.z=0;_ah.V.set(0,0,0);}
+  else if(dt>0.001){ const k=1-Math.exp(-dt/0.09); _ah.z+=(Math.log(v.px/_ah.px)/dt-_ah.z)*k; _hv.copy(v.C).sub(_ah.C).multiplyScalar(1/dt); _ah.V.lerp(_hv,k); }
+  _ah.t=now; _ah.px=v.px; _ah.C.copy(v.C);
+  let q=Math.exp(_ah.z*0.55); if(_glide.zoom!==null)q=Math.min(q,1)*Math.max(q,1)*((_glide.zoom-1)/(state.zoom-1)); q=Math.max(0.2,Math.min(2.2,q)); if(Math.abs(q-1)<0.06)q=1;
+  const w=v.x1-v.x0, h=v.y1-v.y0, cap=(x,m)=>Math.abs(x)<0.02*m?0:Math.max(-0.8*m,Math.min(0.8*m,x)), sx=cap(_ah.V.dot(v.E)*0.6,w), sy=cap(_ah.V.dot(v.N)*0.6,h);
+  _ah.q=q; _ah.sx=sx; _ah.sy=sy; _ah.on=q!==1||sx!==0||sy!==0;
+  _ah.box={x0:v.x0*q+sx,x1:v.x1*q+sx,y0:v.y0*q+sy,y1:v.y1*q+sy}; return _ah;
+}
+function _pyrSpare(v,L,room){
+  const out=[], add=(l,g,n)=>{ if(l>=1&&l<=PYR_TOP&&out.length<room)for(const t of pyrIn(l,v,v,g).slice(0,n||9999))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
+  add(L,0.22); add(L+1,-0.25); add(L-1,0.5); add(L,0.5); add(L+2,-0.36); add(L-1,1.2); add(L-2,2.5);
+  if(L===1){ const C=v.C; for(const t of pyrLattice(1).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp)out.push(t); }
+  return out.slice(0,room);
+}
 /* After a frame: gather what the workers and the card have finished, and hand out the next work. */
 function pumpPyramid(rawMs){
   _pyr.busy=false;
@@ -4090,19 +4114,28 @@ function pumpPyramid(rawMs){
   const v=_pyr.view; if(!v)return;
   if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(6e6,_pyr.px*1.12);
   _pyrHarvest();
-  const L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=performance.now()-(loop._sigAt||0)>400; _pyr.mark=_pyr.clock+1;
-  const want=[]; for(let l=1;l<=L;l++)want.push(...pyrIn(l,v,v,0)); _pyr.need=want.length; _pyr.level=L;
-  if(rest){ want.push(...pyrIn(L,v,v,0.22).filter(q=>!want.includes(q))); if(L<PYR_TOP)want.push(...pyrIn(L+1,v,v,-0.3).slice(0,24)); }
-  /* Wide views: the rest of the planet too, nearest first, so a turn of the
-     globe meets finished ground. As much of it as three quarters of the memory holds. */
-  if(L===1&&_pyr.bytes<PYR_BYTES*0.75){ const C=v.C, seen=new Set(want); want.push(...pyrLattice(1).filter(q=>!seen.has(q)).sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z)); }
-  let room=_pyr.px, left=0, n=0, first=0, rough=0;
+  const now=performance.now(), L=pyrLevel(v.px), res=pyrRes(L,v.px), rest=now-(loop._sigAt||0)>400, A=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
+  const sig=[_pyr.key,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,A.on].join();
+  let want=_pyr.want;
+  if(sig!==_pyr.sig||A.on){
+    _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=[]; for(let l=1;l<=L;l++)for(const t of pyrIn(l,v,v,0)){t.nd=st;need.push(t);} _pyr.need=need.length;
+    if(A.on){
+      /* first the coarsest level under all of it, then what will still be in view, each level from the middle of that view */
+      want=[]; const La=Math.max(1,pyrLevel(v.px*A.q)), put=t=>{ if(t.sp!==st){t.sp=st;want.push(t);} }, X=A.sx||0, Y=A.sy||0;
+      const mid=(T)=>T.map(t=>{const x=t.x*v.E.x+t.y*v.E.y+t.z*v.E.z-X, y=t.x*v.N.x+t.y*v.N.y+t.z*v.N.z-Y; return [x*x+y*y,t];}).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
+      for(const t of need)if(t.L===1)put(t);
+      for(let l=1;l<=Math.max(L,La);l++){ mid(l<=La?pyrIn(l,v,A.box,0):[]).forEach(put); if(A.q>0.8)mid(need.filter(t=>t.L===l)).forEach(put); }
+      need.forEach(put);
+    }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(PYR_BYTES*0.82/(_pyr.each||5.5e5))-need.length))):need;
+    _pyr.want=want;
+  }
+  let room=_pyr.px, left=0, n=0, first=0, rough=0; const st=_pyr.stamp;
   for(const q of want){
-    const k=_pyrStep(q,q.L===L?res:1); n++; if(k<0)continue; left++; if(n<=_pyr.need){first++; if(q.L<L)rough++;}
+    const nd=q.nd===st, k=_pyrStep(q,nd&&q.L===L?res:1); n++; if(k<0)continue; left++; if(nd){first++; if(q.L<L)rough++;}
     if(k>0){room-=k; if(room<=0)break;}
   }
-  if(n<want.length&&want[n].L<L&&n<_pyr.need)rough++;      // stopped short of them
-  _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=performance.now(); if(!first&&_pyr.t0){_pyr.ms=performance.now()-_pyr.t0;_pyr.t0=0;}
+  for(;n<want.length;n++)if(want[n].nd===st){ const t=_pyr.tiles.get(want[n].id); if(!t||!t.img){first++; if(want[n].L<L)rough++;} }      // stopped short of them
+  _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=now; if(!first&&_pyr.t0){_pyr.ms=now-_pyr.t0;_pyr.t0=0;}
   _pyr.busy=left>0||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   _pyrTrim();
 }
