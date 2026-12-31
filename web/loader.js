@@ -107,7 +107,12 @@
       for (let attempt = 0; attempt < 2; attempt++) {
         if (job.cancelled) throw this.cancelled();
         job.controller = new AbortController();
-        const timeout = setTimeout(() => job.controller.abort(), 15000);
+        /* Fifteen seconds without a byte, not fifteen for the whole file
+           (3.41.1): on a slow line a lake map or a world sheet took longer
+           than that, was thrown away near its end, and was asked for again. */
+        let timeout = 0;
+        const wait = () => { clearTimeout(timeout); timeout = setTimeout(() => job.controller.abort(), 15000); };
+        wait();
         const t0 = (typeof performance !== 'undefined' ? performance : Date).now();
         try {
           const response = await this.fetcher(job.url, {
@@ -119,7 +124,12 @@
             e.status = response.status;
             throw e;
           }
-          const blob = await response.blob();
+          let blob;
+          if (response.body && response.body.getReader) {
+            const reader = response.body.getReader(), parts = [];
+            for (;;) { const {done, value} = await reader.read(); if (done) break; parts.push(value); wait(); }
+            blob = new Blob(parts, {type: (response.headers && response.headers.get('content-type')) || ''});
+          } else blob = await response.blob();
           const ms = (typeof performance !== 'undefined' ? performance : Date).now() - t0;
           this.stats.fetched++;
           this.stats.bytes += blob.size;

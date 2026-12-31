@@ -2,6 +2,28 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.41.1",
+   "date": "31 December 2026",
+   "title": "Full detail on every Mac",
+   "summary": "Close ground arrives as fast in browsers that hide what the machine can do, and is no longer started over while an age loads.",
+   "sections": [
+    {
+     "name": "Loading",
+     "items": [
+      "Some browsers report only two processor cores to protect your privacy, and the page then worked at a fraction of its speed. It now measures the machine itself.",
+      "Close ground is made once for each age. Files that arrived late used to throw away what was already done.",
+      "On a slow connection, the age you are looking at loads first and large files are no longer given up half way."
+     ]
+    },
+    {
+     "name": "Speed report",
+     "items": [
+      "Add ?perf=1 to the address for a small readout of speed, machine and loading. Click it to copy."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.41",
    "date": "31 December 2026",
    "title": "Crisp at every distance",
