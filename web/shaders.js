@@ -3440,7 +3440,7 @@ void main(){
        light, and from far out every lowland was a smooth wash. Small slopes are lifted,
        large ones left alone, and by stretches, since dissected country and level
        country lie side by side. */
-    { vec3 rq=matDir(sdir); gc*=1.0+1.3*smoothstep(0.42,0.70,0.62*seamNoise(rq,17.0,21.0)+0.38*seamNoise(rq,52.0,5.0))/(1.0+dot(gc,gc)/0.022); }
+    { vec3 rq=matDir(sdir); gc*=1.0+1.1*smoothstep(0.45,0.72,0.62*seamNoise(rq,17.0,21.0)+0.38*seamNoise(rq,52.0,5.0))/(1.0+dot(gc,gc)/0.022); }
     gEroE=-gc.x*300.0; gEroN=-gc.y*300.0; gEroOwn=gCv; gCvB=gCv*mix(0.35,1.0,smoothstep(0.0,0.67,fk));
   }
   if(z>=wl && uEroK.x>0.0 && gCv<0.98){
@@ -6648,13 +6648,14 @@ void main(){
     /* THE SAME IN TONE (3.41). How far a place stands above or below its surroundings,
        against ITS country's relief, ten metres on a plain counting as a hundred in the
        hills: green threads up every hollow where it rains, pale washes between darker
-       flats where it does not. Under the wettest sky the canopy hides most of it. Then
+       flats where it does not. Under the wettest sky the canopy hides most of it, and
+       it comes by stretches: laid everywhere it read as cracked glaze. Then
        the desert's own patchwork, dark stone against pale gravel with an edge between. */
     { float qn=(gCv2.g*255.0-127.5)/127.5, tn=qn/(0.13+abs(qn)), wf=(1.0-dry)*uVeg; vec3 rq=matDir(sdir);
       float pn=0.62*seamNoise(rq,17.0,21.0)+0.38*seamNoise(rq,52.0,5.0);
-      float am=mix(mix(0.08,1.0,smoothstep(0.42,0.70,pn)), mix(0.35,1.15,smoothstep(0.30,0.68,pn)), wf)*mix(1.0,0.55,smoothstep(0.45,0.80,Rf));
-      col*=1.0+k*tn*am*mix(-0.11,0.15,wf);
-      col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.5);
+      float am=mix(0.06,1.0,smoothstep(mix(0.42,0.44,wf),0.70,pn))*mix(1.0,0.55,smoothstep(0.45,0.80,Rf));
+      col*=1.0+k*tn*am*mix(-0.11,0.095,wf);
+      col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.42);
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
       col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85); }
