@@ -248,7 +248,7 @@ input[type=range].mini::-moz-range-thumb{width:12px;height:12px;border:none;bord
 /* THE HEAD OF A CARD (3.37): its name and the x, which stay at the top while the
    rest scrolls under them. --cp is the card's own padding: the head carries it
    at the top and the sides, so it reaches the edges and nothing shows above. */
-#info{--cp:15px} #about,#updatelog{--cp:20px} #info,#about,#updatelog{padding-top:0}
+#info{--cp:15px} #about,#updatelog{--cp:20px} #info,#about,#updatelog{padding-top:0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
 .cardhead{position:sticky;top:0;z-index:3;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;
   margin:0 calc(-1*var(--cp));padding:var(--cp) var(--cp) 10px;background:linear-gradient(rgba(17,21,28,.985) calc(100% - 9px),rgba(17,21,28,0))}
 .cardx{flex:none;width:30px;height:30px;margin:-7px -9px -7px 0;padding:0;border:0;border-radius:50%;background:none;color:var(--dim2);font-family:inherit;font-size:18px;line-height:30px;text-align:center;cursor:pointer}
