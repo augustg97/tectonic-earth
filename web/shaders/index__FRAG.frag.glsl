@@ -6746,7 +6746,7 @@ void main(){
       float rcV=vnoise3(rm*150.0+61.0), rcN=vnoise3(rm*620.0+23.0), rcF=vnoise3(rm*1900.0+37.0);
       float rcW=mix(3.0,27.0,smoothstep(0.9,2.7,mapS))*mix(1.0,1.35,(1.0-uVeg));
       float rcE=mapD+(rcV-0.5)*12.0*smoothstep(1.2,2.6,mapS)+(rcN-0.5)*4.0;
-      float rcP=(1.0-smoothstep(rcW*0.60,rcW,rcE+(rcF-0.5)*3.0))*(1.0-smoothstep(12.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
+      float rcP=(1.0-smoothstep(rcW*0.60,rcW,rcE+(rcF-0.5)*3.0))*(1.0-smoothstep(19.0,27.5,mapD))*(1.0-smoothstep(12.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
                *(1.0-landIce)*smoothstep(0.2,3.0,gShoreSd)*smoothstep(-12.0,-2.0,T)*gCv;
       if(rcP>0.01){
         float rcL=clamp(shade,0.70,1.20), rcQ=1.0-smoothstep(0.35,1.4,gPxKm), rcY=mix(rcF,rcN,0.35);
@@ -6773,7 +6773,7 @@ void main(){
         }
       }
       /* Tidal creeks. */
-      float rcZ=smoothstep(24.0,7.0,z-wl)*smoothstep(1.2,2.2,mapS)*smoothstep(31.0,14.0,gShoreSd)*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(0.06,0.16,rugC));
+      float rcZ=smoothstep(24.0,7.0,z-wl)*smoothstep(1.2,2.2,mapS)*smoothstep(31.0,14.0,gShoreSd)*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(17.0,27.5,mapD));
       if(rcZ>0.02 && gShoreSd<900.0){
         float rcK=mix(0.052,0.008,smoothstep(1.0,24.0,gShoreSd)), c1=abs(vnoise3(rm*760.0+vec3(3.0,41.0,9.0))-0.5), c2=abs(vnoise3(rm*1650.0+vec3(13.0,2.0,57.0))-0.5), aa=0.16*gPxKm;
         float rcI=max(1.0-smoothstep(rcK,rcK+0.02+aa,c1), 0.8*(1.0-smoothstep(rcK*0.8,rcK*0.8+0.03+2.0*aa,c2)))*(1.0-0.6*smoothstep(0.8,3.0,gPxKm));
