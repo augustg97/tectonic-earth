@@ -385,7 +385,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2123';
+const DATA_V='20261231-2125';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4021,11 +4021,13 @@ function pyrLost(){
 /* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
 const _prof={}; function _pt(k,ms){const p=_prof[k]||(_prof[k]=[0,0,0]); p[0]++; p[1]+=(ms-p[1])/Math.min(p[0],60); if(ms>p[2])p[2]=ms;}
 /* Buffers that go round (3.41): the parcels between the page and the workers, and the parents' ground. */
-const _slabs=[], _pars=[];
-/* A parcel is 3.4 MB. Every one ever made used to be kept for the next tile, and when drawing fell behind the cutting
-   there were 340 of them: more than a gigabyte, for as long as the page was open (3.42.1). */
-function _slabBack(b){ if(_slabs.length<2*_workers)_slabs.push(b); }
-function _pxDrop(t){ if(t.slab){_slabBack(t.slab);t.slab=null;} t.px=null; }
+const _slabs=[], _pars=[], _pxs=[];
+/* A parcel is 3.4 MB. A tile that was cut kept its whole parcel until it was drawn, and every parcel ever made was kept
+   for the next: when drawing fell behind the cutting there were 340 of them, more than a gigabyte, for as long as the page
+   was open. Now the tile keeps the 1.2 MB it will be drawn from, the parcel goes straight back, and both stores have a
+   limit (3.42.1). */
+function _slabBack(b){ if(_slabs.length<3*_workers)_slabs.push(b); }
+function _pxDrop(t){ if(t.px&&t.px!==_flatPx&&_pxs.length<120)_pxs.push(t.px); t.px=null; }
 function _parDrop(t){ if(t.par){ if(_pars.length<60)_pars.push(t.par); t.par=null; } }
 /* HOW MANY WORKERS PAY (3.41.1). A report of eight cores or fewer may be a browser's cap, so the cores are counted by
    work: one worker does a fixed sum alone, then twelve do it at once, each timing itself. Twelve that are each as fast as
@@ -4043,7 +4045,7 @@ function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
-    _pxDrop(t); if(t.img&&!t.deep)_slabBack(q.slab); else{ t.slab=q.slab; t.px=new Uint8Array(q.slab,B.px,NN*12); } t.state=3; _pyr.cut++; };
+    _pxDrop(t); if(t.img&&!t.deep)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
   w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
   return w;
 }
@@ -4248,12 +4250,16 @@ function motionStep(f){
 let _sky=null;
 function skyStep(cu){
   const U=mat.uniforms, id=x=>x.value?x.value.id:-1, key=[id(U.elevA),id(U.elevB),id(U.rainA),id(U.rainB),Math.round(U.mixf.value*100)].join();
-  if(_sky&&_sky.key===key)return;
+  const now=performance.now(), dt=_sky?Math.min(200,now-_sky.at):0;
+  if(_sky){ _sky.at=now; if(_sky.key===key&&_sky.gap<0.004)return; }
   if(!_sky){ const rt=()=>{const r=new THREE.WebGLRenderTarget(512,256,{type:THREE.HalfFloatType,depthBuffer:false,stencilBuffer:false}),x=r.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.wrapS=THREE.RepeatWrapping; x.colorSpace=THREE.NoColorSpace; return r;};
-    _sky={a:rt(),b:rt(),m:new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.SKYFRAG,uniforms:{elevA:U.elevA,elevB:U.elevB,rainA:U.rainA,rainB:U.rainB,mixf:U.mixf,sky:{value:null},uPass:{value:0}}})}; }
-  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, u=_sky.m.uniforms; renderer.autoClear=false; _sky.key=key;
-  u.sky.value=null; u.uPass.value=0; _flat(_sky.m,_sky.a,0,0,512,256); u.sky.value=_sky.a.texture; u.uPass.value=1; _flat(_sky.m,_sky.b,0,0,512,256);
-  renderer.setRenderTarget(prev); renderer.autoClear=ac; cu.uSky.value=_sky.b.texture;
+    _sky={a:rt(),b:rt(),c:rt(),d:rt(),at:now,gap:0,m:new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.SKYFRAG,uniforms:{elevA:U.elevA,elevB:U.elevB,rainA:U.rainA,rainB:U.rainB,mixf:U.mixf,sky:{value:null},was:{value:null},uK:{value:1},uPass:{value:0}}})}; }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, u=_sky.m.uniforms; renderer.autoClear=false;
+  if(_sky.key!==key){ _sky.gap=_sky.key?1:0; _sky.key=key; u.was.value=u.sky.value=null; u.uPass.value=0; _flat(_sky.m,_sky.a,0,0,512,256); u.sky.value=_sky.a.texture; u.uPass.value=1; _flat(_sky.m,_sky.b,0,0,512,256); }
+  /* THE SKY FOLLOWS (3.42.1). When another age's maps came in, the clouds were rearranged from one frame to the next, and
+     to hide it they were thinned to under half and brought back: that was the flicker. They pass over to it in about half a second now. */
+  const k=_sky.gap>0?1-Math.exp(-dt/260):1; _sky.gap*=1-k; [_sky.c,_sky.d]=[_sky.d,_sky.c]; u.sky.value=_sky.b.texture; u.was.value=_sky.d.texture; u.uK.value=k; u.uPass.value=2; _flat(_sky.m,_sky.c,0,0,512,256); u.sky.value=u.was.value=null;
+  renderer.setRenderTarget(prev); renderer.autoClear=ac; cu.uSky.value=_sky.c.texture;
 }
 let _copyMat=null,_flatScene=null,_flatQuad=null,_flatCam=null;
 function _flat(m,rt,x,y,w,h){          // one quad of material m over a part of rt
@@ -4917,7 +4923,10 @@ function drawWindow(rt,W,scissor,last){
    of such a screen, so they are drawn at half its width and laid over the planet; and while the view rests, every
    second frame, since the weather moves slowly. */
 const _air2={rt:null,q:null,key:'',n:0};
-function _cloudsApart(camera,W,H){
+/* ONE WAY TO DRAW THEM (3.42.1). While the view moved they were drawn at half width, and full width again the moment it
+   rested: at each start and stop of a drag every cloud changed its grain. _cloudsApart() now lays them over the kept
+   ground too. */
+function _cloudsApart(camera,W,H,kept){
   if(W*H<5e6||!(clouds.visible||mapClouds.visible||cloudShadow.visible))return false;
   const w=Math.ceil(W/2), h=Math.ceil(H/2);
   if(!_air2.rt||_air2.rt.width!==w||_air2.rt.height!==h){ if(_air2.rt)_air2.rt.dispose(); const t=_air2.rt=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false}), x=t.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; _air2.key=''; }
@@ -4928,7 +4937,7 @@ function _cloudsApart(camera,W,H){
     _air2.key=e; const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); renderer.setClearColor(0,0); renderer.autoClear=true;
     camera.layers.set(CLOUD_LAYER); renderer.setRenderTarget(_air2.rt); renderer.render(scene,camera); renderer.setClearColor(cc,ca);
   }
-  renderer.setRenderTarget(null); renderer.autoClear=true; camera.layers.set(0); renderer.render(scene,camera);
+  renderer.setRenderTarget(null); if(!kept){ renderer.autoClear=true; camera.layers.set(0); renderer.render(scene,camera); }
   _air2.q.material.uniforms.tex.value=_air2.rt.texture; renderer.autoClear=false; renderer.render(_air2.q,_groundQuadCam); renderer.autoClear=ac; camera.layers.enableAll(); return true;
 }
 function drawScene(camera,weather){
@@ -4969,11 +4978,11 @@ function drawScene(camera,weather){
   renderer.setRenderTarget(null);
   _groundQuad.material.uniforms.tex.value=rt.texture;
   renderer.render(_groundQuad,_groundQuadCam);
-  camera.layers.set(CLOUD_LAYER);
-  renderer.autoClear=false;
-  renderer.render(scene,camera);
-  renderer.autoClear=true;
-  camera.layers.enableAll();
+  if(!_cloudsApart(camera,W,H,true)){ camera.layers.set(CLOUD_LAYER);
+    renderer.autoClear=false;
+    renderer.render(scene,camera);
+    renderer.autoClear=true;
+    camera.layers.enableAll(); }
   g.active=true;
   return true;
 }
@@ -5246,10 +5255,9 @@ function loop(now,force){
      does not need the requested pair, only SOME pair for its land and rain
      (uRainReady says whether the rain matches), so it stays once any pair is
      bound, and leaves as smoothly as it arrives when it does go. */
-  /* A FAST DRAG KEEPS ITS CLOUDS (3.33): thinned to under half while the land
-     under them is another age's, so that their new arrangement does not jump. */
+  /* A FAST DRAG KEEPS ITS CLOUDS (3.33), and at their full strength (3.42.1): skyStep() carries them over to the new land. */
   const cloudsMay=TectonicPolicy.cloudsVisible(state)&&_bound.eA>=0, cloudsFull=_surface.mode==='full', cloudsWanted=cloudsMay&&(cloudsFull||!!_mo.pic&&loop._cloudFade>0);
-  const cloudGoal=!cloudsWanted?0:cloudsFull?1:0.45, cf0=loop._cloudFade||0, cfd=Math.min(rawMs,100);
+  const cloudGoal=cloudsWanted?1:0, cf0=loop._cloudFade||0, cfd=Math.min(rawMs,100);
   if(cloudsWanted){loadCloudImage();loadStorms();}
   const cu=clouds.material.uniforms;
   if(_stormTex&&cu.uStormN.value.y<1)cu.uStormN.value.y=Math.min(1,cu.uStormN.value.y+Math.min(rawMs,100)/2500);

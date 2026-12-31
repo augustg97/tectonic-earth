@@ -8386,9 +8386,10 @@ SKYFRAG:`precision highp float;
    over some hundreds of kilometres, and the clouds read only that.
    uPass 0, from the pair's heights and rain: x land, y rain weighted by land,
    z the cold-water deck's place off a west-facing shore, w height (km).
-   uPass 1, that spread out: x and y by about 300 km, z by 250, w by 90. */
-uniform sampler2D elevA, elevB, rainA, rainB, sky;
-uniform float mixf, uPass;
+   uPass 1, that spread out: x and y by about 300 km, z by 250, w by 90.
+   uPass 2, the last sky a step on its way to the new one (3.42.1). */
+uniform sampler2D elevA, elevB, rainA, rainB, sky, was;
+uniform float mixf, uPass, uK;
 varying vec2 vUv;
 const float PI=3.14159265359;
 float hAt(vec2 q){
@@ -8399,6 +8400,7 @@ float hAt(vec2 q){
 }
 float slope(vec2 q){ return smoothstep(-2500.0,300.0,hAt(q)); }
 void main(){
+  if(uPass>1.5){ gl_FragColor=mix(texture2D(was,vUv),texture2D(sky,vUv),uK); return; }
   float lat=(vUv.y-0.5)*PI, cs=1.0/max(0.10,cos(lat));
   if(uPass<0.5){
     float h=hAt(vUv), land=smoothstep(-80.0,160.0,h);
