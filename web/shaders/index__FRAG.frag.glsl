@@ -86,10 +86,11 @@ uniform vec2 uIceMap;    // 1 where keyframe i / j has its ice band; with neithe
 float iceTap(sampler2D t, vec2 uv, float k){
   return (texture2D(t, vec2(uv.x, 0.5+0.25*(k+clamp(uv.y,0.5/512.0,1.0-0.5/512.0)))).r*255.0-128.0)*0.1;
 }
+uniform float uIceM;
 /*@icefront*/
 float iceAt(vec2 ua, vec2 ub, float k, float m){
   float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
-  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m) : a;
+  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m, uIceM) : a;
 }
 uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* TODAY'S MOUNTAIN GLACIERS ARE SURVEYED (3.38). In today's ice map blue less red
@@ -4735,12 +4736,15 @@ void main(){
          wide: from far off the pack is one white, and the drawn network of 3.38 stood
          three to five times too wide. Close in the cracks and floes are the
          satellite's own (GRFRAG, iceTiles). */
-      vec3 pic=gCvG*gCvG*3.0; float picL=dot(pic,vec3(0.30,0.59,0.11)), pI=smoothstep(0.34,0.70,picL);
+      vec3 pic=gCvG*gCvG*3.0; float picL=dot(pic,vec3(0.30,0.59,0.11));
       gIceK=-1.0-solid;
       float floes=0.0;
       if(nearF>0.01 && solid<0.99) floes=smoothstep(0.42,0.62,0.55*vnoise3(ql*1250.0)+0.45*vnoise3(ql*3100.0+7.0))*(1.0-solid)*nearF;   // brash a few km across, only in the loose belt
       sa=mix(loose*(1.0-0.45*floes*(1.0-gPl)), 0.985, solid);
-      sa*=mix(1.0, pI, gPl);
+      { // the pieces' floes: all of them in the closed pack, only the whitest at the edge of the open sea, and shut fields among the loose
+        float shut=smoothstep(0.46,0.62,0.6*fbm3(sdir*30.0+71.0)+0.4*fbm3(sdir*95.0+17.0))*smoothstep(0.35,0.8,conc)*(1.0-solid);
+        float low=mix(mix(0.90,0.30,smoothstep(0.05,0.75,loose)),0.30,solid), pI=smoothstep(low,low+0.16,picL+0.03);
+        sa=mix(sa, mix(max(sa,smoothstep(0.02,0.25,loose)*0.98)*pI, sa, 0.80*shut), gPl); pic=max(pic,vec3(0.80*shut)); }
       sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
@@ -6414,7 +6418,7 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
-  if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball));
+  if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per

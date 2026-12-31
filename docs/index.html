@@ -1408,20 +1408,23 @@ uniform vec2 uIceMap;    // 1 where keyframe i / j has its ice band; with neithe
 float iceTap(sampler2D t, vec2 uv, float k){
   return (texture2D(t, vec2(uv.x, 0.5+0.25*(k+clamp(uv.y,0.5/512.0,1.0-0.5/512.0)))).r*255.0-128.0)*0.1;
 }
+uniform float uIceM;
 /* THE ICE EDGE TRAVELS (3.39). a and b are the ice maps of two ages, over 0 where
    there is ice. Where one age has ice and the other none, the place freezes at the
    moment its own cold calls for it, so the edge runs from the poles toward the
    equator and back; the maps keep how cold each place is, far past the edge
-   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
-   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
-float iceMix(float a, float b, float m){
-  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
-  return mix(a,b,m);
+   (ice_field.py, tile()). An ice-free place counts for less than an icy one, and
+   mi is the share m of the interval bent so that the edge covers ground evenly
+   (icefront.json, build_icefront.py). FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m, float mi){
+  float lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo));
+  float k=mix(1.0,0.45,smoothstep(0.0,2.0,hi)); a*=a<0.0?k:1.0; b*=b<0.0?k:1.0;
+  return mix(a,b,mix(m,mi,e));
 }
 
 float iceAt(vec2 ua, vec2 ub, float k, float m){
   float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
-  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m) : a;
+  return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m, uIceM) : a;
 }
 uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* TODAY'S MOUNTAIN GLACIERS ARE SURVEYED (3.38). In today's ice map blue less red
@@ -6148,12 +6151,15 @@ void main(){
          wide: from far off the pack is one white, and the drawn network of 3.38 stood
          three to five times too wide. Close in the cracks and floes are the
          satellite's own (GRFRAG, iceTiles). */
-      vec3 pic=gCvG*gCvG*3.0; float picL=dot(pic,vec3(0.30,0.59,0.11)), pI=smoothstep(0.34,0.70,picL);
+      vec3 pic=gCvG*gCvG*3.0; float picL=dot(pic,vec3(0.30,0.59,0.11));
       gIceK=-1.0-solid;
       float floes=0.0;
       if(nearF>0.01 && solid<0.99) floes=smoothstep(0.42,0.62,0.55*vnoise3(ql*1250.0)+0.45*vnoise3(ql*3100.0+7.0))*(1.0-solid)*nearF;   // brash a few km across, only in the loose belt
       sa=mix(loose*(1.0-0.45*floes*(1.0-gPl)), 0.985, solid);
-      sa*=mix(1.0, pI, gPl);
+      { // the pieces' floes: all of them in the closed pack, only the whitest at the edge of the open sea, and shut fields among the loose
+        float shut=smoothstep(0.46,0.62,0.6*fbm3(sdir*30.0+71.0)+0.4*fbm3(sdir*95.0+17.0))*smoothstep(0.35,0.8,conc)*(1.0-solid);
+        float low=mix(mix(0.90,0.30,smoothstep(0.05,0.75,loose)),0.30,solid), pI=smoothstep(low,low+0.16,picL+0.03);
+        sa=mix(sa, mix(max(sa,smoothstep(0.02,0.25,loose)*0.98)*pI, sa, 0.80*shut), gPl); pic=max(pic,vec3(0.80*shut)); }
       sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
       float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
@@ -7827,7 +7833,7 @@ void main(){
        2.0 / 0.90      0.0897   0.1080         97.2 */
   float shd=shade;
   if(z<wl) shd=mix(clamp(0.90+(shade-0.90)*2.00,0.05,1.5), 0.56+0.68*min(hs,0.90), sa_g);   // ice at sea is lit as ice on land is (3.38)
-  if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball));
+  if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per
@@ -8494,16 +8500,18 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
    there is ice. Where one age has ice and the other none, the place freezes at the
    moment its own cold calls for it, so the edge runs from the poles toward the
    equator and back; the maps keep how cold each place is, far past the edge
-   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
-   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
-float iceMix(float a, float b, float m){
-  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
-  return mix(a,b,m);
+   (ice_field.py, tile()). An ice-free place counts for less than an icy one, and
+   mi is the share m of the interval bent so that the edge covers ground evenly
+   (icefront.json, build_icefront.py). FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m, float mi){
+  float lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo));
+  float k=mix(1.0,0.45,smoothstep(0.0,2.0,hi)); a*=a<0.0?k:1.0; b*=b<0.0?k:1.0;
+  return mix(a,b,mix(m,mi,e));
 }
 
 /* The share of the later picture here, m where neither age or both have ice (build/build_icefront.py):
    iceTex holds every age's map, 16 by 16 cells of 256 x 128, uIceN the pair's two places in it. */
-uniform sampler2D iceTex; uniform vec2 uIceN;
+uniform sampler2D iceTex; uniform vec2 uIceN; uniform float uIceM;
 float iceMap(float n, vec2 q){
   float r=floor((n+0.5)/16.0), c=n-16.0*r;
   return (texture2D(iceTex,vec2((c*256.0+1.0+fract(q.x)*254.0)/4096.0,(15.0-r+clamp(q.y,0.004,0.996))/16.0)).r*255.0-128.0)*0.1;
@@ -8513,11 +8521,11 @@ float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.
   return s-0.5; }
 float iceShare(vec2 q, float m){
   if(uIceN.x<0.0||m<0.002||m>0.998) return m;
-  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q); if(a*b>=0.0) return m;
-  float lo=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
-  float F=iceMix(a,b,m)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
-  float s=smoothstep(-0.22,0.22,b>0.0?F:-F);
-  return mix(m,s,smoothstep(0.15,1.0,min(abs(a),abs(b))));
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
+  float ln=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(ln),sin(la),cos(la)*sin(ln));
+  float F=iceMix(a,b,m,uIceM)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
+  float s=smoothstep(-0.22,0.22,b>a?F:-F); s=mix(b>a?0.0:1.0,s,b>a?smoothstep(0.0,0.06,m):smoothstep(0.0,0.06,1.0-m)); s=mix(b>a?1.0:0.0,s,b>a?smoothstep(0.0,0.06,1.0-m):smoothstep(0.0,0.06,m));
+  return mix(m,s,e);
 }
 
 const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
@@ -9683,16 +9691,18 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
    there is ice. Where one age has ice and the other none, the place freezes at the
    moment its own cold calls for it, so the edge runs from the poles toward the
    equator and back; the maps keep how cold each place is, far past the edge
-   (ice_field.py, tile()). An ice-free place counts for less, or the edge would wait
-   for the last part of the interval. FRAG, LFRAG and the ambient globe share this. */
-float iceMix(float a, float b, float m){
-  a*=mix(1.0,0.45,smoothstep(0.0,2.0,b)*step(a,0.0)); b*=mix(1.0,0.45,smoothstep(0.0,2.0,a)*step(b,0.0));
-  return mix(a,b,m);
+   (ice_field.py, tile()). An ice-free place counts for less than an icy one, and
+   mi is the share m of the interval bent so that the edge covers ground evenly
+   (icefront.json, build_icefront.py). FRAG, LFRAG and the ambient globe share this. */
+float iceMix(float a, float b, float m, float mi){
+  float lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo));
+  float k=mix(1.0,0.45,smoothstep(0.0,2.0,hi)); a*=a<0.0?k:1.0; b*=b<0.0?k:1.0;
+  return mix(a,b,mix(m,mi,e));
 }
 
 /* The share of the later picture here, m where neither age or both have ice (build/build_icefront.py):
    iceTex holds every age's map, 16 by 16 cells of 256 x 128, uIceN the pair's two places in it. */
-uniform sampler2D iceTex; uniform vec2 uIceN;
+uniform sampler2D iceTex; uniform vec2 uIceN; uniform float uIceM;
 float iceMap(float n, vec2 q){
   float r=floor((n+0.5)/16.0), c=n-16.0*r;
   return (texture2D(iceTex,vec2((c*256.0+1.0+fract(q.x)*254.0)/4096.0,(15.0-r+clamp(q.y,0.004,0.996))/16.0)).r*255.0-128.0)*0.1;
@@ -9702,11 +9712,11 @@ float iceRag(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f); float s=0.
   return s-0.5; }
 float iceShare(vec2 q, float m){
   if(uIceN.x<0.0||m<0.002||m>0.998) return m;
-  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q); if(a*b>=0.0) return m;
-  float lo=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
-  float F=iceMix(a,b,m)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
-  float s=smoothstep(-0.22,0.22,b>0.0?F:-F);
-  return mix(m,s,smoothstep(0.15,1.0,min(abs(a),abs(b))));
+  float a=iceMap(uIceN.x,q), b=iceMap(uIceN.y,q), lo=min(a,b), hi=max(a,b), e=smoothstep(0.1,0.8,hi)*(1.0-smoothstep(0.0,1.5,lo)); if(e<0.003) return m;
+  float ln=q.x*6.28318531, la=(q.y-0.5)*3.14159265; vec3 p=vec3(cos(la)*cos(ln),sin(la),cos(la)*sin(ln));
+  float F=iceMix(a,b,m,uIceM)+(iceRag(p*7.0)*2.2+iceRag(p*19.0+5.0)*1.5+iceRag(p*53.0+9.0)*0.9+iceRag(p*150.0)*0.5)*min(1.0,6.0*m*(1.0-m));
+  float s=smoothstep(-0.22,0.22,b>a?F:-F); s=mix(b>a?0.0:1.0,s,b>a?smoothstep(0.0,0.06,m):smoothstep(0.0,0.06,1.0-m)); s=mix(b>a?1.0:0.0,s,b>a?smoothstep(0.0,0.06,1.0-m):smoothstep(0.0,0.06,m));
+  return mix(m,s,e);
 }
 
 const float V_DEG=12.0;
@@ -10757,7 +10767,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0722';
+const DATA_V='20261231-0724';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -11423,7 +11433,7 @@ function initGL(){
   orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
   mat=new THREE.ShaderMaterial({uniforms:{
     elevA:{value:null},elevB:{value:null},rainA:{value:null},rainB:{value:null},
-    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},waterA:{value:null},waterB:{value:null},
+    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},uIceM:{value:0},waterA:{value:null},waterB:{value:null},
     surfA:{value:null},surfB:{value:null},
     oceanA:{value:null},oceanB:{value:null},
     dispA:{value:null},uWarp:{value:0},
@@ -11488,7 +11498,7 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
-    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},       // the timeline in motion (3.33)
+    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     car0:{value:null},car1:{value:null},uCarK:{value:new THREE.Vector4(0,0,0,0)},uCarW0:{value:new THREE.Vector4(0,0,1,1)},uCarW1:{value:new THREE.Vector4(0,0,1,1)},
     uCarC0:{value:new THREE.Vector3()},uCarE0:{value:new THREE.Vector3()},uCarN0:{value:new THREE.Vector3()},uCarC1:{value:new THREE.Vector3()},uCarE1:{value:new THREE.Vector3()},uCarN1:{value:new THREE.Vector3()},
     uCarQ0:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},uCarQ1:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},
@@ -13679,7 +13689,7 @@ function bindTextures(){
     } else mat.uniforms.uMat.value=0.0;
     const S=stackFill(bi,gT);                       // _t _f _q _x: one texture, a still
     bindStacks(mat.uniforms,S,S);
-    mat.uniforms.mixf.value=0.0;
+    mat.uniforms.mixf.value=mat.uniforms.uIceM.value=0.0;
     bindClimate(f);
     if(es){_bound.eA=_bound.eB=bi;} if(rs){_bound.rA=_bound.rB=bi;}
     _surfaceSet('still',f,[bi,bi]);
@@ -13765,7 +13775,7 @@ function bindTextures(){
   // Linear in t: the shader interpolates the height field, so this drives the
   // coastline's position. Easing it would make continents accelerate and stall
   // at every keyframe instead of drifting at a steady rate.
-  mat.uniforms.mixf.value=f.t;
+  mat.uniforms.mixf.value=f.t; mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);
   bindClimate(f);
   if(ea&&eb&&pairResident)_surfaceSet('full',f,[f.i,f.j]);
   return f;
@@ -14042,7 +14052,7 @@ function bindStill(i){
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
   const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
-  u.mixf.value=0.0;
+  u.mixf.value=u.uIceM.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
 /* Render the next few strips of the current bake job. Binds the job's
@@ -14289,7 +14299,7 @@ function pyrKey(){
   const u=mat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.shade,tex,_groundTex?1:0,
+  return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
@@ -14722,10 +14732,11 @@ function pumpMinis(){
 /* The plate slots of every keyframe, 512 wide, 666 KB in all (build/build_slotpack.py): a drag passes ages whose own raster never comes. */
 const SLOTS=new Map(); let _slotPack=null, _slotDec=0;
 /* Every age's ice in one small picture (3.39, build/build_icefront.py), for the edge that travels between two ages. */
-let _iceFront=null;
+let _iceFront=null, _iceBend=null;
+function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }
 async function loadIceFront(){
   if(_sq.get('front')==='0'||!_BITMAPS)return;
-  try{ const r=await fetch('icefront.webp?v='+DATA_V); if(!r.ok)return; const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
+  try{ const [r,j]=await Promise.all([fetch('icefront.webp?v='+DATA_V),fetch('icefront.json?v='+DATA_V)]); if(!r.ok||!j.ok)return; _iceBend=await j.json(); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
     const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true;
     const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bm,0,0,1024,512); _iceCells=x.getImageData(0,0,1024,512).data; _iceFront=t; }catch(e){}
 }
@@ -14793,7 +14804,7 @@ function showPicture(f,rawMs){
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
   L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
-  L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j);
+  L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
   _mo.pk=own?Math.min(1,_mo.pk+dt/300):0; if(own&&_mo.pk<1)busy=true; L.uPair.value=_mo.pk;
   if(p.hold)busy=true; else if(showCarry(dt))busy=true;
@@ -15198,7 +15209,7 @@ function loop(now,force){
   if(f.preview){
     previewMat.uniforms.uFrames.value.set(f.i,f.j);
     previewMat.uniforms.mixf.value=f.t;
-    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
+    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
   }
   if(lite){
     showPicture(f,rawMs); _liteFrames++;

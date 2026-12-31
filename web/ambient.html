@@ -82,7 +82,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-0722';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-0724';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
@@ -239,7 +239,7 @@ const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:!LEAN,powerPreferenc
 renderer.setPixelRatio(DPR);
 const scene=new THREE.Scene(), cam=new THREE.PerspectiveCamera(38,1,.01,100);
 const AFRAG=SHADERS.AFRAG, AVERT=SHADERS.AVERT;
-const mat=new THREE.ShaderMaterial({uniforms:{sheetA:{value:null},sheetB:{value:null},dispA:{value:null},mixf:{value:0},uWarp:{value:0},uAir:{value:new THREE.Vector4(1,1,1,0)},uPx:{value:new THREE.Vector2(0,0)},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)}},extensions:{derivatives:true},vertexShader:AVERT,fragmentShader:AFRAG});
+const mat=new THREE.ShaderMaterial({uniforms:{sheetA:{value:null},sheetB:{value:null},dispA:{value:null},mixf:{value:0},uWarp:{value:0},uAir:{value:new THREE.Vector4(1,1,1,0)},uPx:{value:new THREE.Vector2(0,0)},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0}},extensions:{derivatives:true},vertexShader:AVERT,fragmentShader:AFRAG});
 const globe=new THREE.Mesh(new THREE.SphereGeometry(1,192,96),mat); scene.add(globe);
 /* THE CLOUDS (2026-09-08): the app's cloud shell (ambient__ACFRAG) over the
    sheets, a child of the globe so it turns with it, with its own weather
@@ -266,6 +266,8 @@ function resize(){renderer.setSize(innerWidth,innerHeight);cam.aspect=innerWidth
   const d=3.05*Math.max(1,1.15/cam.aspect); cam.position.set(0,0.35*d/3.05,d); cam.lookAt(0,0,0);}
 addEventListener('resize',resize); resize();
 
+let ICE_BEND=null;
+function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }      // as in app.js
 /* ---------- time ---------- */
 const state={age:+(q.get('age')||1000), dir:-1, rot:0, playing:q.get('paused')!=='1'};
 /* THE CHROME (2026-09-08). Close hands the age and play state back to the app
@@ -348,7 +350,7 @@ function loop(now){
   const f=frameAt(state.age);
   const sa=tex(sheetKey(f.i)), sb=tex(sheetKey(f.j));
   if(sa&&sb){
-    mat.uniforms.sheetA.value=sa; mat.uniforms.sheetB.value=sb; mat.uniforms.uPx.value.set(sa.image.width,sa.image.height); mat.uniforms.mixf.value=f.t; mat.uniforms.uIceN.value.set(mat.uniforms.iceTex.value&&f.i!==f.j?f.i:-1,f.j);
+    mat.uniforms.sheetA.value=sa; mat.uniforms.sheetB.value=sb; mat.uniforms.uPx.value.set(sa.image.width,sa.image.height); mat.uniforms.mixf.value=f.t; mat.uniforms.uIceN.value.set(mat.uniforms.iceTex.value&&f.i!==f.j?f.i:-1,f.j); mat.uniforms.uIceM.value=iceClock(ICE_BEND,f.i,f.t);
     const v=(f.i!==f.j)?tex('v'+f.i):null;
     mat.uniforms.dispA.value=v; mat.uniforms.uWarp.value=v?1:0;
     // the era's air, as the app's airFor()
@@ -385,6 +387,7 @@ document.addEventListener('visibilitychange',()=>{lastAt=performance.now();due=0
     return;
   }
   // every age's ice in one small picture, for the edge that travels between two ages (3.39)
+  fetch('icefront.json?v='+DATA_V).then(r=>r.ok?r.json():null).then(j=>{ICE_BEND=j;}).catch(()=>{});
   fetch('icefront.webp?v='+DATA_V).then(r=>{if(!r.ok)throw r.status;return r.blob();}).then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{const t=baseTex(new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat),false);t.generateMipmaps=false;t.wrapS=THREE.ClampToEdgeWrapping;t.unpackAlignment=1;mat.uniforms.iceTex.value=t;}).catch(()=>{});
   fetch('eras.json?v='+DATA_V).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.intervals)buildEras(d.intervals);}).catch(()=>{});

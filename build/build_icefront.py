@@ -37,6 +37,26 @@ def main():
         # a cell keeps one column of its far side at each edge, so the date line is no seam
         q = np.asarray(Image.fromarray(np.clip(m * 10 + 128, 0, 255).astype(np.uint8)).resize((W - 2, H), Image.BOX))
         out[(n // 16) * H:(n // 16 + 1) * H, (n % 16) * W:(n % 16 + 1) * W] = np.concatenate([q[:, -1:], q, q[:, :1]], 1)
+    # how far to bend each interval's clock, so that the ice comes or goes over an even share of the globe a second
+    f = (out.astype(np.float32) - 128) / 10
+    cell = lambda n: f[(n // 16) * H:(n // 16 + 1) * H, (n % 16) * W + 1:(n % 16 + 1) * W - 1]
+    ar = np.cos(np.radians(90 - (np.arange(H) + .5) / H * 180))[:, None] * np.ones((1, W - 2))
+    bend = {}
+    for n in range(len(tl) - 1):
+        a, b = cell(n), cell(n + 1)
+        d = ((a > 0) != (b > 0)) & (np.maximum(a, b) > .1)
+        share = ar[d].sum() / ar.sum()
+        if share < .01:
+            continue
+        g = lambda x, y: np.where(x < 0, x * (1 - .55 * ss(0, 2, y)), x)
+        A, B = np.abs(g(a, b))[d], np.abs(g(b, a))[d]
+        t = A / np.maximum(A + B, 1e-3)
+        o = np.argsort(t); c = np.cumsum(ar[d][o]); c /= c[-1]
+        q = np.interp(np.arange(1, 16) / 16, .02 + .96 * c, t[o])
+        k = float(ss(.01, .05, share))
+        bend[n] = [round(float(x), 3) for x in (1 - k) * np.arange(1, 16) / 16 + k * q]
+    json.dump(bend, open(os.path.join(WEB, "icefront.json"), "w"), separators=(",", ":"))
+    print(len(bend), "intervals bent", os.path.getsize(os.path.join(WEB, "icefront.json")))
     p = os.path.join(WEB, "icefront.webp")
     Image.fromarray(out).save(p, "WEBP", quality=84, method=6)
     print(len(tl), "ages", os.path.getsize(p))

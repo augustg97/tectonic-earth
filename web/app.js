@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0722';
+const DATA_V='20261231-0724';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1037,7 +1037,7 @@ function initGL(){
   orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
   mat=new THREE.ShaderMaterial({uniforms:{
     elevA:{value:null},elevB:{value:null},rainA:{value:null},rainB:{value:null},
-    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},waterA:{value:null},waterB:{value:null},
+    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},uIceM:{value:0},waterA:{value:null},waterB:{value:null},
     surfA:{value:null},surfB:{value:null},
     oceanA:{value:null},oceanB:{value:null},
     dispA:{value:null},uWarp:{value:0},
@@ -1102,7 +1102,7 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
-    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},       // the timeline in motion (3.33)
+    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     car0:{value:null},car1:{value:null},uCarK:{value:new THREE.Vector4(0,0,0,0)},uCarW0:{value:new THREE.Vector4(0,0,1,1)},uCarW1:{value:new THREE.Vector4(0,0,1,1)},
     uCarC0:{value:new THREE.Vector3()},uCarE0:{value:new THREE.Vector3()},uCarN0:{value:new THREE.Vector3()},uCarC1:{value:new THREE.Vector3()},uCarE1:{value:new THREE.Vector3()},uCarN1:{value:new THREE.Vector3()},
     uCarQ0:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},uCarQ1:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},
@@ -3293,7 +3293,7 @@ function bindTextures(){
     } else mat.uniforms.uMat.value=0.0;
     const S=stackFill(bi,gT);                       // _t _f _q _x: one texture, a still
     bindStacks(mat.uniforms,S,S);
-    mat.uniforms.mixf.value=0.0;
+    mat.uniforms.mixf.value=mat.uniforms.uIceM.value=0.0;
     bindClimate(f);
     if(es){_bound.eA=_bound.eB=bi;} if(rs){_bound.rA=_bound.rB=bi;}
     _surfaceSet('still',f,[bi,bi]);
@@ -3379,7 +3379,7 @@ function bindTextures(){
   // Linear in t: the shader interpolates the height field, so this drives the
   // coastline's position. Easing it would make continents accelerate and stall
   // at every keyframe instead of drifting at a steady rate.
-  mat.uniforms.mixf.value=f.t;
+  mat.uniforms.mixf.value=f.t; mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);
   bindClimate(f);
   if(ea&&eb&&pairResident)_surfaceSet('full',f,[f.i,f.j]);
   return f;
@@ -3656,7 +3656,7 @@ function bindStill(i){
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
   const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
-  u.mixf.value=0.0;
+  u.mixf.value=u.uIceM.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
 /* Render the next few strips of the current bake job. Binds the job's
@@ -3903,7 +3903,7 @@ function pyrKey(){
   const u=mat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.shade,tex,_groundTex?1:0,
+  return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
@@ -4336,10 +4336,11 @@ function pumpMinis(){
 /* The plate slots of every keyframe, 512 wide, 666 KB in all (build/build_slotpack.py): a drag passes ages whose own raster never comes. */
 const SLOTS=new Map(); let _slotPack=null, _slotDec=0;
 /* Every age's ice in one small picture (3.39, build/build_icefront.py), for the edge that travels between two ages. */
-let _iceFront=null;
+let _iceFront=null, _iceBend=null;
+function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }
 async function loadIceFront(){
   if(_sq.get('front')==='0'||!_BITMAPS)return;
-  try{ const r=await fetch('icefront.webp?v='+DATA_V); if(!r.ok)return; const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
+  try{ const [r,j]=await Promise.all([fetch('icefront.webp?v='+DATA_V),fetch('icefront.json?v='+DATA_V)]); if(!r.ok||!j.ok)return; _iceBend=await j.json(); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
     const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true;
     const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bm,0,0,1024,512); _iceCells=x.getImageData(0,0,1024,512).data; _iceFront=t; }catch(e){}
 }
@@ -4407,7 +4408,7 @@ function showPicture(f,rawMs){
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
   L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
-  L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j);
+  L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
   _mo.pk=own?Math.min(1,_mo.pk+dt/300):0; if(own&&_mo.pk<1)busy=true; L.uPair.value=_mo.pk;
   if(p.hold)busy=true; else if(showCarry(dt))busy=true;
@@ -4812,7 +4813,7 @@ function loop(now,force){
   if(f.preview){
     previewMat.uniforms.uFrames.value.set(f.i,f.j);
     previewMat.uniforms.mixf.value=f.t;
-    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
+    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
   }
   if(lite){
     showPicture(f,rawMs); _liteFrames++;
