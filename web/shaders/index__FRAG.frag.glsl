@@ -1296,7 +1296,7 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
     float on=1.0-smoothstep(0.22,0.45,gPxC/L);
     if(on<=0.0) break;
     float n=vnoise3(p)-0.5, fold=(0.17-abs(n))*1.9;
-    float amp=L*lush*(i<1 ? mix(0.55,0.95,kind)*crO : i<2 ? mix(0.45,1.10,kind)*crO : mix(0.30,0.95,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
+    float amp=L*lush*(i<1 ? mix(0.55,0.95,kind)*crO : i<2 ? mix(0.45,1.10,kind)*crO : mix(0.30,0.95,kind)*mix(0.45,1.0,crO));
     f+=amp*on*mix(mix(n,fold,0.75), mix(n,-fold,0.55), smoothstep(0.25,0.6,kind));
     p=TR*p*2.13+3.1; L/=2.13;
   }
@@ -1355,12 +1355,12 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
   /* Where the bake kept a small island or a strait as the map has it, the map's
      own 20 km cells are its corners: those are bent at the cells' own size. */
   float tC0=baseElev(uvp);
-  if(trC<0.98){
+  if(trC<0.98 || (sdk<0.0 && tC0>wl-90.0)){
     vec3 wc=((vec3(vnoise3(mcC*560.0+3.0), vnoise3(mcC*560.0+43.0), vnoise3(mcC*560.0+83.0))-0.5)*21.0
             +(vec3(vnoise3(mcC*1370.0+7.0), vnoise3(mcC*1370.0+47.0), vnoise3(mcC*1370.0+87.0))-0.5)*11.0*(1.0-smoothstep(2.0,5.0,gPxC))
             +(vec3(vnoise3(mcC*3300.0+7.0), vnoise3(mcC*3300.0+47.0), vnoise3(mcC*3300.0+87.0))-0.5)*5.0*(1.0-smoothstep(0.8,2.0,gPxC)))*mix(0.45,1.0,crO)*uCoast.x/6371.0+wvC;
     vec2 uw=uvFromDir(normalize(sd3+wc-sd3*dot(wc,sd3)));
-    tC0=mix(0.25*(baseElev(uw+uTexel*vec2(0.45,0.0))+baseElev(uw-uTexel*vec2(0.45,0.0))+baseElev(uw+uTexel*vec2(0.0,0.45))+baseElev(uw-uTexel*vec2(0.0,0.45))), tC0, smoothstep(0.80,0.98,trC));
+    tC0=mix(0.25*(baseElev(uw+uTexel*vec2(0.8,0.3))+baseElev(uw-uTexel*vec2(0.8,0.3))+baseElev(uw+uTexel*vec2(-0.3,0.8))+baseElev(uw-uTexel*vec2(-0.3,0.8))), tC0, sdk<0.0 ? 0.0 : smoothstep(0.80,0.98,trC));
   }
   /* A pool of a few cells just under zero, cut off from the sea, is not in
      the field (coast_edge.py, 3.33): there the distance is right, however far. */
@@ -3604,7 +3604,8 @@ void main(){
        offshore and wobbles with noise into distributary lobes. Driven by the
        real drainage network, so a delta sits at an actual river mouth and moves
        when the river does. */
-    vec2 rp=mixf<0.5 ? rivAt(surfA,wA(uv+rwarp*0.4)) : rivAt(surfB,wB(uv+rwarp*0.4));
+    vec3 mp=matDir(sdir); vec2 rj=uv+rwarp*0.4+((vec2(vnoise3(mp*620.0+3.0),vnoise3(mp*620.0+31.0))-0.5)*22.0+(vec2(vnoise3(mp*1700.0+7.0),vnoise3(mp*1700.0+41.0))-0.5)*9.0)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0);
+    vec2 rp=mixf<0.5 ? rivAt(surfA,wA(rj)) : rivAt(surfB,wB(rj));
     float pl=(1.0-smoothstep(1.0+2.5*rp.y,9.0+6.0*rp.y,rp.x))*(0.30+0.24*rp.y);      // the lines run on offshore as plumes, one size smaller at a time
     float mouth=pl;
     float nearshore=smoothstep(-260.0,-3.0,z);
