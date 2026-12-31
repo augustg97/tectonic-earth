@@ -8995,7 +8995,7 @@ float keptAt(vec3 x){
   vec3 E=mvE(x)*0.009, N=mvN(x)*0.009, a[4];
   for(int i=0;i<4;i++){ vec4 r=mvRead(trc,mvUv(normalize(x+(i<2?E:N)*((i&1)==0?1.0:-1.0)))+of); a[i]=normalize(r.xyz+vec3(0.0,1e-9,0.0)); }
   vec3 e=(a[0]-a[1])/0.018, n=(a[2]-a[3])/0.018; float a1=dot(e,e), a2=dot(e,n), a3=dot(n,n), dt=sqrt(max(a1*a3-a2*a2,0.0));
-  return (1.0-smoothstep(1.10,1.50,(a1+a3)/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.35,2.0,max(dt,1.0/max(dt,1e-3))));
+  return (1.0-smoothstep(1.10,1.55,(a1+a3)/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.6,2.6,max(dt,1.0/max(dt,1e-3))));
 }
 void main(){
   vec2 q=vec2(aRect.x+uv.x*aRect.z,clamp(aRect.y+uv.y*aRect.w,0.0,1.0));
@@ -9728,7 +9728,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20261231-2308';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-2310';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
