@@ -7135,7 +7135,9 @@ void main(){
     float lo=uv.x*2.0*PI, la=(uv.y-0.5)*PI; vec3 p=vec3(-cos(la)*cos(lo),sin(la),cos(la)*sin(lo));
     vec2 tq=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;
     float in_=uWinDraw>1.5?1.0:smoothstep(0.0,0.03,min(min(tq.x,1.0-tq.x),min(tq.y,1.0-tq.y)))*smoothstep(0.02,0.08,dot(p,uWinC));
-    if(uWinDraw>1.5){ vec4 tc=texture2D(tile,tq); gl_FragColor=vec4(clamp(0.50196+(tc.rgb-col)*1.25,0.0,1.0),tc.a); return; }   // the finished ground less the world picture: what is carried
+    if(uWinDraw>1.5){        // the finished ground less the world picture: what is carried
+      vec4 tc=texture2D(tile,tq); float same=1.0-smoothstep(0.15,0.60,abs(smoothstep(0.55,0.95,tc.a)-smoothstep(0.55,0.95,alp)));      // land over a pictured sea is no detail (3.36): carried on, it was an orange fringe on every dry shore
+      gl_FragColor=vec4(clamp(0.50196+(tc.rgb-col)*1.25*same,0.0,1.0),tc.a); return; }
     if(in_>0.0){ vec4 tc=texture2D(tile,tq); col=mix(col,tc.rgb,in_); alp=mix(alp,tc.a,in_); }
   }
   if(uSchem>0.001){
