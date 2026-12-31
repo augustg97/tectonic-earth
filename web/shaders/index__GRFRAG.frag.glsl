@@ -129,7 +129,7 @@ vec2 libS(float row, float col, vec2 u, float lod){
 }
 vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
   float age=a.x, z=a.z, K=a.w, S=b.x;
-  float wT=b.y*smoothstep(-135.0,-95.0,S)*(1.0-smoothstep(30.0,58.0,S)), wS=K<900.0?(1.0-wT)*smoothstep(-24.0,-14.0,K)*(1.0-smoothstep(2.0,9.0,K)):0.0;
+  float wT=b.y*smoothstep(-135.0,-95.0,S)*(1.0-smoothstep(30.0,58.0,S)), wS=K<900.0?(1.0-wT)*smoothstep(0.12,0.32,b.w)*smoothstep(-24.0,-14.0,K)*(1.0-smoothstep(2.0,9.0,K)):0.0;
   float deep=smoothstep(-900.0,-2600.0,z), q=(1.0-wT-wS)*deep, n1=vnoise3(mk/2300.0+11.0), n2=vnoise3(mk/1500.0+37.0);
   float known=step(0.0,age), old=smoothstep(35.0,95.0,age), slow=smoothstep(0.46,0.62,n1);
   float w[6]; w[0]=wT; w[1]=wS; float fab=q*known*(1.0-0.80*old); w[2]=fab*slow; w[3]=fab-w[2];
@@ -148,7 +148,7 @@ vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
       float ca=cos(ang), sa=sin(ang); u=j>3 ? vec2(dot(d,e0)*ca+dot(d,n0)*sa, dot(d,n0)*ca-dot(d,e0)*sa) : vec2(de.x*ca+de.y*sa, de.y*ca-de.x*sa); u.y*=fl;
       if(j==0){ row=hash3(id+7.7)<0.5?4.0:5.0; u=vec2(0.60+S/307.2, 0.5+u.y+(r.y-0.5)*0.3); }
       else if(j==1){ row=6.0; u=vec2(0.30-K/307.2, 0.5+u.y+(r.y-0.5)*0.4); }
-      else{ row=float(j)-2.0; u+=0.5+(r.xy-0.5)*0.25; if(j<4)amp=mix(1.0,0.45,smoothstep(5.0,75.0,age))*(1.0-0.20*clamp(lod-0.8,0.0,3.0)); if(j==2)amp*=0.8; }
+      else{ row=float(j)-2.0; u+=0.5+(r.xy-0.5)*0.25; if(j<4)amp=mix(1.0,0.45,smoothstep(5.0,75.0,age)); if(j==2)amp*=0.9; }
       vec2 s=libS(row,col,u,lod); if(fine>0.5)s-=libS(row,col,u,fine); s.y*=fl;
       if(j>3){ vec3 t=e0*(s.x*ca-s.y*sa)+n0*(s.x*sa+s.y*ca); s=vec2(dot(t,Ec),dot(t,Nc)); } else s=vec2(s.x*ca-s.y*sa, s.x*sa+s.y*ca);
       acc+=s*m*amp; sum+=m;
@@ -181,7 +181,7 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
   vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
   float l2=max(0.0,uFlod+3.03);
-  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr)*(1.0-0.13*clamp(l2-0.8,0.0,3.2)); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
   o*=1.0+0.30*clamp(l2-0.8,0.0,3.2);       // seen from farther out the slopes average away, and the light has to be steeper to say as much
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
