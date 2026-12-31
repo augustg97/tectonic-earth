@@ -6823,6 +6823,7 @@ void main(){
       float dEff=max(lakeDepth-7.0,0.0)*mix(1.0,0.25,aridL), shal=1.0-smoothstep(12.0,60.0,dEff*mix(0.7,1.5,sizeL));
       vec3 clearD=mix(vec3(0.075,0.108,0.128), mix(vec3(0.066,0.098,0.150),vec3(0.082,0.128,0.255),smoothstep(60.0,320.0,dEff)), smoothstep(0.15,0.8,sizeL));     // slate to navy
       clearD=mix(clearD, vec3(0.045,0.052,0.055), (1.0-warmL)*smoothstep(0.25,0.5,Rf)*smoothstep(0.55,0.8,own)*(1.0-sizeL));      // peat
+      clearD=mix(clearD*vec3(0.9,1.0,0.9)+vec3(0.030,0.095,0.085)*(0.35+0.65*sizeL), clearD+vec3(0.022,0.036,0.052)*sizeL, uSeaTint);     // a great lake is a sea, and an old one is of the sea's green: dark ones on Rodinia were holes in the map
       vec3 jade=vec3(0.225,0.345,0.285), tan_=vec3(0.440,0.405,0.300), turq=vec3(0.215,0.450,0.475), alga=vec3(0.130,0.185,0.090);
       vec3 lakeCol=clearD;
       lakeCol=mix(lakeCol, alga, trophL*shal*smoothstep(0.35,0.75,own)*0.75);
@@ -6857,7 +6858,7 @@ void main(){
       lakeCol=lakeCol*(0.95+0.08*q1)+vec3(0.55,0.66,0.76)*spc*0.05;
       /* Winter. The app has one season, the year's mean: a lake whose mean
          is well below freezing is under ice most of it, in floes and leads. */
-      float frz=(1.0-smoothstep(-11.0,-3.5,T))*(0.62+0.38*smoothstep(0.30,0.70,fbm3(matDir(sdir)*260.0+vec3(2.2,5.5,8.8))));
+      float frz=(1.0-smoothstep(-16.0,-8.0,T))*(0.62+0.38*smoothstep(0.30,0.70,fbm3(matDir(sdir)*260.0+vec3(2.2,5.5,8.8))));
       lakeCol=mix(lakeCol, vec3(0.700,0.760,0.800)*(0.92+0.10*q1), clamp(frz,0.0,0.85));
       col=mix(col, lakeCol, shore);
     }

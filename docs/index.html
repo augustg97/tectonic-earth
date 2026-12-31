@@ -8292,6 +8292,7 @@ void main(){
       float dEff=max(lakeDepth-7.0,0.0)*mix(1.0,0.25,aridL), shal=1.0-smoothstep(12.0,60.0,dEff*mix(0.7,1.5,sizeL));
       vec3 clearD=mix(vec3(0.075,0.108,0.128), mix(vec3(0.066,0.098,0.150),vec3(0.082,0.128,0.255),smoothstep(60.0,320.0,dEff)), smoothstep(0.15,0.8,sizeL));     // slate to navy
       clearD=mix(clearD, vec3(0.045,0.052,0.055), (1.0-warmL)*smoothstep(0.25,0.5,Rf)*smoothstep(0.55,0.8,own)*(1.0-sizeL));      // peat
+      clearD=mix(clearD*vec3(0.9,1.0,0.9)+vec3(0.030,0.095,0.085)*(0.35+0.65*sizeL), clearD+vec3(0.022,0.036,0.052)*sizeL, uSeaTint);     // a great lake is a sea, and an old one is of the sea's green: dark ones on Rodinia were holes in the map
       vec3 jade=vec3(0.225,0.345,0.285), tan_=vec3(0.440,0.405,0.300), turq=vec3(0.215,0.450,0.475), alga=vec3(0.130,0.185,0.090);
       vec3 lakeCol=clearD;
       lakeCol=mix(lakeCol, alga, trophL*shal*smoothstep(0.35,0.75,own)*0.75);
@@ -8326,7 +8327,7 @@ void main(){
       lakeCol=lakeCol*(0.95+0.08*q1)+vec3(0.55,0.66,0.76)*spc*0.05;
       /* Winter. The app has one season, the year's mean: a lake whose mean
          is well below freezing is under ice most of it, in floes and leads. */
-      float frz=(1.0-smoothstep(-11.0,-3.5,T))*(0.62+0.38*smoothstep(0.30,0.70,fbm3(matDir(sdir)*260.0+vec3(2.2,5.5,8.8))));
+      float frz=(1.0-smoothstep(-16.0,-8.0,T))*(0.62+0.38*smoothstep(0.30,0.70,fbm3(matDir(sdir)*260.0+vec3(2.2,5.5,8.8))));
       lakeCol=mix(lakeCol, vec3(0.700,0.760,0.800)*(0.92+0.10*q1), clamp(frz,0.0,0.85));
       col=mix(col, lakeCol, shore);
     }
@@ -8642,6 +8643,19 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
+/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
+   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
+   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
+   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
+   After the next bake this file and uOld go. */
+vec3 newLook(vec4 s){
+  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
+  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
+  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
+  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
+}
+
+uniform vec2 uOld;       // which of the two sheets was baked before 3.42
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -8749,8 +8763,10 @@ void main(){
   vec4 cA=vec4(0.0), cB=vec4(0.0);
   if(uFull.x>0.004) cA=sheetTap(sheetA,ua,mag,uSheetPx);
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
-  if(uFull.x<0.996) cA=mix(sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)),cA,uFull.x);
-  if(uFull.y<0.996) cB=mix(sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)),cB,uFull.y);
+  if(uOld.x>0.5) cA.rgb=newLook(cA);
+  if(uOld.y>0.5) cB.rgb=newLook(cB);
+  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cA=mix(s,cA,uFull.x); }
+  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cB=mix(s,cB,uFull.y); }
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -8768,10 +8784,10 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); if(uOld.x>0.5)loA.rgb=newLook(loA); if(uOld.y>0.5)loB.rgb=newLook(loB); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996) loA=mix(texture2D(miniA,ua),loA,uFull.x);
-    if(uFull.y<0.996) loB=mix(texture2D(miniB,ub),loB,uFull.y);
+    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); s.rgb=newLook(s); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); s.rgb=newLook(s); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
@@ -10356,6 +10372,18 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
+/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
+   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
+   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
+   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
+   After the next bake this file and uOld go. */
+vec3 newLook(vec4 s){
+  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
+  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
+  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
+  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
+}
+
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
 vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
@@ -10433,6 +10461,7 @@ void main(){
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
   }
+  col=newLook(vec4(col,al));
   float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the
@@ -11494,7 +11523,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1901';
+const DATA_V='20261231-1905';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12229,7 +12258,7 @@ function initGL(){
     sheetA:{value:null},sheetB:{value:null},
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
-    uSheetPx:{value:new THREE.Vector2(0,0)},
+    uSheetPx:{value:new THREE.Vector2(0,0)},uOld:{value:new THREE.Vector2(1,1)},
     miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0}},   // the close ground (3.41)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
@@ -15777,7 +15806,7 @@ function showPicture(f,rawMs){
   }
   _mo.lvl=lv;
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
-  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
+  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.uOld.value.set(ra&&a.rt?0:1,rb&&b.rt?0:1); L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
   L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
@@ -15859,7 +15888,7 @@ function pumpRoll(rawMs){
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
     if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
-    U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
+    U.sheetA.value=U.sheetB.value=S.tex; U.uOld.value.set(S.rt?0:1,S.rt?0:1); U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
   }
   if(_pyrBehind(now)>PYR_LAG)return;
   if(!R.want||now-R.at>70){
