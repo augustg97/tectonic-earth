@@ -14734,7 +14734,8 @@ let _iceCells=null;
 function icySea(w){
   if(!_iceCells)return false; const f=curFrame();
   for(const n of f.i===f.j?[f.i]:[f.i,f.j])for(let a=0;a<=4;a++)for(let b=0;b<=4;b++){
-    const u=((w.u+w.du*a/4)%1+1)%1, v=Math.min(0.999,Math.max(0,w.v+w.dv*b/4)), x=(n%16)*64+Math.floor(u*63.9), y=511-((15-(n>>4))*32+Math.floor(v*31.9)); if(_iceCells[(y*1024+x)*4]>100)return true; }
+    const u=((w.u+w.du*a/4)%1+1)%1, v=Math.min(0.999,Math.max(0,w.v+w.dv*b/4)), x=(n%16)*64+Math.floor(u*63.9), y=(15-(n>>4))*32+Math.floor(v*31.9);      // bm lies upside down
+    if(_iceCells[(y*1024+x)*4]>100)return true; }
   return false;
 }
 async function loadSlots(){
