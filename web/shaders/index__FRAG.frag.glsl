@@ -6745,19 +6745,21 @@ void main(){
       float rcV=vnoise3(rm*150.0+61.0), rcN=vnoise3(rm*620.0+23.0), rcF=vnoise3(rm*1900.0+37.0);
       float rcW=mix(3.0,27.0,smoothstep(0.9,2.7,mapS))*mix(1.0,1.35,(1.0-uVeg));
       float rcE=mapD+(rcV-0.5)*12.0*smoothstep(1.2,2.6,mapS)+(rcN-0.5)*4.0;
-      float rcP=(1.0-smoothstep(rcW*0.82,rcW,rcE))*(1.0-smoothstep(12.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
+      float rcP=(1.0-smoothstep(rcW*0.60,rcW,rcE+(rcF-0.5)*3.0))*(1.0-smoothstep(12.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
                *(1.0-landIce)*smoothstep(0.2,3.0,gShoreSd)*smoothstep(-12.0,-2.0,T)*gCv;
       if(rcP>0.01){
         float rcL=clamp(shade,0.70,1.20), rcQ=1.0-smoothstep(0.35,1.4,gPxKm), rcY=mix(rcF,rcN,0.35);
         /* The floor, a little paler and warmer than the country round it. */
-        vec3 rcC=mix(vec3(0.555,0.480,0.365), mix(vec3(0.275,0.325,0.165),vec3(0.345,0.330,0.195),dryR), uVeg);
-        col=mix(col, rcC*rcL, rcP*mix(0.34,0.24,uVeg)*mix(0.65,1.25,rcV));
-        col*=1.0+rcP*0.26*(smoothstep(0.62,0.42,rcN)-0.5)*mix(1.0,0.6,dryR);                          // levee and back swamp
-        /* Dropped bends: arcs of one level of a slow noise, kept only in patches. */
-        float rcA=vnoise3(rm*1150.0+vec3(5.0,17.0,29.0)), rcS=sin(rcA*62.0+rcV*20.0), rcM=smoothstep(0.46,0.66,vnoise3(rm*780.0+83.0));
-        col*=1.0+rcP*rcQ*rcM*0.13*rcS;
-        float rcO=(1.0-smoothstep(0.010,0.022+0.02*gPxKm,abs(rcA-0.56)))*smoothstep(0.60,0.68,vnoise3(rm*1420.0+19.0))*rcQ*smoothstep(0.9,2.0,mapS)*(1.0-0.8*dryR);
-        col=mix(col, vec3(0.105,0.175,0.165), rcP*rcO*0.85);
+        vec3 rcC=mix(vec3(0.555,0.480,0.365), mix(vec3(0.300,0.315,0.195),vec3(0.350,0.330,0.205),dryR), uVeg);
+        col=mix(col, rcC*rcL, rcP*mix(0.36,0.30,uVeg)*mix(0.45,1.25,smoothstep(0.30,0.65,rcY)));
+        col*=1.0+rcP*0.22*(smoothstep(0.62,0.42,rcN)-0.5)*mix(1.0,0.6,dryR);                          // levee and back swamp
+        /* Dropped bends run along the river, each a swing wider than the last: levels
+           of the distance from it, bent by a slow noise and kept only in patches. */
+        float rcX=min(min(ra.x,rb.x),15.0), rcA=rcX+(vnoise3(rm*1000.0+vec3(5.0,17.0,29.0))-0.5)*9.0+(rcF-0.5)*2.2, rcM=smoothstep(0.50,0.68,vnoise3(rm*900.0+83.0))*(1.0-smoothstep(9.0,14.0,rcX));
+        col*=1.0+rcP*rcQ*rcM*0.075*sin(rcA*9.0+rcV*20.0);
+        float rcO=1.0-smoothstep(0.10,0.20+1.2*gPxKm,abs(fract(rcA/3.1)-0.5)*3.1);
+        rcO*=smoothstep(0.63,0.69,vnoise3(rm*1700.0+19.0))*rcQ*smoothstep(0.9,2.0,mapS)*(1.0-0.8*dryR)*(1.0-smoothstep(9.0,14.0,rcX));
+        col=mix(col, vec3(0.105,0.175,0.165), rcP*rcO*0.80);
         /* Threads. Each stands off the main channel by its own wandering distance, so
            they part and meet again. */
         float rcB=max(1.0-smoothstep(0.10,0.45,uVeg), smoothstep(60.0,300.0,gFore)*(1.0-0.5*smoothstep(0.5,0.9,uVeg)))*smoothstep(0.7,1.5,mapS);
