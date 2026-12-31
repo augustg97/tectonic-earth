@@ -111,7 +111,7 @@ const P={K:[0.022,0.027,0.050,0.050], it:[24,9,7,6], noise:[0.10,0.20,0.25,0.30]
    Fitted to 10,000 places in the same six ranges (correlation 0.84). Near a
    coast and on a plain it falls to nearly nothing, so narrow land keeps its
    plains and its hills stay hills. */
-const reliefOf=(h,sd)=>{ const T=0.64*Math.pow(h+20,0.485)*Math.pow(sd+8,0.606); return T*T/(T+60)/Math.sqrt(1+T*T/1.7e6); };
+const reliefOf=(h,sd)=>{ const T=0.64*Math.pow(h+20,0.485)*Math.pow(sd+8,0.606); return T*T/(T+60)/Math.sqrt(1+T*T/1.0e6); };
 /* inp: 8 floats a cell in two planes, from carveInputs(): height over the
    water, hardness, rain, lake depth | km to a mapped river, its size, the
    shader's own guess at the relief (unused since 3.35), noise. par: {out of the parent, level, row, col}.
@@ -145,6 +145,9 @@ function carve(level,row,col,inp,par,opt){
     blur(un,par?6:4,t1,ltz); for(let i=0;i<NN;i++)ns[i]=un[i]-ltz[i];
     for(let y=0;y<N;y++)for(let x=0;x<N;x++){ const i=y*N+x, j=Math.max(0,y-7)*N+Math.min(N-1,x+11);
       K[i]*=Math.exp(5*o.kn[L]*ns[j]); un[i]=Math.max(0,1+5*o.un[L]*ns[i]); } }
+  /* The map's own shape without the creases along its 10 km grid: they drew as
+     ruled north-south and east-west lines once the light fell on the true slope. */
+  const zs=F(); blur(zt,Math.max(1,Math.round(3.4/km)),t1,zs);
   // the starting surface: the parent's ground, or the map's own, roughened
   let pz=null;
   if(par){
@@ -155,7 +158,7 @@ function carve(level,row,col,inp,par,opt){
   }
   for(let i=0;i<NN;i++){
     if(fix[i]||hold[i]){z[i]=zt[i]; continue;}
-    z[i]=Math.max(zt[i]+(pz?pz[i]:0)+ns[i]*lr[i]*o.noise[L], Math.min(zt[i],0.5));
+    z[i]=Math.max(zs[i]+(pz?pz[i]:0)+ns[i]*lr[i]*o.noise[L], Math.min(zt[i],0.5));
     // the mapped rivers have already cut their beds
     const rd=inp[half+i*4], rs=inp[half+i*4+1];
     if(!pz&&rd<26){ const g=1-rd/26, h=Math.max(0,1-rd/8); z[i]-=Math.min((14+16*rs)*g*g+(16+18*rs)*h,0.7*zt[i]); }

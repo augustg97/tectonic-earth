@@ -1727,8 +1727,12 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
   float hd=(F-mix(mix(0.86,0.86-0.66*ria,rv), mix(0.70,-0.05,rv), fj))*DROWN_KM;
   float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
   /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
-     by ice); a ria narrows all the way (a valley cut by a river). */
-  float w1=mix(3.2*ria*open1, (1.9+1.4*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
+     by ice); a ria narrows all the way (a valley cut by a river). Close in,
+     their true widths (3.35): a ria a kilometre or two across at the mouth, a
+     fjord three to five. They had stood at two to three times that, so that a
+     coast seen from afar still showed them. */
+  float nrw=1.0-smoothstep(1.2,4.5,gPxKm);
+  float w1=mix(mix(3.2,1.15,nrw)*ria*open1, (1.9+1.4*rv)*mix(1.0,0.68,nrw)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);
   float s=hd>0.0 ? w1-a1 : -99.0;
   vec3 sN=s1*n;
   /* Arms: up-valley and away from the trunk, both sides. */
@@ -1738,7 +1742,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
     vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
     float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
-    float w2=mix(1.3*ria,1.7,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    float w2=mix(mix(1.3,0.60*open1,nrw)*ria,mix(1.7,1.15,nrw),fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
     if(w2>0.05 && w2-a2>s){ s=w2-a2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
   }
   /* Sounds along a glaciated shore, where F is near its value at the coast. */
@@ -1746,7 +1750,7 @@ float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
     const float L3=17.0;
     vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
     float a3=axisKm(e3,L3);
-    float w3=1.9*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    float w3=mix(1.9,1.3,nrw)*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
     if(w3>0.05 && w3-a3>s){ s=w3-a3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
   }
   gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
@@ -6349,9 +6353,10 @@ void main(){
       for(int i=0;i<6;i++){ vec2 q=uv+su*dk; m=max(m,(baseElev(q)+carveH(q)-h0)/(dk*1000.0)); dk*=1.58; }
       col*=mix(vec3(1.0), vec3(0.60,0.64,0.72), k*0.80*smoothstep(0.12,0.30,m));
     }
+    float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
-    col*=1.0+k*(0.16*high*(1.0-0.7*bare)-0.20*low*(1.0-0.6*bare));
+    col*=1.0+k*(mix(0.16,0.07,fkT)*high*(1.0-0.7*bare)-mix(0.20,0.14,fkT)*low*(1.0-0.6*bare));
     col=mix(col, vec3(0.640,0.560,0.440)*clamp(shade,0.70,1.20)*mix(0.80,1.05,lum), k*ch*bare*0.55);
     col=mix(col, col*vec3(0.70,0.84,0.66), k*ch*(1.0-bare)*0.60);
     float rock=smoothstep(mix(0.30,0.12,bare),mix(0.75,0.45,bare),sl)*smoothstep(-20.0,60.0,tp);   // forest holds on up to 35 degrees
