@@ -92,7 +92,9 @@ float iceAt(vec2 ua, vec2 ub, float k, float m){
   float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
   return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m, uIceM) : a;
 }
-uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
+uniform float mixf; float gMx=0.0; float mixU(){ return mixf; }
+#define mixf gMx      // the moment between the keyframes, but where crust is born or lost the share of the picture that knows it (3.40, _motion.glsl)
+uniform float uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* TODAY'S MOUNTAIN GLACIERS ARE SURVEYED (3.38). In today's ice map blue less red
    says how far to move the glacier line, 20 m a step, so that the model has its
    glaciers where Natural Earth has them. Every other map is grey: no move. */
@@ -299,7 +301,7 @@ vec2 gWarpA=vec2(0.0), gWarpB=vec2(0.0);
    its place at the older one (index__MVFRAG, motionStep in app.js). */
 void warpAt(vec2 uv){
   if(uWarp<0.5) return;
-  vec4 v=mvRead(dispA,uv); gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
+  vec4 v=mvWay(dispA,uv); if(mvShare>=0.0) gMx=mvShare; gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
 }
 /* Where to sample each keyframe so the same crust lines up in both. Every
    crust-bound field goes through these two; RAINFALL DOES NOT, because rain
@@ -2274,6 +2276,7 @@ float coverAt(float a,float w){
   return mix(cool,hot,smoothstep(0.52,0.80,w));
 }
 void main(){
+  gMx=mixU();
   vec2 uv=vUv;
   if(uMapProj>1.5){
     /* SHEET BAKE (WP-10, plan A). The fragment IS one texel of an equirect

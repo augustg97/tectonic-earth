@@ -15,6 +15,19 @@ vec4 mvRead(sampler2D t, vec2 q){
   if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
 vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;

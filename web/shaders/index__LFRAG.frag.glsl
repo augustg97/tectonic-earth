@@ -1,6 +1,8 @@
 precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
-uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
+uniform float mixf; float gMx=0.0; float mixU(){ return mixf; }
+#define mixf gMx      // as in FRAG
+uniform float uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* The ground pyramid's window (3.32): the ground in view, seen from straight above uWinC, with uWinE and uWinN across
    it; uWin is its corner and size in radii of the Earth. uWinDraw 1: this pass lays the sheets into it. */
@@ -81,6 +83,7 @@ vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, fl
   return dd*in_;
 }
 void main(){
+  gMx=mixU();
   vec2 uv=vUv;
   if(uWinDraw>0.5){
     vec2 q=uWin.xy+vUv*uWin.zw; float r2=min(dot(q,q),0.9999);
@@ -94,7 +97,7 @@ void main(){
     uv=vec2(mlon/(2.0*PI)+0.5, 0.5+ll.y/PI);
   }
   vec2 ua=uv, ub=uv;
-  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvRead(dispA,uv)*uPair; ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
+  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,uv)*uPair; if(mvShare>=0.0) gMx=mix(gMx,mvShare,uPair); ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
   float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel

@@ -8,7 +8,7 @@ void main(){
   vec3 p=position;
   if(uDisp>0.0 && uMapProj<0.5){
     vec2 ua=uv, ub=uv;
-    if(uWarp>0.5){ vec4 v=mvRead(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
+    if(uWarp>0.5){ vec4 v=mvWay(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
     float z=mix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
     p+=normal*z*uDisp;
   }

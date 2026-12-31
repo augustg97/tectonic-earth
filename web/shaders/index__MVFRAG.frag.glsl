@@ -29,7 +29,7 @@ precision highp float;
    that passes ages whose drift has not come. w is 0 where there is none. */
 uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
-uniform float uPass, uM; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
+uniform float uPass, uM, uHalf; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
 varying vec2 vUv;
 const float PI=3.14159265359;
 /*@motion*/
@@ -66,9 +66,14 @@ void main(){
       float mark=d.w-miss*900.0-(k==0?0.0:0.02); if(mark>top){ top=mark; best=cr; }
     }
     vec3 xb=normalize(p+go(wC,best)-go(stepT,best)), xa=normalize(p-go(stepT,best));
-    gl_FragColor=vec4(dot(xa,E),dot(xa,N),dot(xb,E),dot(xb,N));
+    /* how much the ground here is stretched since the younger keyframe, and since the older (looked at backwards) */
+    vec3 e=mvE(best)*0.021, n=mvN(best)*0.021, de=go(stepT,normalize(best+e))-go(stepT,normalize(best-e)), dn=go(stepT,normalize(best+n))-go(stepT,normalize(best-n)),
+      we=go(wC,normalize(best+e))-go(wC,normalize(best-e)), wn=go(wC,normalize(best+n))-go(wC,normalize(best-n));
+    float q=1.0/(2.0*0.021*0.021), ja=(1.0+dot(de,e)*q)*(1.0+dot(dn,n)*q)-dot(de,n)*dot(dn,e)*q*q, jw=(1.0+dot(we,e)*q)*(1.0+dot(wn,n)*q)-dot(we,n)*dot(wn,e)*q*q;
+    ja=max(ja,0.05); float sa=max(1.0,ja), sb=max(1.0,ja/max(jw,0.05)), wa=(1.0-uM)/(sa*sa), wb=uM/(sb*sb), share=wb/max(wa+wb,1e-6);
+    gl_FragColor=vec4(dot(xa,E)+(uHalf>0.5?0.0:2.0*(1.0+floor(share*200.0+0.5))),dot(xa,N),dot(xb,E),dot(xb,N));
   } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
-  else if(uPass<4.5){ vec4 v=mvRead(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
+  else if(uPass<4.5){ vec4 v=mvWay(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
   else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
   else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }

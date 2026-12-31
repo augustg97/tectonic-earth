@@ -162,7 +162,9 @@ float iceAt(vec2 ua, vec2 ub, float k, float m){
   float a=uIceMap.x>0.5 ? iceTap(stkA,ua,k) : iceTap(stkB,ub,k);
   return (uIceMap.x>0.5 && uIceMap.y>0.5 && m>0.0) ? iceMix(a, iceTap(stkB,ub,k), m, uIceM) : a;
 }
-uniform float mixf, uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
+uniform float mixf; float gMx=0.0; float mixU(){ return mixf; }
+#define mixf gMx      // the moment between the keyframes, but where crust is born or lost the share of the picture that knows it (3.40, _motion.glsl)
+uniform float uTemp, uVeg, uIceT, uSeaT, uSchem, uDetail;
 /* TODAY'S MOUNTAIN GLACIERS ARE SURVEYED (3.38). In today's ice map blue less red
    says how far to move the glacier line, 20 m a step, so that the model has its
    glaciers where Natural Earth has them. Every other map is grey: no move. */
@@ -461,6 +463,19 @@ vec4 mvRead(sampler2D t, vec2 q){
   if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
 vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
@@ -472,7 +487,7 @@ vec2 mvOff(vec2 q, vec2 v){
    its place at the older one (index__MVFRAG, motionStep in app.js). */
 void warpAt(vec2 uv){
   if(uWarp<0.5) return;
-  vec4 v=mvRead(dispA,uv); gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
+  vec4 v=mvWay(dispA,uv); if(mvShare>=0.0) gMx=mvShare; gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
 }
 /* Where to sample each keyframe so the same crust lines up in both. Every
    crust-bound field goes through these two; RAINFALL DOES NOT, because rain
@@ -2447,6 +2462,7 @@ float coverAt(float a,float w){
   return mix(cool,hot,smoothstep(0.52,0.80,w));
 }
 void main(){
+  gMx=mixU();
   vec2 uv=vUv;
   if(uMapProj>1.5){
     /* SHEET BAKE (WP-10, plan A). The fragment IS one texel of an equirect
@@ -7123,7 +7139,9 @@ void main(){
 `,
 LFRAG:`precision highp float;
 uniform sampler2D sheetA, sheetB, elevA, elevB, dispA;
-uniform float mixf, uWarp, uMapProj, uMapLon, uSchem;
+uniform float mixf; float gMx=0.0; float mixU(){ return mixf; }
+#define mixf gMx      // as in FRAG
+uniform float uWarp, uMapProj, uMapLon, uSchem;
 uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* The ground pyramid's window (3.32): the ground in view, seen from straight above uWinC, with uWinE and uWinN across
    it; uWin is its corner and size in radii of the Earth. uWinDraw 1: this pass lays the sheets into it. */
@@ -7287,6 +7305,19 @@ vec4 mvRead(sampler2D t, vec2 q){
   if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
 vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
@@ -7337,6 +7368,7 @@ vec3 carried(sampler2D t, vec4 W, vec3 C, vec3 E, vec3 N, vec3 p, float here, fl
   return dd*in_;
 }
 void main(){
+  gMx=mixU();
   vec2 uv=vUv;
   if(uWinDraw>0.5){
     vec2 q=uWin.xy+vUv*uWin.zw; float r2=min(dot(q,q),0.9999);
@@ -7350,7 +7382,7 @@ void main(){
     uv=vec2(mlon/(2.0*PI)+0.5, 0.5+ll.y/PI);
   }
   vec2 ua=uv, ub=uv;
-  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvRead(dispA,uv)*uPair; ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
+  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,uv)*uPair; if(mvShare>=0.0) gMx=mix(gMx,mvShare,uPair); ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
   float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel
@@ -7434,6 +7466,19 @@ vec4 mvRead(sampler2D t, vec2 q){
   if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
+}
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
 vec2 mvOff(vec2 q, vec2 v){
   vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
@@ -7446,7 +7491,7 @@ void main(){
   vec3 p=position;
   if(uDisp>0.0 && uMapProj<0.5){
     vec2 ua=uv, ub=uv;
-    if(uWarp>0.5){ vec4 v=mvRead(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
+    if(uWarp>0.5){ vec4 v=mvWay(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
     float z=mix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
     p+=normal*z*uDisp;
   }
@@ -8278,7 +8323,7 @@ MVFRAG:`precision highp float;
    that passes ages whose drift has not come. w is 0 where there is none. */
 uniform sampler2D trace; uniform vec4 uTurn[48];
 uniform sampler2D drift, elevA, wP, wC, wN, stepT;
-uniform float uPass, uM; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
+uniform float uPass, uM, uHalf; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
 varying vec2 vUv;
 const float PI=3.14159265359;
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
@@ -8297,6 +8342,19 @@ vec4 mvRead(sampler2D t, vec2 q){
   vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
   if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
+}
+/* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
+   picture here (mvShare, 0 to 1; below 0 it is just the moment). It is the moment nearly everywhere. Where a rift opens
+   the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
+   goes under it is the other way about. Each point takes the picture that knows the place. */
+float mvShare=-1.0;
+vec4 mvWay(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
 vec2 mvOff(vec2 q, vec2 v){
@@ -8337,9 +8395,14 @@ void main(){
       float mark=d.w-miss*900.0-(k==0?0.0:0.02); if(mark>top){ top=mark; best=cr; }
     }
     vec3 xb=normalize(p+go(wC,best)-go(stepT,best)), xa=normalize(p-go(stepT,best));
-    gl_FragColor=vec4(dot(xa,E),dot(xa,N),dot(xb,E),dot(xb,N));
+    /* how much the ground here is stretched since the younger keyframe, and since the older (looked at backwards) */
+    vec3 e=mvE(best)*0.021, n=mvN(best)*0.021, de=go(stepT,normalize(best+e))-go(stepT,normalize(best-e)), dn=go(stepT,normalize(best+n))-go(stepT,normalize(best-n)),
+      we=go(wC,normalize(best+e))-go(wC,normalize(best-e)), wn=go(wC,normalize(best+n))-go(wC,normalize(best-n));
+    float q=1.0/(2.0*0.021*0.021), ja=(1.0+dot(de,e)*q)*(1.0+dot(dn,n)*q)-dot(de,n)*dot(dn,e)*q*q, jw=(1.0+dot(we,e)*q)*(1.0+dot(wn,n)*q)-dot(we,n)*dot(wn,e)*q*q;
+    ja=max(ja,0.05); float sa=max(1.0,ja), sb=max(1.0,ja/max(jw,0.05)), wa=(1.0-uM)/(sa*sa), wb=uM/(sb*sb), share=wb/max(wa+wb,1e-6);
+    gl_FragColor=vec4(dot(xa,E)+(uHalf>0.5?0.0:2.0*(1.0+floor(share*200.0+0.5))),dot(xa,N),dot(xb,E),dot(xb,N));
   } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
-  else if(uPass<4.5){ vec4 v=mvRead(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
+  else if(uPass<4.5){ vec4 v=mvWay(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
   else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
   else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }
@@ -8987,7 +9050,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-1537';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1541';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
