@@ -10992,7 +10992,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1541';
+const DATA_V='20261231-1545';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -14736,7 +14736,8 @@ function _mvDrift(k){                    // the evened drift from keyframe k to 
   const n=DATA.timeline.length; if(k<0||k>n-2)return null; const w=_mv.W.get(k); if(w){w.u=_frameNo;return w.rt;}
   const v=bindTex('v',k,true), e=bindTex('e',k,true); if(!v||!e)return null;
   let rt=null; if(_mv.W.size>5){ const o=[..._mv.W.entries()].sort((a,b)=>a[1].u-b[1].u)[0]; if(o[1].u<_frameNo){_mv.W.delete(o[0]);rt=o[1].rt;} }
-  rt=rt||_mvTarget(false); const u=_mv.m.uniforms; u.drift.value=v; u.elevA.value=e; u.uPass.value=0; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null; _flat(_mv.m,rt,0,0,MV_W,MV_W/2); _mv.W.set(k,{rt,u:_frameNo}); return rt;
+  rt=rt||_mvTarget(false); const u=_mv.m.uniforms; u.drift.value=v; u.elevA.value=e; u.uPass.value=0; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null;
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false; _flat(_mv.m,rt,0,0,MV_W,MV_W/2); renderer.setRenderTarget(prev); renderer.autoClear=ac; _mv.W.set(k,{rt,u:_frameNo}); return rt;
 }
 function _mvInit(){
   if(_mv.m)return;

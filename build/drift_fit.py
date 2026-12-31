@@ -96,7 +96,7 @@ def fit(mA, mB):
     D = D0.copy(); s0 = score(D); best = (s0, D0)
     for turn in range(2):
         x = back(even(D, lA)); aw = at(sA, x)
-        fr, fc = optical_flow_tvl1(pad(sB), pad(aw), attachment=9, tightness=.25, num_warp=5, num_iter=10, dtype=np.float32)
+        fr, fc = optical_flow_tvl1(pad(sB), pad(aw), attachment=20, tightness=.15, num_warp=5, num_iter=10, dtype=np.float32)
         fr, fc = fr[:, 64:-64], fc[:, 64:-64]
         c = np.cos(la); n = np.radians(fr * 180 / H); e = np.radians(-fc * 360 / W) * c          # row down is south; the crust has to go the other way
         k = np.clip((80 - np.abs(LAT)) / 8, 0, 1) * np.minimum(1, np.radians(5) / np.maximum(np.hypot(e, n), 1e-9))
