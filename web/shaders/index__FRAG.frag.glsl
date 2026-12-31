@@ -2425,7 +2425,6 @@ void main(){
   float dryb=max(smoothstep(0.985,0.998,wqa.g), smoothstep(0.985,0.998,wqb.g))*uDry;
   if(uDry>1.5) dryb=smoothstep(0.985,0.998, uDry<2.5 ? wqa.g : wqb.g);
   /* The shelf break as a distance: warped with the crust like the lake depth,
-  gPxC=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));     // km a pixel, for the shoreline, before anything branches
      interpolated between the two keyframes as a distance (so the edge moves
      smoothly instead of cross-fading), thresholded at one pixel. 0 in either
      file means "no field", and the palette keeps its smoothed-depth edge. */
@@ -2457,6 +2456,7 @@ void main(){
   float lonD=uv.x*360.0-180.0;
   float s2=sin(radians(lat)); s2*=s2;
   vec3 sdir=dirFromUv(uv);   // 3D position on the unit sphere (hoisted: the pole de-streak needs it)
+  gPxC=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));     // km a pixel, for the shoreline, before anything branches
 
   /* ================== POLE-CORRECT FIELD SAMPLING ==================
      Everything that made the poles warp follows from ONE fact: an
