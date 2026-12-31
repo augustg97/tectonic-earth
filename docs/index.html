@@ -10992,7 +10992,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1545';
+const DATA_V='20261231-1546';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -14553,7 +14553,7 @@ const _lattice=[];
 function pyrLattice(L){
   if(_lattice[L])return _lattice[L];
   const T=TectonicCarve, out=[], R=T.rows(L);
-  for(let r=0;r<R;r++){ const nc=T.cols(L,r), la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2));
+  out.at=[]; for(let r=0;r<R;r++){ out.at.push(out.length); const nc=T.cols(L,r), la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2));
     for(let c=0;c<nc;c++){ const lo=(c+0.5)/nc*2*Math.PI;
       out.push({L,r,c,id:L+'_'+r+'_'+c,x:-cl*Math.cos(lo),y:Math.sin(la),z:cl*Math.sin(lo),rad:1.15*Math.min(1,Math.hypot(ce*Math.PI/nc,Math.PI/R/2))}); } }
   return _lattice[L]=out;
@@ -14673,7 +14673,7 @@ function _batchRun(){
     const e=0.6/S; _cellMat.uniforms.yl.value.set(Math.max(0,-q.win.v/q.win.dv+(q.win.v<0?e:0)),Math.min(1,(1-q.win.v)/q.win.dv-(q.win.v+q.win.dv>1?e:0)));
     img.texture.generateMipmaps=true; cell(img,0,0,S,S,_bRT.texture,q.at[0],q.at[1],S,4*n);
     const had=!!t.img; _pyrDrop(t); t.img=img; t.res=q.res; t.size=Math.round(S*S*4*1.34); _pyr.bytes+=t.size; t.px=null; t.state=3; _pyr.drawn++;
-    if(!had){t.a=0;t.born=now;if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
+    if(!had){t.a=0;t.k=null;t.born=now;if(t.L<PYR_TOP)_pyr.soft=true;} _pyr.dirty=true;
   }
   _cellMat.uniforms.yl.value.set(0,1);
   if(R.length){ const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); R.forEach((q,i)=>_pyr.reads.push({t:q.t,b:q.b,s,last:i===R.length-1})); gl.flush(); }
@@ -14883,20 +14883,41 @@ let _baseMat=null,_layMat=null,_layScene=null,_layMesh=null;
 function _pyrWindowMats(){
   _baseMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,extensions:{derivatives:true},uniforms:{...liteMat.uniforms,tile:{value:null},uTileOn:{value:0},uWinDraw:{value:1}},      // its own `tile`: with the window bound as a texture while it is the target, the card refuses the draw and the old ground stays (trap 7.105)
     vertexShader:'varying vec2 vUv;varying vec3 vVN;varying vec3 vVP;void main(){vUv=uv;vVN=vec3(0.0,0.0,1.0);vVP=vec3(0.0,0.0,-1.0);gl_Position=vec4(position.xy,0.0,1.0);}',fragmentShader:liteMat.fragmentShader});
-  const n=TectonicCarve.N.toFixed(1);
+  const n=TectonicCarve.N.toFixed(1), pd=TectonicCarve.PAD.toFixed(1);
   _layMat=[0,1].map(k=>new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,
     // the colour is blended by how far the tile covers; the land flag in alpha is put in whole, in a second draw
     blendSrc:k?THREE.ZeroFactor:THREE.SrcAlphaFactor,blendDst:k?THREE.OneFactor:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:k?THREE.OneFactor:THREE.ZeroFactor,blendDstAlpha:k?THREE.ZeroFactor:THREE.OneFactor,
-    side:THREE.DoubleSide,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},a:{value:1},uWin:liteMat.uniforms.uWin,uWinC:liteMat.uniforms.uWinC,uWinE:liteMat.uniforms.uWinE,uWinN:liteMat.uniforms.uWinN},
+    side:THREE.DoubleSide,uniforms:{tex:{value:null},rect:{value:new THREE.Vector4()},a:{value:new THREE.Vector4(1,1,1,1)},uWin:liteMat.uniforms.uWin,uWinC:liteMat.uniforms.uWinC,uWinE:liteMat.uniforms.uWinE,uWinN:liteMat.uniforms.uWinN},
     vertexShader:'uniform vec4 rect,uWin;uniform vec3 uWinE,uWinN;varying vec2 vUv;void main(){vUv=uv;float lo=(rect.x+uv.x*rect.z)*6.283185307,la=(clamp(rect.y+uv.y*rect.w,0.0,1.0)-0.5)*3.141592654,c=cos(la);'+
       'vec3 p=vec3(-c*cos(lo),sin(la),c*sin(lo));vec2 q=(vec2(dot(p,uWinE),dot(p,uWinN))-uWin.xy)/uWin.zw;gl_Position=vec4(q*2.0-1.0,0.0,1.0);}',
-    fragmentShader:'precision highp float;uniform sampler2D tex;uniform float a;varying vec2 vUv;void main(){vec2 e=min(vUv,1.0-vUv)*'+n+';float k=a*smoothstep(3.0,31.0,min(e.x,e.y));vec4 c=texture2D(tex,vUv);'+
+    fragmentShader:'precision highp float;uniform sampler2D tex;uniform vec4 a;varying vec2 vUv;void main(){vec2 e=min(vUv,1.0-vUv)*'+n+',h=smoothstep(0.0,1.0,(vUv*'+n+'-'+pd+')/('+n+'-2.0*'+pd+'));float k=mix(mix(a.x,a.y,h.x),mix(a.z,a.w,h.x),h.y)*smoothstep(3.0,31.0,min(e.x,e.y));vec4 c=texture2D(tex,vUv);'+
       (k?'if(k<0.5)discard;gl_FragColor=c;}':'gl_FragColor=vec4(c.rgb,k);}')}));
   _layScene=new THREE.Scene(); _layMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1,16,16),_layMat[0]); _layMesh.frustumCulled=false; _layScene.add(_layMesh);
 }
+/* NO SQUARES (3.40). A tile used to fade in whole, so a pan met the edge of the
+   ground already cut as a row of large squares, each one lit at its own moment.
+   Now every corner has its own share, and it rises only when all the tiles that
+   meet there have come: the front of the finer ground is a slope one tile wide,
+   and a single tile among coarser ones never shows its outline. A neighbour
+   outside the view counts as there once the view rests, since nothing waits
+   for it. A share only ever rises. */
+const _one4=new THREE.Vector4(1,1,1,1), _lay4=new THREE.Vector4();
+const _pyrTo=(t,now)=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
+function _pyrCorners(t,now,rest,put){           // the shares now; false while any of them is still to rise
+  const T=TectonicCarve, R=T.rows(t.L), lat=pyrLattice(t.L), at=lat.at, nc=T.cols(t.L,t.r), me=_pyrTo(t,now); let all=true, up=false;
+  if(!t.k)t.k=[0,0,0,0];
+  for(let j=0;j<4;j++){
+    let m=me; const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1);
+    if(m>t.k[j])for(let i=0;i<4&&m>0;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(r===t.r&&c===t.c)continue;
+      const q=lat[at[r]+c], o=_pyr.tiles.get(q.id); if(o&&o.img)m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
+    if(m>t.k[j]){ put[j]=(m-t.k[j])/(1-t.k[j]); t.k[j]=m; up=true; }else put[j]=0;
+    if(t.k[j]<1)all=false;
+  }
+  t.a=all?1:Math.min(0.999,Math.max(t.k[0],t.k[1],t.k[2],t.k[3])); return up;
+}
 function _layTile(w,t,a){
   const win=TectonicCarve.tileWin(t.L,t.r,t.c); w.rt.viewport.set(0,0,w.W,w.H); renderer.setRenderTarget(w.rt);
-  for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value=a; _layMesh.material=m; renderer.render(_layScene,_flatCam); }
+  for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value.copy(a); _layMesh.material=m; renderer.render(_layScene,_flatCam); }
 }
 /* THE HAND-OVER (3.35). After a move in time the carried ground lies under the
    window, as fine as it was when it was cut. Laid as they came, the coarse
@@ -14910,7 +14931,7 @@ function _pyrHold(v,now){
   if(_hold.key!==_pyr.key){_hold.key=_pyr.key;_hold.C.copy(v.C);_hold.px=v.px;_hold.at=now;}
   const K=liteMat.uniforms.uCarK.value, there=_pyr.fresh===_pyr.key&&_pyr.left===0;
   if(!there&&_mo.car.length&&Math.max(K.x,K.y)>0.45&&now-_hold.at<6000&&_hold.C.distanceTo(v.C)<0.25*(v.x1-v.x0)&&v.px<_hold.px*1.35&&v.px>_hold.px*0.65)return true;
-  _hold.done=_pyr.key; for(const t of _pyr.tiles.values())if(t.img){t.a=0;t.born=now;} _pyr.dirty=true; return false;
+  _hold.done=_pyr.key; for(const t of _pyr.tiles.values())if(t.img){t.a=0;t.k=null;t.born=now;} _pyr.dirty=true; return false;
 }
 /* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
 function pyrWindow(){
@@ -14942,18 +14963,22 @@ function pyrWindow(){
   if(whole||(_pyr.dirty&&now-(_pyr.laidAt||0)>22)){                         // tiles fade in at 45 steps a second, which leaves the card a frame in two for cutting more
     _pyr.laidAt=now; if(!_layMat)_pyrWindowMats();
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, L=Lv; renderer.autoClear=false;
-    let fresh=[], over=0;
-    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){if(!held(t))fresh.push(t);} else if(t.img)over=Math.max(over,t.L);
-    fresh.sort((a,b)=>a.L-b.L); let more=false; const to=t=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
-    if(!whole&&fresh.some((t,i)=>t.L<over||(i&&fresh[i-1].L<t.L)))whole=true;          // a coarse tile must go under the finer ones already there
+    let fresh=[];
+    if(live)for(const t of _pyr.tiles.values())if(t.img&&t.a<1){if(!held(t))fresh.push(t);} 
+    fresh.sort((a,b)=>a.L-b.L); let more=false; const inc=[0,0,0,0], rest=now-(loop._sigAt||0)>120;
+    if(!whole)for(const t of fresh)t.up=_pyrCorners(t,now,rest,t.inc||(t.inc=[0,0,0,0]));
+    if(!whole)for(const t of fresh)if(t.up&&t.L<L+1){                    // a coarse tile must go under the finer ones already laid over it
+      const q=pyrLattice(t.L)[pyrLattice(t.L).at[t.r]+t.c];
+      for(const o of _pyr.tiles.values())if(o.L>t.L&&o.img&&o.a>0){ const p=pyrLattice(o.L)[pyrLattice(o.L).at[o.r]+o.c]; if((p.x-q.x)**2+(p.y-q.y)**2+(p.z-q.z)**2<(p.rad+q.rad)**2){whole=true;break;} }
+      if(whole)break;
+    }
     const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img||held(t))continue; t.a=Math.max(t.a,to(t)); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img||held(t))continue; _pyrCorners(t,now,rest,inc); if(t.a>0.003)_layTile(w,t,_lay4.fromArray(t.k)); if(t.a<1)more=true; }
       _pyr.laid++; _pyr.winLive=false;
-    }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
+    }else for(const t of fresh){ if(t.up)_layTile(w,t,_lay4.fromArray(t.inc)); if(t.a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
-    for(const t of fresh)if(t.a<1&&now-t.born>PYR_FADE)t.a=1;        // out of the window: no need to fade it
     _pyr.dirty=more||fresh.some(t=>t.a<1); _pyr.soft=fresh.some(t=>t.a<1&&t.L<PYR_TOP); _pyr.n++; renderer.setRenderTarget(prev); renderer.autoClear=ac;
   }
   U.tile.value=w.rt.texture; U.uTileOn.value=1;
@@ -15198,7 +15223,7 @@ function pumpRoll(rawMs){
   U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; U.uCarK.value.set(0,0,0,0);
   U.uWin.value.set(w.x0,w.y0,w.x1-w.x0,w.y1-w.y0); U.uWinC.value.copy(w.C); U.uWinE.value.copy(w.E); U.uWinN.value.copy(w.N);
   const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false;
-  _flat(_baseMat,rt,0,0,W,H); for(let l=1;l<=R.L;l++)for(const q of pyrIn(l,w,w,0.02)){ const t=_pyr.tiles.get(q.id); if(t&&t.img)_layTile(w,t,1); }
+  _flat(_baseMat,rt,0,0,W,H); for(let l=1;l<=R.L;l++)for(const q of pyrIn(l,w,w,0.02)){ const t=_pyr.tiles.get(q.id); if(t&&t.img)_layTile(w,t,_one4); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
   _mo.car.push(_carryFrom(w,A[R.k].age)); _mo.log.push([A[R.k].age,R.want.length,Math.round(R.t-R.at),Math.round(now-R.at),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); _mo.mix=0; _mo.rolled++; _mo.rollS=Math.max(1.5,Math.min(8,(now-R.at)/1000+1)); _mo.roll=null;
 }
