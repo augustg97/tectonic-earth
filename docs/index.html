@@ -10512,7 +10512,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0438';
+const DATA_V='20261231-0440';
 const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -14028,7 +14028,7 @@ const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeo
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(14,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?170:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_LAG=30, PYR_FADE=320;
+const PYR_BYTES=(_bigGpu?_cores>=12?960:640:170)*1048576, PYR_PARS=_bigGpu?170:50, PYR_WIN_PX=(_bigGpu?16:6)*1048576, PYR_LAG=30, PYR_FADE=560;
 const _pyr={key:'',tiles:new Map(),bytes:0,win:null,winKey:'',n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],spare:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
@@ -14246,6 +14246,15 @@ function _pyrSpare(v,L,room){
   if(L===1){ const C=v.C; for(const t of pyrLattice(1).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp)out.push(t); }
   return out.slice(0,room);
 }
+/* How far behind the card is: the age of the oldest work it has not finished.
+   Handed more than it can draw between two frames, it holds the page up, for up
+   to half a second in a fast zoom, and every tile comes later too (3.37). */
+const _pyrQ=[];
+function _pyrBehind(now){
+  const gl=renderer.getContext(); while(_pyrQ.length&&gl.clientWaitSync(_pyrQ[0].s,0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(_pyrQ.shift().s);
+  const ms=_pyrQ.length?now-_pyrQ[0].at:0; if(ms)_pt('behind',ms); return ms;
+}
+function _pyrFence(now){ const gl=renderer.getContext(); _pyrQ.push({s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),at:now}); gl.flush(); }
 /* After a frame: gather what the workers and the card have finished, and hand out the next work. */
 function pumpPyramid(rawMs){
   _pyr.busy=false;
@@ -14270,11 +14279,7 @@ function pumpPyramid(rawMs){
     }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(PYR_BYTES*0.82/(_pyr.each||5.5e5))-need.length))):need;
     _pyr.want=want;
   }
-  /* How far behind the card is: the age of the oldest work it has not finished.
-     Handed more than it can draw between two frames, it holds the page up, for
-     up to half a second in a fast zoom, and every tile comes later too. */
-  const gl=renderer.getContext(), Q=_pyr.fences||(_pyr.fences=[]); while(Q.length&&gl.clientWaitSync(Q[0].s,0,0)!==gl.TIMEOUT_EXPIRED)gl.deleteSync(Q.shift().s);
-  const full=Q.length>0&&now-Q[0].at>PYR_LAG; if(Q.length)_pt('behind',now-Q[0].at);
+  const full=_pyrBehind(now)>PYR_LAG;
   const p1=performance.now(); _pt('list',p1-now); let room=_pyr.px, left=0, n=0, first=0, rough=0; const st=_pyr.stamp;
   if(!full)for(const q of want){
     const nd=q.nd===st, k=_pyrStep(q,nd&&q.L===L?res:1); n++; if(k<0)continue; left++; if(nd){first++; if(q.L<L)rough++;}
@@ -14282,7 +14287,7 @@ function pumpPyramid(rawMs){
   }
   for(;n<want.length;n++)if(want[n].nd===st){ const t=_pyr.tiles.get(want[n].id); if(!t||!t.img){first++; if(want[n].L<L)rough++;} }      // stopped short of them
   _pyr.left=first; _pyr.rough=_pyr.soft?1:rough; _pyr.fresh=_pyr.key; if(first&&!_pyr.t0)_pyr.t0=now; if(!first&&_pyr.t0){_pyr.ms=now-_pyr.t0;_pyr.t0=0;}
-  if(room<_pyr.px){ Q.push({s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),at:now}); gl.flush(); }
+  if(room<_pyr.px)_pyrFence(now);
   _pyr.busy=left>0||full||_pyr.dirty; if(_pyr.busy)_refineBusy=true;
   const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
 }
@@ -14535,7 +14540,7 @@ function pumpRoll(rawMs){
     if(_mo.car[0]&&Math.abs(_mo.car[0].age-A[k].age)<2)return;
     R=_mo.roll={k,at:now,v:null,want:null,L:0,res:1}; pyrClear(); _pyr.key='roll'+k;
   }
-  if(!_sheetKindsResident(R.k)||!sheetReady(R.k))return;
+  if(!_sheetKindsResident(R.k)||!sheetReady(R.k)||_pyrBehind(now)>PYR_LAG)return;
   if(!R.v){
     cam.updateMatrixWorld(); globe.updateMatrixWorld(); const v=pyrView(); if(!v)return;
     const s=_bound.p>=0?_slotUnder(_bound.p,v.C):-1, a=new THREE.Quaternion();
@@ -14546,6 +14551,7 @@ function pumpRoll(rawMs){
   bindStill(R.k);                                                            // bindTextures() puts the pair on screen back before the next frame
   _pyr.mark=_pyr.clock+1; let room=_pyr.px, left=0;
   for(const q of R.want){ const c=_pyrStep(q,1); if(c<0)continue; left++; if(c>0){room-=c;if(room<=0)break;} }
+  if(room<_pyr.px)_pyrFence(now);
   if(left){_pyrTrim();return;}
   // all there: lay them over that age's own sheet, and keep the difference
   const v=R.v, U=liteMat.uniforms, X=(v.x1-v.x0)*6371, Y=(v.y1-v.y0)*6371, cap=Math.min(4096,renderer.capabilities.maxTextureSize), km=Math.max(v.px*0.9,X/cap,Y/cap,Math.sqrt(X*Y/(PYR_WIN_PX/2)));
