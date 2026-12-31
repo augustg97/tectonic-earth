@@ -315,11 +315,11 @@ function readPar(p,to){
   for(let i=0;i<NN;i++){ d[i]=p.d[i]*0.25; A[i]=Math.pow(2,p.A[i]/2048)-1; const k=p.r[i]; rec[i]=k<8?i+ROFF[k]:i; }
   return {d,A,rec};
 }
-/* ONE PARCEL A TILE (3.41). A tile's inputs, its parent's ground, its own ground and its picture come to 3.4 MB. Made
+/* ONE PARCEL A TILE (3.41). A tile's inputs, its parent's ground, its own ground and its picture come to 2.2 MB. Made
    anew for each of a few hundred tiles a second they had the browser clearing up after itself, and it stops the whole
    page to do that: a third of a second to a second at a time, at any moment of a zoom. Now one buffer goes to the worker
    with the inputs in it, comes back with the results in it, and is used again. */
-const SLAB={inp:0,par:NN*16,px:NN*21,size:NN*33};
+const SLAB={inp:0,par:NN*16,px:0,size:NN*21};      // the picture lies over the inputs, which are read by then (3.42.1)
 const slabPar=(b,o)=>({d:new Int16Array(b,o,NN),A:new Uint16Array(b,o+NN*2,NN),r:new Uint8Array(b,o+NN*4,NN)});
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){

@@ -4222,6 +4222,16 @@ void main(){
       rock=mix(rock, vec3(0.470,0.440,0.400), 0.35*smoothstep(1400.0,3200.0,zp));
       rock*=1.0+(fine*0.15+fine2*0.10+duri*0.12);
       rock*=(1.0+meso*0.30)*mix(coolT, warmT, clamp(0.5+prov*1.6,0.0,1.0));
+      /* HALF-GROWN LAND (3.42.1). Where a forest stands thin over wet ground, as after the end of the Permian, what shows
+         between the trees is soil, one brown, in ragged openings from 100 km down to 10 and more of them on high ground. The
+         bare world's domes and basins showed through it evenly, and read as round pale blotches 200 km wide. */
+      float soil=smoothstep(0.02,0.40,uVeg)*smoothstep(0.12,0.50,h);
+      if(soil>0.004){
+        rock=mix(rock, vec3(0.452,0.378,0.300)*(1.0+meso*0.30+fine*0.12+fine2*0.10), 0.86*soil);
+        vec3 rw=mdc+wq3*0.03+(vec3(vnoise3(mdc*120.0+5.0),vnoise3(mdc*120.0+23.0),vnoise3(mdc*120.0+47.0))-0.5)*0.014;
+        float rg=0.55*seamFbm(rw,55.0,13.0)+0.45*seamFbm(rw,210.0,31.0)-0.5+clamp((zp-gMac)/500.0,-0.10,0.10);
+        bareG=clamp(bareG+soil*bareG*(1.0-bareG)*1.7*clamp(rg*4.5,-1.0,1.0),0.0,1.0);
+      }
       col=mix(col, rock, clamp(bareG,0.0,1.0));
       /* Rivers with no roots to hold their banks did not meander: they spread
          into braidplains tens of km wide, pale gravel laced with shifting water. */
@@ -6619,7 +6629,7 @@ void main(){
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
-    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
+    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w);       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
@@ -6732,7 +6742,7 @@ void main(){
       col=mix(col, col*mix(vec3(1.10,1.02,0.88),vec3(0.86,1.02,0.84),step(tn,0.0)), k*abs(tn)*am*wf*0.42);
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
-      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85); }
+      col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85*(1.0-(1.0-dry)*smoothstep(0.02,0.40,uVeg))); }
     float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
@@ -8238,6 +8248,15 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
      flat patches with square corners. The line is now ragged at the scale of
      fields and gullies, and one ground thins into the other across it. */
   float rag=(vnoise3(mk/9.0+61.0)-0.5)*0.20+(vnoise3(mk/3.1+83.0)-0.5)*0.12; T+=rag*9.0;
+  /* PLANTS OR BARE GROUND IS THE PIXEL'S CHOICE (3.42.1). It was the piece's: where the cover is half, half of the pieces were
+     forest and half stone, and as a piece is round and 90 km wide, dry margins and the thin forests after a mass extinction
+     were dotted with brown discs. Now each pixel takes its share of both, more of the forest's the greener its own colour is,
+     and a little raggedness; only the kind of stone is still chosen a piece at a time. */
+  float mid=4.0*w[5]*(1.0-w[5]), mp=clamp(w[5]+mid*(clamp(0.95*(c.g/max(c.r,0.05)-1.12),-0.5,0.5)+0.55*(vnoise3(mk/38.0+9.0)-0.5)+0.40*(vnoise3(mk/13.0+27.0)-0.5)+0.8*rag),0.0,1.0);
+  for(int j=0;j<5;j++)w[j]/=max(1.0-w[5],0.001);
+  /* The stones differ in their mean, and a brown one among pale ones was a brown disc on the Sahara: each is brought most of
+     the way to the mean of what lies here, and keeps its own grain. */
+  vec3 bm=vec3(0.0); float bw=1e-4; for(int j=1;j<5;j++)if(w[j]>0.01){ vec3 r=vec3(0.0); for(int v=0;v<6;v++)r+=GM[j*6+v]; bm+=r/6.0*w[j]; bw+=w[j]; } bm=max(bm/bw,vec3(0.05));
   const float S=92.0; vec3 p=mk/S+200.0, pw=p+wob*0.34, b=floor(pw); vec3 up=normalize(mk), acc=vec3(0.0); float sum=1e-5;
   for(int i=0;i<27;i++){
     vec3 o=vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0, id=b+o;
@@ -8249,14 +8268,14 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
     u=clamp(u,0.012*exp2(lod),1.0-0.012*exp2(lod));
     float c0=0.0; const float E=0.09;
     for(int j=0;j<6;j++){
-      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==5?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m*=smoothstep(0.0,0.03,w[j]); if(m<0.01)continue;
+      float c1=c0+w[j], m=(j==0?1.0:smoothstep(c0-E,c0+E,k))-(j==4?0.0:smoothstep(c1-E,c1+E,k)); c0=c1; m=j==5?mp:m*smoothstep(0.0,0.03,w[j])*(1.0-mp); if(m<0.01)continue;
       float ca0=pieceCol(j,z,a,c,T,h-0.07), ca1=pieceCol(j,z,a,c,T,h+0.07), f=1.0;
       if(ca0!=ca1){ float H=h<0.675?0.55:0.80; f=smoothstep(H-0.07,H+0.07,h); }
       for(int v=0;v<2;v++){
         float col=v==0?ca1:ca0, mv=m*(v==0?f:1.0-f)*g; if(mv<0.002*g)continue;
         vec3 t=texture2DLodEXT(uLib,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb;
         // a sand sea keeps the colour FRAG gave it and takes only the grain: a red piece beside a cream one showed as blots 90 km wide (3.36)
-        acc+=(j==0 ? t/GM[int(col)]*sandC : t*pow(GM[j*6+int(col)],vec3(GEXP-1.0)))*mv; sum+=mv;
+        vec3 gm=GM[j*6+int(col)]; acc+=(j==0 ? t/GM[int(col)]*sandC : t/gm*pow(j==5?gm:mix(gm,bm,0.7),vec3(GEXP)))*mv; sum+=mv;
       }
     }
   }
@@ -8386,9 +8405,10 @@ SKYFRAG:`precision highp float;
    over some hundreds of kilometres, and the clouds read only that.
    uPass 0, from the pair's heights and rain: x land, y rain weighted by land,
    z the cold-water deck's place off a west-facing shore, w height (km).
-   uPass 1, that spread out: x and y by about 300 km, z by 250, w by 90. */
-uniform sampler2D elevA, elevB, rainA, rainB, sky;
-uniform float mixf, uPass;
+   uPass 1, that spread out: x and y by about 300 km, z by 250, w by 90.
+   uPass 2, the last sky a step on its way to the new one (3.42.1). */
+uniform sampler2D elevA, elevB, rainA, rainB, sky, was;
+uniform float mixf, uPass, uK;
 varying vec2 vUv;
 const float PI=3.14159265359;
 float hAt(vec2 q){
@@ -8399,6 +8419,7 @@ float hAt(vec2 q){
 }
 float slope(vec2 q){ return smoothstep(-2500.0,300.0,hAt(q)); }
 void main(){
+  if(uPass>1.5){ gl_FragColor=mix(texture2D(was,vUv),texture2D(sky,vUv),uK); return; }
   float lat=(vUv.y-0.5)*PI, cs=1.0/max(0.10,cos(lat));
   if(uPass<0.5){
     float h=hAt(vUv), land=smoothstep(-80.0,160.0,h);
