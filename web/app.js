@@ -397,7 +397,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2332';
+const DATA_V='20261231-2334';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1223,7 +1223,7 @@ function initGL(){
   cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
     /* nor have these: uploaded once and let go. Left in place they came back as nothing, which reads as the steepest slope there is (3.42). */
-    _floorTex=null; _fine=null; for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
+    _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
   });
   cv.addEventListener('webglcontextrestored',()=>{ if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
@@ -4907,13 +4907,14 @@ function _fineInit(){
 const _fq=new THREE.Quaternion(), _fv=new THREE.Vector3();
 const _groundAge=()=>_pyr.ref?_pyr.ref.age:state.age;                // in playback the ground is made for a keyframe ahead of the clock (3.42.1)
 function _fineOf(t){
-  if(t.L<2)return null; const A=_groundAge(), f=frameAt(A), key=A; if(t.fk===key)return t.fs; const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map();
+  if(t.L<2)return null; const A=_groundAge(), f=frameAt(A), key=A; if(Math.abs(A)>220)return null; if(t.fk===key)return t.fS;     // none of today's floor is left that far off: no sheets to fetch (3.44)
+   const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map();
   for(let j=0;j<3;j++)for(let i=0;i<3;i++){
     const lo=(t.c+i/2)/nc*2*Math.PI, la=((t.r+j/2)/R-0.5)*Math.PI*0.9999; _fv.set(-Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo));
     if(Math.abs(A)>0.5){ const s=_slotUnder(f.i,_fv); if(s<0||!_crustTurn(f.i,s,A,_fq))continue; _fv.applyQuaternion(_fq.conjugate()); }
     const u=(Math.atan2(_fv.z,-_fv.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,_fv.y)))/Math.PI+0.5, c=Math.min(15,Math.floor(u*16)), r=Math.min(7,Math.floor((1-v)*8)); S.set(r+'_'+c,{id:r+'_'+c,r,c});
   }
-  t.fk=key; return t.fs=[...S.values()].slice(0,8);
+  t.fk=key; return t.fS=[...S.values()].slice(0,8);
 }
 function _fineReady(t){
   const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return false;

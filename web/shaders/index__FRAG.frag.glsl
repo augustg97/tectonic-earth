@@ -6443,7 +6443,7 @@ void main(){
        floor slopes, laid by GRFRAG: today's own relief wherever the crust still
        exists, pieces of real floor of the same kind where it is gone. It takes the
        place of every ridge and canyon drawn by formula above. README 5.38. */
-    if(gPl>0.0 && uFloor.x>0.0 && uFloor.w>0.5 && uSchem<0.5){
+    if(gPl>0.0 && uFloor.x>0.0 && uFloor.w>0.5 && uSchem<0.5 && abs(gIceK)<=0.5){     // beside pack ice the tile's fourth plane holds the ice's picture (3.44)
       gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
       vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
       nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
@@ -6995,7 +6995,7 @@ void main(){
        carved ground, up the hollows and round the spurs. */
     if(gCv>0.02) lakeDepth+=gCv*smoothstep(0.3,2.5,lakeDepth)*(1.0-smoothstep(14.0,30.0,lakeDepth))
       *(clamp(-cvS(gCv2.g,500.0)*0.09,-3.5,5.0)+4.0*smoothstep(3.0,0.6,gCv1.r*16.0)*smoothstep(3.0,4.2,gCv1.g*6.5));
-    if(gPxKm<3.2 && landIce<0.5 && z>=wl && uShore.z>0.0) lakeDepth=max(lakeDepth,smallLakes(matDir(sdir),T,Rf,zp));
+    if(gPxKm<3.2 && landIce<0.5 && z>=wl && uShore.z>0.0) { float smD=smallLakes(matDir(sdir),T,Rf,zp); if(smD>lakeDepth) lakeDepth=smD; else gSmL=vec3(0.0); }     // a tarn's own colour stays out of the great lakes (3.44)
     // Anti-alias the shoreline in SCREEN space: fwidth gives the depth change per
     // pixel, so the waterline resolves to a clean ~1px edge at any zoom instead
     // of a stair-stepped block.
