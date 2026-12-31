@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1716';
+const DATA_V='20261231-1717';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3885,7 +3885,7 @@ const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeo
 const _cores=navigator.hardwareConcurrency||4, _bigGpu=(navigator.deviceMemory||8)>=8&&_cores>=8;
 const CARVE_WORKERS=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_CAP=_bigGpu?_cores>=12?1600:1050:300, PYR_PARS=_bigGpu?400:120, PYR_LAG=30, PYR_FADE=360;
+const PYR_CAP=_bigGpu?_cores>=12?1600:1050:300, PYR_PARS=_bigGpu?400:120, PYR_LAG=_bigGpu?45:30, PYR_FADE=360;
 const _pyr={tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0,ref:null,left:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
@@ -4316,7 +4316,10 @@ function pumpPyramid(rawMs){
   const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
 }
 /* How many pixels a frame may draw. About 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed. */
-function _pyrPace(rawMs){ if(rawMs>30)_pyr.px=Math.max(1.5e5,_pyr.px*0.75); else if(rawMs<20)_pyr.px=Math.min(1.6e6,_pyr.px*1.12); }
+function _pyrPace(rawMs){
+  const still=!state.playing&&performance.now()-(loop._sigAt||0)>250, m=_bigGpu?still?1e6:4e5:1.5e5;      // nothing moves but the weather: a frame may take longer, and the ground is there sooner (3.41)
+  if(rawMs>(still?55:30))_pyr.px=_pyr.px*0.75; else if(rawMs<(still?36:20))_pyr.px=_pyr.px*1.12; _pyr.px=Math.max(m,Math.min(1.6e6,_pyr.px));
+}
 /* Go down the list as far as this frame allows. Returns how many are still to come; _pyr.left counts those the view needs. */
 function _pyrWork(want,now){
   const st=_pyr.stamp; let room=_pyr.px, left=0, n=0, first=0;
@@ -4727,7 +4730,7 @@ function _cloudsApart(camera,W,H){
   if(!_air2.q)_air2.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
     fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);if(gl_FragColor.a<0.002)discard;}'}));
   const e=[...camera.matrixWorld.elements,...camera.projectionMatrix.elements,...clouds.matrixWorld.elements,clouds.visible,mapClouds.visible,clouds.material.uniforms.uCloud.value,state.age].join(), ac=renderer.autoClear;
-  if(e!==_air2.key||(++_air2.n&1)){
+  if(e!==_air2.key||++_air2.n%(_pyr.busy?4:2)===0){
     _air2.key=e; const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); renderer.setClearColor(0,0); renderer.autoClear=true;
     camera.layers.set(CLOUD_LAYER); renderer.setRenderTarget(_air2.rt); renderer.render(scene,camera); renderer.setClearColor(cc,ca);
   }
