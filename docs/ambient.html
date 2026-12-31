@@ -543,6 +543,7 @@ vec3 gAlb=vec3(0.0); float gShd=1.0;
 float gEroA=0.0;   // the erosion relief's first-octave amplitude here, to normalise its tone
 float gIceDeep=0.0; // how far inside a land ice sheet this pixel is (0 margin, 1 deep), set in the ice block
 float gIceA=0.0;    // the land-ice opacity the ice block painted (0 bare ground .. 1 a solid sheet)
+vec4 gIceCol=vec4(0.0);   // the sheet's own colour, and how surely it hides the ground (3.38)
 float gIceOv=0.0;    // metres above the glacier line here (3.38)
 float gWall=0.0;     // how much of a steep wall the carved ground is here (3.38)
 float gSnowC=0.0;   // the snow and glacier cover the land block painted (for the steep-rock term)
@@ -4784,6 +4785,7 @@ void main(){
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
       float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
       col=mix(col, iceCol, iceAlpha);
+      gIceCol=vec4(iceCol, iceAlpha*smoothstep(0.8,3.0,iceIm)*(1.0-uSnowball));
       gIceA=iceAlpha;
     }
     /* THE GROUND IN FRONT OF THE ICE (3.28): outwash and moraine, grey-brown and
@@ -4862,15 +4864,15 @@ void main(){
       vec3 qp=sdir+0.0035*w1+0.0012*w2;
       float lead=max(iceCrack(qp,40.0,3.4,gPxKm), 0.7*iceCrack(qp.zxy+3.0,112.0,1.7,gPxKm));
       float floes=0.0;
-      if(nearF>0.01 && solid<0.99){ vec3 c=iceCell(ql*760.0); floes=(1.0-smoothstep(0.04,0.22,c.y))*(1.0-solid)*nearF; }   // ~8 km, only in the loose belt
-      sa=mix(loose*(1.0-0.40*floes), 1.0-0.52*lead, solid);
+      if(nearF>0.01 && solid<0.99) floes=smoothstep(0.42,0.62,0.55*vnoise3(ql*1250.0)+0.45*vnoise3(ql*3100.0+7.0))*(1.0-solid)*nearF;   // brash a few km across, only in the loose belt
+      sa=mix(loose*(1.0-0.45*floes), 1.0-0.52*lead, solid);
       sa=mix(sa, smoothstep(-0.3,0.3,dSn), glacS);      // a sea glacier, not a pack
       sa*=smoothstep(-2.3,-1.0,dSn);
-      float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(-0.2,0.6,iceL), uIceNow);
+      float gnd=mix(shelf*smoothstep(0.0,2.0,iceL), smoothstep(0.45,0.95,iceL), uIceNow);
       vec3 mdg=matDir(sdir);
       float gT=clamp(0.5+1.2*(seamFbm(mdg,13.0,53.0)-0.5)+0.8*(fbm3(mdg*46.0+17.0)-0.5),0.0,1.0);   // the same snow as the land block's
       // grounded ice and an ice shelf are a sheet, not a raft: they end in a cliff
-      sa=mix(sa, smoothstep(-0.12,0.12,iceL+(fbm3(sdir*300.0+3.0)-0.5)*0.5), gnd);
+      sa=mix(sa, smoothstep(-0.12,0.12,iceL-0.35*uIceNow+(fbm3(sdir*300.0+3.0)-0.5)*0.5), gnd);
       float tone=0.62+1.1*(fbm3(qp*24.0+31.7)-0.5)+0.55*(fbm3(qp*130.0+9.0)-0.5)-0.28*(1.0-solid);
       shelfCol=mix(vec3(0.560,0.640,0.700), vec3(0.785,0.815,0.838), smoothstep(0.05,0.85,tone));
       shelfCol=mix(shelfCol, mix(vec3(0.752,0.786,0.814),vec3(0.806,0.826,0.842),gT), gnd);
@@ -6528,6 +6530,7 @@ void main(){
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per
      view in the carving's fourth plane). */
+  if(z>=wl) col=mix(col, gIceCol.rgb, gIceCol.a*(1.0-nunIce));     // whatever the ground was given since, it lies under the ice (3.38)
   gRugG=rugC;
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
@@ -8662,7 +8665,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-336', FIELD_V='20261230-333', IMAGERY_V='20261231-336';
-const DATA_V='20261231-0536';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-0538';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 let SHEET_DIR='sheets2048/';   // the lean set this page runs on; sheets/ (4096, the app's) if it is all the site ships
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
