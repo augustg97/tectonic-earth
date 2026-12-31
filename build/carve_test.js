@@ -1,5 +1,5 @@
 /* The carving's own checks (README 5.26). node build/carve_test.js
-   A made-up range beside a sea, run as three levels of tiles: every cell drains
+   A made-up range beside a sea, run as four levels of tiles: every cell drains
    to the sea or the rim, rivers never climb, the same tile comes out the same
    twice, and the packed picture says what the arrays say. */
 const C=require('../web/carve.js'), assert=require('assert');
@@ -14,15 +14,19 @@ function inputs(level,r,c){
   return a;
 }
 let par=null, at=[1,8,16];
-for(let L=1;L<=3;L++){
+for(let L=1;L<=4;L++){
   const [,r,c]=at, inp=inputs(L,r,c), t0=Date.now(), o=C.carve(L,r,c,inp,par), ms=Date.now()-t0, p=C.carve(L,r,c,inp,par);
   let bad=0,climb=0,land=0; for(let i=0;i<NN;i++){ assert(isFinite(o.z[i])&&isFinite(o.A[i]),'a hole in the ground');
     if(o.z[i]!==p.z[i])bad++; if(inp[i*4]<=0)continue; land++; const q=o.rec[i]; if(q!==i&&o.A[i]>1500&&o.z[q]>o.z[i]+5)climb++; }
   assert.strictEqual(bad,0,'not the same twice'); assert(climb<land*0.002,'rivers climb at '+climb+' cells');
   const px=C.pack(o); assert.strictEqual(px.length,NN*12);
+  // the compiled copy (build/carve.c) cuts the same ground
+  const t1=Date.now(), q=C.fast(L,r,c,inp,par), msw=Date.now()-t1; assert(q,'no compiled copy: python3 build/build_carve_wasm.py');
+  let same=0, off=0; const qz=q.z(); for(let i=0;i<NN;i++){ if(inp[i*4]<=0)continue; same+=q.rec[i]===o.rec[i]; off+=Math.abs(qz[i]-o.z[i]); } let pd=0; for(let i=0;i<NN*12;i++)pd+=Math.abs(px[i]-q.px[i]);
+  assert(same>0.75*land&&off/land<40&&pd/NN/12<5,'the compiled copy differs: '+[same/land,off/land,pd/NN/12]);
   let amax=0; for(let i=0;i<NN;i++)amax=Math.max(amax,o.A[i]); assert(amax>300,'nothing gathers');
-  console.log('level',L,'land',land,'largest catchment',Math.round(amax),'climbing',climb,ms+' ms');
+  console.log('level',L,'land',land,'largest catchment',Math.round(amax),'climbing',climb,ms+' ms, compiled '+msw+' ms, mean difference '+(off/land).toFixed(1)+' m');
   par={d:o.d,A:o.A,rec:o.rec}; at=[L+1,r*2,c*2];
-  const R=C.rows(L+1||1); if(L<3){ const k=C.parentOf(L+1,at[1],at[2]); at[2]+=0; assert(k[1]===r,'the child is in another row'); if(k[2]!==c)at[2]+=(c-k[2])*Math.round(C.cols(L+1,at[1])/C.cols(L,r)); }
+  const R=C.rows(L+1||1); if(L<4){ const k=C.parentOf(L+1,at[1],at[2]); at[2]+=0; assert(k[1]===r,'the child is in another row'); if(k[2]!==c)at[2]+=(c-k[2])*Math.round(C.cols(L+1,at[1])/C.cols(L,r)); }
 }
 console.log('carving checks pass');
