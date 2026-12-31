@@ -44,6 +44,8 @@ def build():
             if r<2:                                   # pack: the open water stays dark, every scene's floes the same white
                 top=np.maximum(G(np.where(L>np.percentile(L,60),L,np.percentile(L,85)),90,mode='reflect'),.3)
                 v=srgb(np.clip(q/top[...,None],0,1.15)*0.80); v=np.clip(v,0,.97)
+                # a lake of open water 10 km wide in a piece would come round again every 40 km: the slow tone goes out, the floes and cracks stay
+                lo=G(v.mean(-1),(44,17)[r],mode='reflect'); v=np.clip(v*np.clip(1+(.6,.9)[r]*((.88,.86)[r]/np.maximum(lo,.05)-1),.7,2.3)[...,None],0,.95)
             else:                                     # a sheet: its faint relief drawn out, its slow tone and any tint of the hour taken away
                 k=(2.6,1.35)[r-2]; v=srgb(q*0.9); lo=np.stack([G(v[...,j],60,mode='reflect') for j in range(3)],-1); d=v/np.maximum(lo,.05)-1; g=d.mean(-1,keepdims=True)
                 sd=max(float(g.std()),1e-4); g=g*(min(k,(0.014,0.045)[r-2]/sd) if r==2 else min(1.6,0.045/sd)); d=g+(d-d.mean(-1,keepdims=True))*(0.5 if r==2 else 1.4)
