@@ -6822,7 +6822,7 @@ void main(){
     /* BARE DOMES (3.43). An old shield is worn nearly flat, and what stands on it are
        lone domes of whole rock a km or so wide: the kopjes and inselbergs of Africa,
        Brazil, southern India. One to a cell at most, in patches of country. */
-    float dmK=smoothstep(0.35,0.60,gHard)*(1.0-smoothstep(0.06,0.18,rugC))*(1.0-smoothstep(0.08,0.35,lyP))*smoothstep(0.42,0.55,vnoise3(rqC*36.0+91.0))*smoothstep(1.4,0.5,gPxKm)*(1.0-gSnowC)*smoothstep(-8.0,4.0,T);
+    float dmK=smoothstep(0.35,0.60,gHard)*(1.0-smoothstep(0.14,0.34,rugC))*(1.0-smoothstep(0.20,0.60,lyP))*smoothstep(0.42,0.55,vnoise3(rqC*36.0+91.0))*smoothstep(1.4,0.5,gPxKm)*(1.0-gSnowC)*smoothstep(-8.0,4.0,T);
     if(dmK>0.02){
       vec3 dq=rqC*(6371.0/11.0), dc=floor(dq), dh=fract(sin(vec3(dot(dc,vec3(12.9,78.2,37.7)),dot(dc,vec3(39.3,11.1,83.2)),dot(dc,vec3(73.1,52.2,9.2))))*43758.5);
       vec3 dv=(dq-dc-0.5-(dh-0.5)*0.40)*11.0; float drd=dot(dv,rqC); dv-=rqC*drd;
