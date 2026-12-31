@@ -1350,29 +1350,59 @@ float elevAt(vec2 uv, float rug){
    The pixel only: the shading keeps the base field's slope. gmC is the
    regional slope in m per km, z0 the base height the detail in z rides on. */
 float gShoreSd=1000.0, gShoreTr=0.0;   // the coast distance here (km, + on land; 1000 outside the coastal zone, 0 with no field) and how far it is trusted
+/* A COAST IS ROUGH AT EVERY LENGTH (3.36). The baked line is smooth over ~15 km
+   and all that bent it finer was a warp of a few hundred metres, so from 1.2 to
+   2 a shore of any age was one pen stroke. This is the classical coastline: the
+   level set of the distance plus a noise with as much slope at 25 km as at 1.
+   Three things make it a coast and not a cloud's edge.
+     THE ROCK. Hard steep ground is crenulate at all lengths. Soft flat ground is
+     drawn straight by the waves below 20 km, and keeps the long bends.
+     THE SHAPE. Water comes in by valleys, so a rocky shore's inlets are narrow
+     and branch and its headlands are broad (the noise folded downward); a sandy
+     one is the other way round, long hollow bays strung between points (folded
+     upward).
+     THE BARS. Off a low soft shore the swell builds a barrier island a few km
+     out, broken by inlets, with a lagoon behind.
+   It rides the crust, so it holds still while the sea and the clock move, and
+   an octave goes before the pixel would turn it to dust. km, + is land. */
+float gPxC=10.0, gCape=0.0, gBar=0.0;
+float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
+  gCape=0.0; gBar=0.0;
+  if(abs(sd)>30.0) return 0.0;
+  const mat3 TR=mat3(0.0,-0.8,-0.6, 0.8,0.36,-0.48, 0.6,-0.48,0.64);
+  float kind=clamp(rk*1.25-0.25+(seamNoise(m,19.0,63.0)-0.5)*1.5,0.0,1.0);      // 0 sand, 1 rock
+  float lush=mix(0.55,1.0,smoothstep(0.35,0.65,seamNoise(m,41.0,29.0)));        // some stretches are plainer than others
+  float f=0.0, L=54.0; vec3 p=TR*m*(12742.0/54.0)+7.7;
+  for(int i=0;i<6;i++){
+    float on=1.0-smoothstep(0.22,0.45,gPxC/L);
+    if(on<=0.0) break;
+    float n=vnoise3(p)-0.5, fold=(0.17-abs(n))*1.9;
+    float amp=L*lush*(i<1 ? 0.24*crO : i<2 ? mix(0.16,0.36,kind)*crO : mix(0.055,0.40,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
+    f+=amp*on*mix(mix(n,fold,0.75), mix(n,-fold,0.55), smoothstep(0.25,0.6,kind));
+    p=TR*p*2.13+3.1; L/=2.13;
+  }
+  gCape=f;
+  float s=sd+f;
+  /* the bars: only where a pixel can hold one */
+  float bw=1.0-smoothstep(0.45,1.5,gPxC);
+  if(bw>0.0 && crO>0.0 && kind<0.45 && s<-0.3 && sd>-16.0){
+    float off=4.0+5.0*seamNoise(m,88.0,51.0), here=smoothstep(0.50,0.62,seamNoise(m,33.0,91.0))*smoothstep(0.45,0.20,kind)*smoothstep(3.0,1.2,gm);
+    float gap=smoothstep(0.34,0.44,vnoise3(m*560.0+19.0)), w=(0.35+1.1*vnoise3(m*300.0+5.0))*here*gap*bw;
+    float b=w-abs(sd+0.35*f+off+1.2*(vnoise3(m*900.0+3.0)-0.5));
+    if(w>0.05 && b>s){ gBar=smoothstep(0.0,0.3,b); s=max(s,b); }
+  }
+  return s-sd;
+}
 float shoreZ(vec3 sd3, float z, float z0, float gmC){
   float rkC=mix(0.35,1.0,gHard)*mix(0.55,1.0,smoothstep(1.5,12.0,gmC));
   vec3 mcC=matDir(sd3);
-  vec3 qc1=mcC*150.0, qc2=mcC*370.0+vec3(5.1,2.3,7.7), qc3=mcC*880.0+vec3(1.9,8.3,3.1);
-  vec3 wvC=(vec3(vnoise3(qc1), vnoise3(qc1+vec3(31.7,5.2,11.3)), vnoise3(qc1+vec3(7.9,23.1,3.3)))-0.5)*6.0
-          +(vec3(vnoise3(qc2), vnoise3(qc2+vec3(13.1,27.4,9.6)), vnoise3(qc2+vec3(21.2,4.4,17.9)))-0.5)*2.8*rkC
-          +(vec3(vnoise3(qc3), vnoise3(qc3+vec3(9.3,14.8,25.5)), vnoise3(qc3+vec3(18.6,2.1,6.4)))-0.5)*1.3*rkC*rkC;
-  /* AND THE LONG ORDER, FOR THE AGES THAT NEED IT (3.33). The baked line is
-     smooth over ~15 km and the bends above are a few km, so between them an
-     old coast had nothing: gulfs like balloons. Real shores are rough at every
-     length, more on some stretches than on others -- bays and capes 50-100 km
-     across with smaller ones on them, then a long plain beach. Today's coast is
-     surveyed and takes none of it. */
+  /* THE LONG BENDS, a warp: capes and gulfs of 100 and 50 km on the old coasts
+     (3.33), which the baked line, smooth over 15 km, cannot have. Today's is
+     surveyed and takes only what is finer than the survey. */
   float crO=clamp((uCoast.y-1.5)/4.5,0.0,1.0);
-  if(crO>0.0){
-    float stC=mix(0.30,1.0,smoothstep(0.38,0.62,seamNoise(mcC,24.0,63.0)));
-    vec3 lgC=(vec3(seamNoise(mcC,60.0,3.0), seamNoise(mcC,60.0,33.0), seamNoise(mcC,60.0,73.0))-0.5)*62.0
-            +(vec3(vnoise3(mcC*139.0+13.0), vnoise3(mcC*139.0+43.0), vnoise3(mcC*139.0+83.0))-0.5)*25.0
-            +(vec3(vnoise3(mcC*410.0+17.0), vnoise3(mcC*410.0+47.0), vnoise3(mcC*410.0+87.0))-0.5)*9.0;
-    if(gPxKm<3.0) lgC+=(vec3(vnoise3(mcC*1900.0+17.0), vnoise3(mcC*1900.0+47.0), vnoise3(mcC*1900.0+87.0))-0.5)*2.4*(1.0-smoothstep(1.5,3.0,gPxKm));
-    wvC=wvC*rkC+lgC*stC*mix(0.70,1.0,rkC)*crO;
-  } else wvC*=rkC;
-  wvC*=(uCoast.y/6.0)*uCoast.x*(1.0/6371.0);
+  vec3 wvC=(vec3(vnoise3(mcC*150.0), vnoise3(mcC*150.0+vec3(31.7,5.2,11.3)), vnoise3(mcC*150.0+vec3(7.9,23.1,3.3)))-0.5)*mix(1.5,14.0,crO)*rkC;
+  if(crO>0.0) wvC+=(vec3(seamNoise(mcC,60.0,3.0), seamNoise(mcC,60.0,33.0), seamNoise(mcC,60.0,73.0))-0.5)*56.0*crO*mix(0.55,1.0,rkC);
+  wvC*=uCoast.x*(1.0/6371.0);
   vec2 uvp=uvFromDir(normalize(sd3+wvC-sd3*dot(wvC,sd3)));
   vec4 ca=texture2D(waterA,wA(uvp)), cb=texture2D(waterB,wB(uvp));
   /* 0 is "no field" and 255 the dry-basin flag; a keyframe without the field
@@ -1382,7 +1412,8 @@ float shoreZ(vec3 sd3, float z, float z0, float gmC){
   float sdk=0.0, trC=0.0;
   if(wa+wb>1e-4){
     sdk=((wa*ca.g+wb*cb.g)/(wa+wb)*255.0-126.0)*(32.0/124.0);
-    trC=1.0-smoothstep(8.0,14.0,abs(sdk));
+    float sd0=sdk; sdk+=shoreRough(mcC,sd0,rkC,gmC,crO)*uCoast.x;
+    trC=1.0-smoothstep(8.0,14.0,min(abs(sd0),abs(sdk)+4.0));
   }
   float tC0=baseElev(uvp);
   /* A pool of a few cells just under zero, cut off from the sea, is not in
@@ -2476,6 +2507,7 @@ void main(){
   float dryb=max(smoothstep(0.985,0.998,wqa.g), smoothstep(0.985,0.998,wqb.g))*uDry;
   if(uDry>1.5) dryb=smoothstep(0.985,0.998, uDry<2.5 ? wqa.g : wqb.g);
   /* The shelf break as a distance: warped with the crust like the lake depth,
+  gPxC=3185.5*(length(dFdx(sdir))+length(dFdy(sdir)));     // km a pixel, for the shoreline, before anything branches
      interpolated between the two keyframes as a distance (so the edge moves
      smoothly instead of cross-fading), thresholded at one pixel. 0 in either
      file means "no field", and the palette keeps its smoothed-depth edge. */
@@ -3515,7 +3547,8 @@ void main(){
        lowered), it still says when the sea is nowhere near -- the terrace's
        INLAND edge is also ground a few cm above sea level on a slope, 60 km
        from any water, and drew a second strand along the texel stairs. */
-    gShoreKm=mix(gShoreKm, abs(gShoreSd), gShoreTr);
+    float gsd=abs(gShoreSd)<500.0 ? length(vec2(dFdx(gShoreSd)/kx,dFdy(gShoreSd)/ky)) : 1.0;       // the rough line's field is steeper than a distance
+    gShoreKm=mix(gShoreKm, abs(gShoreSd)/clamp(gsd,0.5,8.0), gShoreTr);
     gShoreKm=max(gShoreKm, 40.0*smoothstep(14.0,26.0,abs(gShoreSd)));
     gSeaT=T0sl;
     /* River mud, and enclosure: a lagoon or a sound ringed by land does not
