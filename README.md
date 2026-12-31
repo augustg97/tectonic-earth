@@ -1008,6 +1008,28 @@ The world sheets are baked without carving, and storms are not in them, so none 
 
 **Measured** in the Mac's browser pane: playback at 3 Myr/s from 150 and from 220 Ma, close in, 2,700 frames, the slowest 52 ms, the middle one under 6; at 10 Myr/s 38 ms; a drag at 45 degrees a second with clouds 27 ms; a zoom from 3.2 to 1.35 and back 26 ms.
 
+### 5.36 Crisp ground at every distance (3.41, 2026-12-31)
+
+**Why.** August, of 3.40: "about a 1 second gap when the timeline is moving while panning"; "when moving in general, the earth tends to take a fuzzier resolution"; "sometimes severe global lag/pop in when zooming in and out"; "our land at very zoomed out levels is still pretty blurry"; "the most severe global pop in tends to happen after moving the timeline, then moving the globe".
+
+**Tiles straight to the screen.** Finished tiles were laid into a window, a flat picture round the view, and the globe read that. It was capped at 16 million pixels, so on a large screen one of its pixels covered one and a half of the screen's; it was laid afresh, in a frame of its own, whenever the view outran it; and playback carried only a difference picture of it, which covered what had been in view. Now tiles live in a stack of pages (`_stack`, a texture array of up to 1,600) and are drawn in a few instanced calls into a picture the size of the screen (`pyrWindow()`, `index__TVERT`, `index__TFRAG`). The globe's shader reads it pixel by pixel. A tile goes in as its difference from the broad tone of its own age, so the broad tone of the moment can be put back under it.
+
+**Tiles belong to an age.** `_pyr.ref` is the one being made; the ones before (`_refs`, up to four) keep all their tiles, in view or out of it, and are drawn where their crust has moved since. The way there is found by `index__FWFRAG` (Newton, from where it was a frame ago) through the trace of 3.40. So the globe can be turned while time runs. In playback `pumpRoll()` makes the ground of a keyframe ahead. Pages run out in the order of `_pageFree()`: ages gone by that nobody sees, tiles the view has left, and last what an older age still shows.
+
+**What is drawn first.** After a move in time the view still shows the older ground and looks whole; what it lacks lies round about. `_bareFirst()` puts tiles no older age shows at the head, then the coarsest level of the whole planet, then the view at its own age.
+
+**Which tile is on top.** A new tile covers an older age as soon as it is as fine as the view asks for in its place. That was one level for the whole view, and under a leaning camera the far ground stayed under the older age. A coarse tile magnified more than about three times fades toward the broad tone (`uMag`), or its ridges, lit for cells of 5 km, stand there as a field of soft lumps.
+
+**Level 5.** 300 m a cell, over its parent's carved ground.
+
+**Plains have valleys.** True to scale a plain's slopes are too small to light, and from far out every lowland was a wash. In `FRAG`, small slopes of carved ground are lifted and large ones left (by stretches, `seamNoise`), and a tone follows how far a place stands above its surroundings, against its own country's relief: green threads up the hollows where it rains, pale washes where it does not. Bare country also has a patchwork of dark stone and pale gravel with an edge between.
+
+**Clouds at half width.** On canvases over 5 million pixels the two cloud shells are drawn into a picture of half the width (`_cloudsApart()`), afresh every second frame. They had taken 16 of 19 ms a frame at 17 million pixels.
+
+**Smaller things.** Buffers between page and workers go round (`_slabs`), where a fresh one per tile brought collection pauses. The quality governor no longer lowers the resolution for one hitch. Up to 30 workers, started one by one. The shaders of a first move in time are drawn once, a few pixels each, while the page starts (`_warmDraws()`).
+
+**Measured** in the Mac's browser pane at 5800 x 3000: a zoom from 2.6 to 1.35 and back with clouds, middle frame 24 ms, 95th percentile 33 to 39 ms, worst of a repeated run 60 (3.40: 111 before the clouds changed). A view of 900 tiles is whole about 4 s after a move in time and shows ground of some age all the while.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2027,6 +2049,18 @@ The pieces of ice are mixed by weights to the sixteenth power, and between three
 ### 7.124 A first draw uploads its pictures
 
 A pass that reads an 8 MB height map nobody had drawn yet stopped the frame for up to 340 ms. During playback a neighbour's maps wait for the upload queue (`_mvDrift(k, true)`).
+
+### 7.125 A page asked for by nobody is taken at once
+
+`_pageFree()` frees first what is stamped neither `nd` (needed) nor `sp` (spare) for the present view. Tiles put on the list without a stamp were drawn, freed for the next, and drawn again, for good: the card ran flat out and the view never finished. Whatever goes into `want` gets a stamp.
+
+### 7.126 A hidden pane freezes by itself
+
+In the Mac's hidden browser pane a page with one plain drawing of 3 ms a frame stood still 8 times in 38 s, up to 2.6 s. The worst frame of one run there says nothing about the app; the middle one, the 95th percentile and a second run do.
+
+### 7.127 A coarse noise with a hard edge shows the plate seam
+
+`matDir()` jumps at a plate boundary, and a threshold on it draws the boundary's raster as a staircase. `seamNoise()` reads both plates' frames and mixes them.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 

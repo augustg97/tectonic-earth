@@ -8510,3 +8510,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Drawn in the style of the real thing:** that crust is evened out over about 200 km, that shortening is shared by both sides of a collision, that the higher ground rides over, and the order in which a sea floods a plain. No model of forces stands behind them.
 - **The sky over the poles** is today's mid-latitude cloud, turned. The observed picture has nothing usable there.
 - **Left.** No folds or faults grow at a collision between keyframes beyond what the two pictures hold.
+
+## Valleys on plains and desert stone (3.41): what is claimed and what is drawn
+
+- **Claimed:** where the plains, uplands, deserts and forests lie, as before.
+- **Drawn in the style of the real thing:** the branching valleys come from water run over the 10 km height maps with random grain, so their pattern is that of real drainage and their places are not known. Small slopes are lit more strongly than they are. The patches of dark stone and pale gravel in deserts are noise.
+- **Left.** No rock types: a lava field, a salt flat and a limestone plateau look alike but for these patches.
