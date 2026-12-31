@@ -6619,7 +6619,7 @@ void main(){
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
-    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,gCv*uGround.w);
+    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w);       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce);
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
