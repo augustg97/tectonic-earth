@@ -316,7 +316,7 @@ def fields(age, rec):
         wob = even(7.0 * noise(P, 5.0, 11) + 4.0 * noise(P, 11.0, 12), age)
         near = lambda d: np.exp(-(d / 6.0) ** 2)
         dl = rec["iceT"] - (t0 - np.clip(z, 0, None) * 0.0058)
-        ds = rec["seaT"] - t0
+        ds = rec["seaT"] - t0 + 7.0 * float(ss(0.5, 1.0, snow))      # a sea glacier closes over: the few leads are drawn
         return blur(dl + wob * near(dl), .5), blur(ds + wob * near(ds), .5), land, z, []
     fl, fs = knots(LAND_ICE, age), knots(SEA_ICE, age)
     lob = even(10.0 * noise(P, 5.5, 21) + 8.0 * noise(P, 12.0, 22) + 6.0 * noise(P, 26.0, 23) + 4.0 * noise(P, 55.0, 24), age)
