@@ -20,7 +20,7 @@ varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 /*@icefront*/
 /*@iceshare*/
-const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
+const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
   float X=(p.x*2.0-1.0)*2.0;
@@ -35,15 +35,7 @@ bool mollweideInv(vec2 p, out vec2 lonlat){
   lonlat=vec2(lon, lat);
   return true;
 }
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5||uPair<0.004) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG;
-  float dN=(d.g*2.0-1.0)*V_DEG;
-  float tlat=uv.y*180.0-90.0;
-  float cl=max(cos(radians(tlat)),0.15);
-  return vec2(dE/(cl*360.0), dN/180.0)*uPair;
-}
+/*@motion*/
 /* MAGNIFIED SHEETS ARE RESAMPLED BICUBICALLY (3.16). A stepped-down GPU
    draws the 4096 sheets from a quarter texel per pixel, so mid zoom showed a
    9.8 km-texel image magnified up to 4x through bilinear filtering: every
@@ -101,8 +93,8 @@ void main(){
     float mlon=mod(ll.x+uMapLon+PI, 2.0*PI)-PI;
     uv=vec2(mlon/(2.0*PI)+0.5, 0.5+ll.y/PI);
   }
-  vec2 w=warpAt(uv);
-  vec2 ua=uv-mixf*w, ub=uv+(1.0-mixf)*w;
+  vec2 ua=uv, ub=uv;
+  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvRead(dispA,uv)*uPair; ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
   float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel

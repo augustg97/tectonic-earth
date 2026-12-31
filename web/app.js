@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1531';
+const DATA_V='20261231-1534';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1192,7 +1192,7 @@ function initGL(){
   mapClouds.renderOrder=2; mapClouds.visible=false; mapClouds.layers.set(CLOUD_LAYER); scene.add(mapClouds);
   cam.layers.enableAll(); orthoCam.layers.enableAll();
   // a lost context takes the cache with it; it is rebuilt on demand
-  cv.addEventListener('webglcontextlost',()=>{pyrClear(true); if(_ground){_ground.rt.dispose();_ground=null;}
+  cv.addEventListener('webglcontextlost',()=>{pyrClear(true); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
   });
   // stars
@@ -3336,7 +3336,7 @@ function bindTextures(){
      frames in that degraded state at 8 fps with these trickled. A late lake
      or surface field is an invisible 0.1-0.4 s; a late motion model is the
      whole look of time passing. */
-  const va=(f.i!==f.j)?bindTex('v',f.i,true):null;
+  const va=(f.i!==f.j)?motionStep(f):null;               // the crust under every point at this moment (3.40)
   if(va)mat.uniforms.dispA.value=va;
   mat.uniforms.uWarp.value=va?1.0:0.0;
   /* Material coordinates. The slot raster and the rotation table must come
@@ -3903,7 +3903,7 @@ function pyrKey(){
   const u=mat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0),
+  return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0),_mv.have[0]+2*_mv.have[1],
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
@@ -4106,6 +4106,37 @@ function _pyrStep(q,res){
   return _pyrDraw(t,res);
 }
 /* ---- a tile's picture ---- */
+/* THE CRUST IN MOTION (3.40, index__MVFRAG). For the pair f and the moment between them: which crust is under each point
+   of the globe, and where it was and will be at the two keyframes. W holds the evened drift of the keyframes in use,
+   one pass each; two passes a frame while time moves make the rest. The drift before and after the interval sets how
+   fast the crust goes through its two ends; it eases in if it comes late, and at rest it is in or out. */
+const MV_W=_lean?512:1024, _mv={W:new Map(),m:null,step:null,map:null,key:'',have:[0,0],k:-1,at:0};
+function _mvTarget(near){ const t=new THREE.WebGLRenderTarget(MV_W,MV_W/2,{type:_mv.type,depthBuffer:false,stencilBuffer:false}),x=t.texture; x.minFilter=x.magFilter=near?THREE.NearestFilter:THREE.LinearFilter; x.generateMipmaps=false; x.wrapS=THREE.RepeatWrapping; x.colorSpace=THREE.NoColorSpace; return t; }
+function _mvDrift(k){                    // the evened drift from keyframe k to the next older one, or null while its files are on their way
+  const n=DATA.timeline.length; if(k<0||k>n-2)return null; const w=_mv.W.get(k); if(w){w.u=_frameNo;return w.rt;}
+  const v=bindTex('v',k,true), e=bindTex('e',k,true); if(!v||!e)return null;
+  let rt=null; if(_mv.W.size>5){ const o=[..._mv.W.entries()].sort((a,b)=>a[1].u-b[1].u)[0]; if(o[1].u<_frameNo){_mv.W.delete(o[0]);rt=o[1].rt;} }
+  rt=rt||_mvTarget(false); const u=_mv.m.uniforms; u.drift.value=v; u.elevA.value=e; u.uPass.value=0; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null; _flat(_mv.m,rt,0,0,MV_W,MV_W/2); _mv.W.set(k,{rt,u:_frameNo}); return rt;
+}
+function motionStep(f){
+  if(!_mv.m){
+    const x=renderer.extensions; _mv.type=x.has('EXT_color_buffer_float')&&x.has('OES_texture_float_linear')?THREE.FloatType:THREE.HalfFloatType;
+    _mv.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.MVFRAG,uniforms:{drift:{value:null},elevA:{value:null},wP:{value:null},wC:{value:null},wN:{value:null},stepT:{value:null},uPass:{value:0},uM:{value:0},uHave:{value:new THREE.Vector2()}}});
+    _mv.step=_mvTarget(false); _mv.map=_mvTarget(true);
+  }
+  const prev=renderer.getRenderTarget(), ac=renderer.autoClear, u=_mv.m.uniforms, now=performance.now(), dt=Math.min(100,now-_mv.at); _mv.at=now; renderer.autoClear=false;
+  const c=_mvDrift(f.i); let out=null;
+  if(c){
+    const b=_mvDrift(f.i-1), n=_mvDrift(f.i+1), H=_mv.have, ease=timeMoving()&&_mv.k===f.i;
+    [b,n].forEach((t,i)=>{H[i]=!t?0:ease?Math.min(1,H[i]+dt/500):1;}); _mv.k=f.i;
+    const key=[f.i,f.t,H[0],H[1]].join();
+    if(key!==_mv.key){ _mv.key=key;
+      u.drift.value=u.elevA.value=null; u.wC.value=c.texture; u.wP.value=(b||c).texture; u.wN.value=(n||c).texture; u.uHave.value.set(H[0],H[1]); u.uM.value=f.t;
+      u.stepT.value=null; u.uPass.value=1; _flat(_mv.m,_mv.step,0,0,MV_W,MV_W/2); u.stepT.value=_mv.step.texture; u.uPass.value=2; _flat(_mv.m,_mv.map,0,0,MV_W,MV_W/2); u.stepT.value=null; }
+    out=_mv.map.texture;
+  }
+  renderer.setRenderTarget(prev); renderer.autoClear=ac; return out;
+}
 /* What the ground does to the air (3.40, index__SKYFRAG): gathered on a 512 x 256 grid whenever the pair or the
    moment between them has changed, and read by the clouds in place of the ground itself. */
 let _sky=null;

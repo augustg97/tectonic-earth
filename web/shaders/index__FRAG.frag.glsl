@@ -279,7 +279,7 @@ const float PI=3.14159265359;
    into two half-amplitude copies at mid-interval and snapped back at the
    keyframe. Continents dissolved from one place to the next instead of sliding.
 
-   gWarp is the uv offset carrying crust from keyframe A to keyframe B, set once
+   gWarpA and gWarpB are the uv offsets to this crust's place at keyframes A and B, set once
    per pixel in main() and read by every keyframe sample. Each frame is then
    carried toward the other so the SAME PIECE OF CRUST lines up in both taps
    before they are blended. At mixf 0 and 1 the offsets vanish, so the keyframes
@@ -292,36 +292,20 @@ const float PI=3.14159265359;
    would pick up d(gWarp)/dx and report the warp's variation as terrain slope.
    One value across the stencil differentiates the terrain, which is what the
    shading wants. */
-vec2 gWarp=vec2(0.0);
-const float V_DEG=12.0;      // build_displacement.V_RANGE -- keep in step
-
-/* The stored displacement is EAST/NORTH in degrees of great circle, not a uv
-   offset, and converting here rather than in the baker is the whole point. A uv
-   offset cannot be stored: near a pole a small motion spans a huge range of
-   longitude, and dlon reaches 180 degrees where the true displacement is under
-   seven. In the tangent frame the field is bounded (max 10.27 deg per 5 Myr,
-   which is the Cretaceous Pacific at 22.9 cm/yr) and the 1/cos(lat) stretch is
-   applied here, against the same equirectangular stretch the texture itself
-   has, so the two cancel and the sample lands on the right crust.
-
-   uv.y = 1 IS THE NORTH POLE (flipY puts image row 0 there), so the lat
-   variable used everywhere else in this shader -- 90 - uv.y*180 -- is the
-   NEGATED geographic latitude. cos is even so the east term does not care, but
-   the north term does: uv.y increases northward, so dv is +dN/180, not minus. */
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG;
-  float dN=(d.g*2.0-1.0)*V_DEG;
-  float tlat=uv.y*180.0-90.0;                       // TRUE latitude, note the sign
-  float cl=max(cos(radians(tlat)),0.15);            // ~81.4 deg; beyond it the grid is degenerate anyway
-  return vec2(dE/(cl*360.0), dN/180.0);
+vec2 gWarpA=vec2(0.0), gWarpB=vec2(0.0);
+/*@motion*/
+/* Since 3.40 the offsets are found, not assumed: dispA holds, for the moment
+   shown, the way back to this crust's place at the younger keyframe and on to
+   its place at the older one (index__MVFRAG, motionStep in app.js). */
+void warpAt(vec2 uv){
+  if(uWarp<0.5) return;
+  vec4 v=mvRead(dispA,uv); gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
 }
 /* Where to sample each keyframe so the same crust lines up in both. Every
    crust-bound field goes through these two; RAINFALL DOES NOT, because rain
    belongs to a position under the sky rather than to the rock, and warping it
    would drag the ITCZ across the globe with the continents. */
-vec2 wA(vec2 uv){ return uv-mixf*gWarp; }
+vec2 wA(vec2 uv){ return uv+gWarpA; }
 /* RIVERS AS LINES (3.29). The alpha of _d is 63*size + distance to the nearest
    river's centreline (build/river_field.py), 0.45 km a step, on the ~20 km
    lattice. An unsigned distance cannot be interpolated across the line itself:
@@ -350,7 +334,7 @@ vec2 rivAt(sampler2D S, vec2 u){
   vec4 w=vec4((1.0-f.x)*(1.0-f.y)/(a+2.0), f.x*(1.0-f.y)/(b+2.0), (1.0-f.x)*f.y/(c+2.0), f.x*f.y/(d+2.0))+1e-6;
   return vec2(abs(o), dot(w,sz)/dot(w,vec4(1.0)));
 }
-vec2 wB(vec2 uv){ return uv+(1.0-mixf)*gWarp; }
+vec2 wB(vec2 uv){ return uv+gWarpB; }
 
 /* MATERIAL COORDINATES. detail3 and the finer mottles used to be evaluated at
    dirFromUv(uv), a pure function of position with no age term in it, so a
@@ -2317,7 +2301,7 @@ void main(){
   /* Set the advection offset BEFORE anything samples a keyframe -- the very
      next line already reads the lake field. Once per pixel, from the unwarped
      uv, and every crust-bound sample below goes through wA()/wB(). */
-  gWarp=warpAt(uv);
+  warpAt(uv);
   if(uTrench.z>0.0 && uTrench.x+uTrench.y>0.5){
     float sA=0.0, cA=0.0, sB=0.0, cB=0.0; vec2 gA=vec2(0.0), gB=vec2(0.0);
     if(uTrench.x>0.5) trTapS(stkA, uv, sA, cA, gA);

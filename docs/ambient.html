@@ -430,7 +430,7 @@ const float PI=3.14159265359;
    into two half-amplitude copies at mid-interval and snapped back at the
    keyframe. Continents dissolved from one place to the next instead of sliding.
 
-   gWarp is the uv offset carrying crust from keyframe A to keyframe B, set once
+   gWarpA and gWarpB are the uv offsets to this crust's place at keyframes A and B, set once
    per pixel in main() and read by every keyframe sample. Each frame is then
    carried toward the other so the SAME PIECE OF CRUST lines up in both taps
    before they are blended. At mixf 0 and 1 the offsets vanish, so the keyframes
@@ -443,36 +443,42 @@ const float PI=3.14159265359;
    would pick up d(gWarp)/dx and report the warp's variation as terrain slope.
    One value across the stencil differentiates the terrain, which is what the
    shading wants. */
-vec2 gWarp=vec2(0.0);
-const float V_DEG=12.0;      // build_displacement.V_RANGE -- keep in step
+vec2 gWarpA=vec2(0.0), gWarpB=vec2(0.0);
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
+}
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
 
-/* The stored displacement is EAST/NORTH in degrees of great circle, not a uv
-   offset, and converting here rather than in the baker is the whole point. A uv
-   offset cannot be stored: near a pole a small motion spans a huge range of
-   longitude, and dlon reaches 180 degrees where the true displacement is under
-   seven. In the tangent frame the field is bounded (max 10.27 deg per 5 Myr,
-   which is the Cretaceous Pacific at 22.9 cm/yr) and the 1/cos(lat) stretch is
-   applied here, against the same equirectangular stretch the texture itself
-   has, so the two cancel and the sample lands on the right crust.
-
-   uv.y = 1 IS THE NORTH POLE (flipY puts image row 0 there), so the lat
-   variable used everywhere else in this shader -- 90 - uv.y*180 -- is the
-   NEGATED geographic latitude. cos is even so the east term does not care, but
-   the north term does: uv.y increases northward, so dv is +dN/180, not minus. */
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG;
-  float dN=(d.g*2.0-1.0)*V_DEG;
-  float tlat=uv.y*180.0-90.0;                       // TRUE latitude, note the sign
-  float cl=max(cos(radians(tlat)),0.15);            // ~81.4 deg; beyond it the grid is degenerate anyway
-  return vec2(dE/(cl*360.0), dN/180.0);
+/* Since 3.40 the offsets are found, not assumed: dispA holds, for the moment
+   shown, the way back to this crust's place at the younger keyframe and on to
+   its place at the older one (index__MVFRAG, motionStep in app.js). */
+void warpAt(vec2 uv){
+  if(uWarp<0.5) return;
+  vec4 v=mvRead(dispA,uv); gWarpA=mvOff(uv,v.xy); gWarpB=mvOff(uv,v.zw);
 }
 /* Where to sample each keyframe so the same crust lines up in both. Every
    crust-bound field goes through these two; RAINFALL DOES NOT, because rain
    belongs to a position under the sky rather than to the rock, and warping it
    would drag the ITCZ across the globe with the continents. */
-vec2 wA(vec2 uv){ return uv-mixf*gWarp; }
+vec2 wA(vec2 uv){ return uv+gWarpA; }
 /* RIVERS AS LINES (3.29). The alpha of _d is 63*size + distance to the nearest
    river's centreline (build/river_field.py), 0.45 km a step, on the ~20 km
    lattice. An unsigned distance cannot be interpolated across the line itself:
@@ -501,7 +507,7 @@ vec2 rivAt(sampler2D S, vec2 u){
   vec4 w=vec4((1.0-f.x)*(1.0-f.y)/(a+2.0), f.x*(1.0-f.y)/(b+2.0), (1.0-f.x)*f.y/(c+2.0), f.x*f.y/(d+2.0))+1e-6;
   return vec2(abs(o), dot(w,sz)/dot(w,vec4(1.0)));
 }
-vec2 wB(vec2 uv){ return uv+(1.0-mixf)*gWarp; }
+vec2 wB(vec2 uv){ return uv+gWarpB; }
 
 /* MATERIAL COORDINATES. detail3 and the finer mottles used to be evaluated at
    dirFromUv(uv), a pure function of position with no age term in it, so a
@@ -2468,7 +2474,7 @@ void main(){
   /* Set the advection offset BEFORE anything samples a keyframe -- the very
      next line already reads the lake field. Once per pixel, from the unwarped
      uv, and every crust-bound sample below goes through wA()/wB(). */
-  gWarp=warpAt(uv);
+  warpAt(uv);
   if(uTrench.z>0.0 && uTrench.x+uTrench.y>0.5){
     float sA=0.0, cA=0.0, sB=0.0, cB=0.0; vec2 gA=vec2(0.0), gB=vec2(0.0);
     if(uTrench.x>0.5) trTapS(stkA, uv, sA, cA, gA);
@@ -7248,7 +7254,7 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-const float PI=3.14159265359, Z_RANGE=8000.0, V_DEG=12.0;
+const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
   float X=(p.x*2.0-1.0)*2.0;
@@ -7263,15 +7269,29 @@ bool mollweideInv(vec2 p, out vec2 lonlat){
   lonlat=vec2(lon, lat);
   return true;
 }
-vec2 warpAt(vec2 uv){
-  if(uWarp<0.5||uPair<0.004) return vec2(0.0);
-  vec3 d=texture2D(dispA,uv).rgb;
-  float dE=(d.r*2.0-1.0)*V_DEG;
-  float dN=(d.g*2.0-1.0)*V_DEG;
-  float tlat=uv.y*180.0-90.0;
-  float cl=max(cos(radians(tlat)),0.15);
-  return vec2(dE/(cl*360.0), dN/180.0)*uPair;
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
+
 /* MAGNIFIED SHEETS ARE RESAMPLED BICUBICALLY (3.16). A stepped-down GPU
    draws the 4096 sheets from a quarter texel per pixel, so mid zoom showed a
    9.8 km-texel image magnified up to 4x through bilinear filtering: every
@@ -7329,8 +7349,8 @@ void main(){
     float mlon=mod(ll.x+uMapLon+PI, 2.0*PI)-PI;
     uv=vec2(mlon/(2.0*PI)+0.5, 0.5+ll.y/PI);
   }
-  vec2 w=warpAt(uv);
-  vec2 ua=uv-mixf*w, ub=uv+(1.0-mixf)*w;
+  vec2 ua=uv, ub=uv;
+  if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvRead(dispA,uv)*uPair; ua+=mvOff(uv,mv.xy); ub+=mvOff(uv,mv.zw); }
   float h=mix(decElev(texture2D(elevA,ua).r), decElev(texture2D(elevB,ub).r), mixf);
   float tpp = uSheetPx.x>0.5 ? max(length(dFdx(uv)*uSheetPx), length(dFdy(uv)*uSheetPx)) : 2.0;
   float mag = 1.0-smoothstep(0.55,0.9,tpp);          // sheet texels per screen pixel
@@ -7388,19 +7408,37 @@ void main(){
 VERT:`varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 uniform sampler2D elevA, elevB, dispA;
 uniform float mixf, uDisp, uMapProj, uWarp;
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
+}
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
+
 float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 void main(){
   vUv=uv; vVN=normalize(normalMatrix*normal);
   vec3 p=position;
   if(uDisp>0.0 && uMapProj<0.5){
-    vec2 w=vec2(0.0);
-    if(uWarp>0.5){
-      vec3 d=texture2D(dispA,uv).rgb;
-      float cl=max(cos(radians(uv.y*180.0-90.0)),0.15);
-      w=vec2((d.r*2.0-1.0)*12.0/(cl*360.0), (d.g*2.0-1.0)*12.0/180.0);
-    }
-    float z=mix(vDec(texture2D(elevA,uv-mixf*w).r),
-                vDec(texture2D(elevB,uv+(1.0-mixf)*w).r), mixf);
+    vec2 ua=uv, ub=uv;
+    if(uWarp>0.5){ vec4 v=mvRead(dispA,uv); ua+=mvOff(uv,v.xy); ub+=mvOff(uv,v.zw); }
+    float z=mix(vDec(texture2D(elevA,ua).r), vDec(texture2D(elevB,ub).r), mixf);
     p+=normal*z*uDisp;
   }
   vec4 vp=modelViewMatrix*vec4(p,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;
@@ -8200,6 +8238,92 @@ void main(){
   gl_FragColor=s/w;
 }
 `,
+MVFRAG:`precision highp float;
+/* THE CRUST IN MOTION (3.40). Until now a point on the globe asked the drift
+   map how far the crust UNDER IT AT THE KEYFRAME would go, and looked that far
+   back and that far on. That is right only where a whole neighbourhood moves
+   alike. Ahead of a moving continent the sea did not know what was coming; at
+   a plate's edge the picture was cut along a line that stood still; and each
+   five million years began at a new, constant speed. These passes find, for
+   every point of the moving globe, which crust is there now.
+
+   uPass 0, once a keyframe: the drift as a vector in space (radians), evened
+   out over about 200 km with land counting far more than sea. The sea beside a
+   continent goes with it, two lands that meet share the shortening between
+   them, and a rift opens over a belt. Its fourth number is the height of the
+   ground thereabouts, which decides who overrides whom.
+   uPass 1, every frame: how far that crust has come by now. The path runs
+   through the keyframes with the mean of the speeds before and after each, so
+   nothing starts or stops at one.
+   uPass 2, every frame: for each point the crust x with x + d(x) = here, looked
+   for from thirteen sides. Where two plates both claim the point, the higher
+   ground rides over the lower and the sea goes under. Written as the way back
+   to that crust at the younger keyframe (xy) and on to it at the older (zw),
+   east and north, as the sine of the arc (_motion.glsl reads it). */
+uniform sampler2D drift, elevA, wP, wC, wN, stepT;
+uniform float uPass, uM; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
+varying vec2 vUv;
+const float PI=3.14159265359;
+/* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
+   its east and north, and back to the map. */
+vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
+vec2 mvUv(vec3 p){ return vec2(atan(p.z,-p.x)/6.28318530718,asin(clamp(p.y,-1.0,1.0))/3.14159265359+0.5); }
+vec3 mvE(vec3 p){ float r=length(p.xz); return r<1e-6?vec3(0.0,0.0,1.0):vec3(p.z,0.0,-p.x)/r; }
+vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
+/* Two plates meet along a line, and the map has a point every 20 to 40 km: read smoothly across that line it would give
+   crust that is on neither. So the four points round the place are told apart into the two crusts they may belong to,
+   and the side with more weight is read by itself: the line stays a line, and smooth. */
+vec4 mvRead(sampler2D t, vec2 q){
+  vec2 n=vec2(textureSize(t,0)), s=q*n-0.5, i=floor(s), f=s-i; i+=0.5;
+  vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
+  vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
+  vec4 k=vec4(1.0,step(length(b-a),0.012),step(length(c-a),0.012),step(length(d-a),0.012)), g=w*k, o=w-g;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
+  return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
+}
+/* From the way (sines east and north) to an offset on the map, taken the short way round. */
+vec2 mvOff(vec2 q, vec2 v){
+  vec3 p=mvDir(q), t=mvE(p)*v.x+mvN(p)*v.y; vec2 o=mvUv(normalize(p*sqrt(max(0.0,1.0-dot(v,v)))+t))-q;
+  o.x-=floor(o.x+0.5); return o;
+}
+
+vec3 vAt(vec2 q){                               // the baked drift, in space
+  vec3 d=texture2D(drift,q).rgb, p=mvDir(q);
+  vec2 v=(d.rg*255.0/127.5-1.0)*radians(12.0);
+  return mvE(p)*v.x+mvN(p)*v.y;
+}
+float hAt(vec2 q){ float a=texture2D(elevA,q).r*2.0-1.0; return sign(a)*a*a*8000.0; }
+vec3 go(sampler2D t, vec3 p){ return texture2D(t,mvUv(p)).xyz; }
+void main(){
+  vec3 p=mvDir(vUv);
+  if(uPass<0.5){
+    vec3 E=mvE(p), N=mvN(p), sum=vec3(0.0); float ws=0.0, h=0.0, hw=0.0;
+    for(int k=0;k<49;k++){
+      float r=radians(4.6)*sqrt((float(k)+0.2)/49.0), a=float(k)*2.39996323;
+      vec2 q=mvUv(normalize(p+(E*cos(a)+N*sin(a))*r)); float z=hAt(q), g=exp(-0.5*r*r/(0.030*0.030));
+      float l=g*(0.03+smoothstep(-1800.0,-100.0,z)); sum+=vAt(q)*l; ws+=l;
+      g*=g; h+=g*clamp(z,-6000.0,5000.0); hw+=g;
+    }
+    sum/=ws; gl_FragColor=vec4(sum-p*dot(sum,p),h/hw*0.001);
+  } else if(uPass<1.5){
+    vec4 c=texture2D(wC,vUv); vec3 w=c.xyz, b=go(wP,normalize(p-go(wP,normalize(p-w)))), n=go(wN,normalize(p+w));
+    vec3 a0=0.5*(w+mix(w,b,uHave.x)), a1=0.5*(w+mix(w,n,uHave.y));
+    float m=uM, m2=m*m, m3=m2*m;
+    gl_FragColor=vec4(w*(3.0*m2-2.0*m3)+a0*(m3-2.0*m2+m)+a1*(m3-m2),c.w);
+  } else {
+    vec3 E=mvE(p), N=mvN(p), best=p; float top=-1e9, far=radians(1.5)+radians(9.0)*uM;
+    for(int k=0;k<13;k++){
+      float a=float(k)*1.04719755+(k>6?0.5236:0.0), r=k==0?0.0:(k>6?far:far*0.45); vec3 cr=p; vec4 d;
+      cr=normalize(p-go(stepT,normalize(p+(E*cos(a)+N*sin(a))*r)));
+      for(int i=0;i<4;i++) cr=normalize(p-go(stepT,cr));
+      d=texture2D(stepT,mvUv(cr)); float miss=length(normalize(cr+d.xyz)-p);
+      float mark=d.w-miss*900.0-(k==0?0.0:0.02); if(mark>top){ top=mark; best=cr; }
+    }
+    vec3 xb=normalize(p+go(wC,best)-go(stepT,best)), xa=normalize(p-go(stepT,best));
+    gl_FragColor=vec4(dot(xa,E),dot(xa,N),dot(xb,E),dot(xb,N));
+  }
+}
+`,
 CVERT:`varying vec2 vUv; varying vec3 vN; varying vec3 vVP;
     void main(){ vUv=uv; vN=normalize(normalMatrix*normal);
       vec4 vp=modelViewMatrix*vec4(position,1.0); vVP=vp.xyz; gl_Position=projectionMatrix*vp;} 
@@ -8843,7 +8967,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-1531';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-1534';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
