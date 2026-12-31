@@ -1288,14 +1288,14 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
   gCape=0.0; gBar=0.0;
   if(abs(sd)>30.0) return 0.0;
   const mat3 TR=mat3(0.0,-0.8,-0.6, 0.8,0.36,-0.48, 0.6,-0.48,0.64);
-  float kind=clamp(rk*1.25-0.25+(seamNoise(m,19.0,63.0)-0.5)*1.5,0.0,1.0);      // 0 sand, 1 rock
+  float kind=smoothstep(0.15,0.75,rk*0.9+(seamNoise(m,19.0,63.0)-0.5)*1.6);      // 0 sand, 1 rock
   float lush=mix(0.55,1.0,smoothstep(0.35,0.65,seamNoise(m,41.0,29.0)));        // some stretches are plainer than others
   float f=0.0, L=54.0; vec3 p=TR*m*(12742.0/54.0)+7.7;
   for(int i=0;i<6;i++){
     float on=1.0-smoothstep(0.22,0.45,gPxC/L);
     if(on<=0.0) break;
     float n=vnoise3(p)-0.5, fold=(0.17-abs(n))*1.9;
-    float amp=L*lush*(i<1 ? 0.24*crO : i<2 ? mix(0.16,0.36,kind)*crO : mix(0.055,0.40,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
+    float amp=L*lush*(i<1 ? 0.42*crO : i<2 ? mix(0.34,0.62,kind)*crO : mix(0.16,0.72,kind)*(i<3 ? mix(0.45,1.0,crO) : 1.0));
     f+=amp*on*mix(mix(n,fold,0.75), mix(n,-fold,0.55), smoothstep(0.25,0.6,kind));
     p=TR*p*2.13+3.1; L/=2.13;
   }
