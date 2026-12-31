@@ -298,6 +298,16 @@ float elevAtUv(vec2 q){
    from the edges in. It lives only over the era's deep water. Neighbouring
    storms never share a cell: ids alive together lie within a few of each
    other, and the stride visits every cell before it repeats.
+   HOW BIG (3.35). Sizes were one satellite frame give or take a quarter. Real
+   ones spread about ten to one, roughly log-normal (Chavas et al. 2016), and
+   four things set the middle of the spread. They grow as they move poleward
+   (Lu & Chavas 2022, the Rhines limit); a warmer world alone hardly changes the
+   tropical ones but lets storms live nearer the poles, and those are the giants
+   (Stansfield & Reed 2021, +15 km a degree over the globe, none inside 40);
+   they widen day by day, so the ones that cross an ocean end up largest (Wang
+   et al. 2025, 50 to 80 km a day), and Panthalassa gave them more room than any
+   sea today; and a planet that spins faster holds them tighter, as the root of
+   the day's length (19 hours at 1000 Ma, Mitchell & Kirscher 2023).
    Returns density, tops, and the share of the ordinary sky it replaces. */
 uniform sampler2D uStorms;
 uniform vec4 uStormP[16];
@@ -308,26 +318,32 @@ uniform vec2 uStormN;    // x storms in the atlas (0 until it has loaded), y fad
 float shash(float n){float p=fract(n*0.1031);p*=p+33.33;p*=p+p;return fract(p);}
 vec3 storms(vec3 p,float px,float t){
   vec3 o=vec3(0.0);
-  float chance=mix(0.40,0.85,gHot)*(1.0-0.8*gIcy)*(1.0-uSnowball);
-  if(uStormN.x<0.5||chance<0.02||abs(p.y)>0.80)return o;
+  float chance=mix(0.45,0.80,gHot)*(1.0-0.7*gIcy)*(1.0-uSnowball);
+  if(uStormN.x<0.5||chance<0.02||abs(p.y)>mix(0.86,0.97,gHot))return o;
+  float spin=sqrt(clamp(1.0-0.208*uEra/1000.0,0.78,1.06));
   for(int k=0;k<5;k++){
     float fk=float(k), s=t/130.0+fk*0.217+uEra*0.021, c=floor(s), life=s-c, id=c*5.0+fk;
     if(shash(id*1.37+2.1)>chance)continue;
     float hs=shash(id*2.9+5.3)<0.62?1.0:-1.0;
-    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8))*life*life);
+    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8)+26.0*gHot*shash(id*6.1+2.6)-4.0*gIcy)*life*life);
     float lo=6.2831853*shash(id*3.3+0.4)-0.42*life+(0.12+0.20*shash(id*7.7+2.9))*life*life;
     vec3 C=sphere(lo,la);
     float cd=dot(p,C);
-    if(cd<0.94)continue;
+    if(cd<0.925)continue;
     int cell=int(mod(id*5.0+0.5,uStormN.x));
     vec4 P=uStormP[cell];
-    float E=P.x*(0.78+0.50*shash(id*5.7+3.0))*(0.80+0.25*smoothstep(0.0,0.7,life))*(1.0+0.15*gHot);
+    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
+    /* the sea it has crossed and has yet to cross, out to 50 degrees either way */
+    float room=0.25*(4.0-deckLand(q+vec2(0.07,0.0))-deckLand(q+vec2(0.14,0.0))-deckLand(q-vec2(0.07,0.0))-deckLand(q-vec2(0.14,0.0)));
+    float bell=shash(id*5.7+3.0)+shash(id*7.9+1.1)+shash(id*3.7+9.4)-1.5;      // about normal, spread 0.5
+    float big=exp(0.80*bell-0.12)*mix(0.80,1.22,smoothstep(0.30,1.0,room))*spin;
+    big*=1.0+0.75*smoothstep(0.24,0.80,abs(sin(la)))*mix(0.55,1.0,gHot);
+    float E=clamp(P.x*big*mix(0.62,1.08,smoothstep(0.0,0.75,life)),0.030,0.385);
     vec3 e=vec3(-sin(lo),0.0,cos(lo)), n=cross(e,C);
     if(n.y<0.0)n=-n;
     vec2 d=vec2(dot(p,e),dot(p,n))/E;
     float r=length(d);
     if(r>1.0)continue;
-    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
     float sea=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
     float str=sea*smoothstep(0.0,0.28,life)*(1.0-smoothstep(0.72,1.0,life))*uStormN.y;
     if(str<0.02)continue;

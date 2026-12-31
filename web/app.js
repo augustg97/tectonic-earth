@@ -4126,6 +4126,20 @@ function _layTile(w,t,a){
   const win=TectonicCarve.tileWin(t.L,t.r,t.c); w.rt.viewport.set(0,0,w.W,w.H); renderer.setRenderTarget(w.rt);
   for(const m of _layMat){ m.uniforms.tex.value=t.img.texture; m.uniforms.rect.value.set(win.u,win.v,win.du,win.dv); m.uniforms.a.value=a; _layMesh.material=m; renderer.render(_layScene,_flatCam); }
 }
+/* THE HAND-OVER (3.35). After a move in time the carried ground lies under the
+   window, as fine as it was when it was cut. Laid as they came, the coarse
+   tiles covered it first: ridges twice too broad for a second or two, then the
+   fine ones. So the new ground waits, and comes in whole once every tile the
+   view needs is there, unless the view has moved off the carried piece, that
+   piece is faint with age, or six seconds have gone. */
+const _hold={key:'',done:'',C:new THREE.Vector3(),px:0,at:0};
+function _pyrHold(v,now){
+  if(_hold.done===_pyr.key)return false;
+  if(_hold.key!==_pyr.key){_hold.key=_pyr.key;_hold.C.copy(v.C);_hold.px=v.px;_hold.at=now;}
+  const K=liteMat.uniforms.uCarK.value, there=_pyr.fresh===_pyr.key&&_pyr.left===0;
+  if(!there&&_mo.car.length&&Math.max(K.x,K.y)>0.45&&now-_hold.at<6000&&_hold.C.distanceTo(v.C)<0.25*(v.x1-v.x0)&&v.px<_hold.px*1.35&&v.px>_hold.px*0.65)return true;
+  _hold.done=_pyr.key; for(const t of _pyr.tiles.values())if(t.img){t.a=0;t.born=now;} _pyr.dirty=true; return false;
+}
 /* Before a frame: is the window still good for this view? Lay it again if not, and lay in what has been finished since. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null;
@@ -4135,7 +4149,7 @@ function pyrWindow(){
   const v=pyrView(); if(!v)return; _pyr.view=v;
   if(_surface.mode==='full'&&_bakeJob===null){ const k=pyrKey(); if(k!==_pyr.key){pyrClear();_pyr.key=k;_pyr.win=_pyr.win&&Object.assign(_pyr.win,{key:''});} }
   const now=performance.now(), wk=_pyr.key+'|'+_picKey();
-  const live=_pyr.key===pyrKey();                     // the tiles are of the age on screen; between two ages the window is sheets alone
+  const live=_pyr.key===pyrKey()&&!_pyrHold(v,now);                     // the tiles are of the age on screen; between two ages the window is sheets alone
   let w=_pyr.win, whole=!w||w.key!==wk||v.px<w.px*0.8||v.px>w.px*1.5;
   if(!whole){ const x=w.x1-w.x0, y=w.y1-w.y0; for(const p of v.pts){ const a=(p.dot(w.E)-w.x0)/x, b=(p.dot(w.N)-w.y0)/y; if(a<0.035||a>0.965||b<0.035||b>0.965){ if(Math.hypot(p.dot(w.E),p.dot(w.N))<0.97||p.dot(w.C)<0.1){whole=true;break;} } } }
   if(whole){
@@ -4157,7 +4171,7 @@ function pyrWindow(){
     const box={x0:w.x0,x1:w.x1,y0:w.y0,y1:w.y1};
     if(whole){
       _flat(_baseMat,w.rt,0,0,w.W,w.H);
-      if(live)for(let l=1;l<=Math.min(3,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
+      if(live)for(let l=1;l<=Math.min(PYR_TOP,L+1);l++)for(const q of pyrIn(l,w,box,0.02)){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)continue; t.a=to(t); if(t.a>0.003)_layTile(w,t,t.a); if(t.a<1)more=true; }
       _pyr.laid++; _pyr.winLive=false;
     }else for(const t of fresh){ const a=to(t); if(a<=t.a){more=true;continue;} _layTile(w,t,(a-t.a)/(1-t.a)); t.a=a; if(a<1)more=true; }
     if(live){ _pyr.winAge=state.age; if(!_pyr.winLive)for(const t of _pyr.tiles.values())if(t.img&&t.a>0.5){_pyr.winLive=true;break;} }
