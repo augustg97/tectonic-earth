@@ -3499,9 +3499,26 @@ void main(){
   if(uCarveIn>0.5 && uCarveIn<2.5){
     /* Read a few km to one side, by a noise fixed to the crust: the maps' own
        grid runs north and east, and valleys cut into it as it stands follow it. */
-    vec3 mw=matDir(sdir);          // seamNoise: a plain read jumps where two plates meet, and the jump was cut as a ruled cliff (3.35)
-    vec2 wv=vec2(seamNoise(mw,170.0,2.0)-0.5, seamNoise(mw,170.0,41.0)-0.5)*9.0
-      +vec2(seamNoise(mw,430.0,7.0)-0.5, seamNoise(mw,430.0,61.0)-0.5)*4.5;
+    /* The noises ride on the crust, so they jump where two plates meet, and any
+       jump is cut into a ruled cliff. The seam channel marks only the seams a
+       broad tone shows; here every one counts, so the noise is read in the frame
+       of each plate among the four nearest cells and mixed by nearness (3.35). */
+    vec3 cm[4]; vec4 cw=vec4(1.0,0.0,0.0,0.0); cm[0]=matDir(sdir); cm[1]=cm[0]; cm[2]=cm[0]; cm[3]=cm[0];
+    if(uMat>0.5){
+      vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=smoothstep(0.0,1.0,fract(sp)), sk=floor(sp)+0.5;
+      vec3 dcv=normalize(sdir+gMatOff); float sl[4]; cw=vec4(0.0);
+      for(int c=0;c<4;c++){
+        vec2 o=vec2(c==1||c==3?1.0:0.0, c>1?1.0:0.0); float w=(o.x>0.5?sf.x:1.0-sf.x)*(o.y>0.5?sf.y:1.0-sf.y);
+        float s=floor(texture2D(plateA,vec2(fract((sk.x+o.x)/1024.0),(sk.y+o.y)/512.0)).r*255.0+0.5); sl[c]=s; int at=c;
+        for(int b=0;b<c;b++) if(sl[b]==s){at=b;break;}
+        cw[at]+=w; if(at!=c)continue;
+        vec4 q=uPlateQ[clamp(int(s),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9));
+        cm[c]=dcv*cos(q.w)+cross(ax,dcv)*sin(q.w)+ax*(dot(ax,dcv)*(1.0-cos(q.w)));
+      }
+    }
+    vec2 wv=vec2(0.0);
+    for(int c=0;c<4;c++) if(cw[c]>0.0){ vec3 mw=cm[c];
+      wv+=cw[c]*(vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0+vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5); }
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5){
       float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
@@ -3513,7 +3530,9 @@ void main(){
     vec2 rc=mixf<0.5 ? rivAt(surfA,wA(uv)) : rivAt(surfB,wB(uv));
     float lrC=max(length(gEnv3)*60000.0, zc-gMac);
     float n=0.0, a=1.0, f=1.0/48.0;
-    for(int k=0;k<5;k++){ n+=(seamNoise(mw,6371.0/uCarveKm*f,float(k)*7.3+3.1)-0.5)*a; f*=2.0; a*=0.56; }
+    for(int k=0;k<5;k++){
+      for(int c=0;c<4;c++) if(cw[c]>0.0) n+=cw[c]*(vnoise3(cm[c]*(6371.0/uCarveKm*f)+float(k)*vec3(7.3,3.1,5.5))-0.5)*a;
+      f*=2.0; a*=0.56; }
     gl_FragColor=vec4(rc.x, rc.y, lrC, n); return;
   }
   vec3 col;

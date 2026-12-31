@@ -3424,14 +3424,14 @@ void main(){
     vec3 cm[4]; vec4 cw=vec4(1.0,0.0,0.0,0.0); cm[0]=matDir(sdir); cm[1]=cm[0]; cm[2]=cm[0]; cm[3]=cm[0];
     if(uMat>0.5){
       vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=smoothstep(0.0,1.0,fract(sp)), sk=floor(sp)+0.5;
-      vec3 d2=normalize(sdir+gMatOff); float sl[4]; cw=vec4(0.0);
+      vec3 dcv=normalize(sdir+gMatOff); float sl[4]; cw=vec4(0.0);
       for(int c=0;c<4;c++){
         vec2 o=vec2(c==1||c==3?1.0:0.0, c>1?1.0:0.0); float w=(o.x>0.5?sf.x:1.0-sf.x)*(o.y>0.5?sf.y:1.0-sf.y);
         float s=floor(texture2D(plateA,vec2(fract((sk.x+o.x)/1024.0),(sk.y+o.y)/512.0)).r*255.0+0.5); sl[c]=s; int at=c;
         for(int b=0;b<c;b++) if(sl[b]==s){at=b;break;}
         cw[at]+=w; if(at!=c)continue;
         vec4 q=uPlateQ[clamp(int(s),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9));
-        cm[c]=d2*cos(q.w)+cross(ax,d2)*sin(q.w)+ax*(dot(ax,d2)*(1.0-cos(q.w)));
+        cm[c]=dcv*cos(q.w)+cross(ax,dcv)*sin(q.w)+ax*(dot(ax,dcv)*(1.0-cos(q.w)));
       }
     }
     vec2 wv=vec2(0.0);
