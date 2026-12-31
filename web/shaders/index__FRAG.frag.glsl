@@ -6450,7 +6450,7 @@ void main(){
       if(length(sp)>0.25){ vec2 s0=sp, k0=vec2(1.0/max(cos((uv.y-0.5)*PI),0.08),2.0)/360.0; for(int i=0;i<12;i++){ float an=float(i)*2.39996, rr=0.6+0.40*float(i); vec2 qv=uv+vec2(cos(an),sin(an))*rr*k0;
           vec2 s1=(mixf<0.5 ? texture2D(oceanA,wA(qv)).gb : texture2D(oceanB,wB(qv)).gb)*2.0-1.0; if(length(s1)>0.25)sp+=dot(s1,s0)<0.0?-s1:s1; } sp=length(sp)>0.25?sp:s0; }
       float shk=gShelfE>=0.0?gShelfK:999.0;
-      if(uCarveIn<3.5){ vec2 of=vec2(gOff.x,gOff.y); gl_FragColor=vec4(length(sp)>0.25 ? 2.5*(exp(oc.r*3.0819)-1.0)*3.7065 : -1.0, abs(shk)<38.0&&length(of)>1.0 ? atan(of.y,of.x) : atan(sp.y,sp.x), z, shk); }
+      if(uCarveIn<3.5){ vec2 of=vec2(gOff.x,gOff.y); gl_FragColor=vec4(length(sp)>0.25 ? 2.5*(exp(oc.r*3.0819)-1.0)*3.7065 : -1.0, shk>-24.0&&shk<12.0&&length(of)>1.0 ? atan(of.y,of.x) : atan(sp.y,sp.x), z, shk); }
       else{ vec2 tn=vec2(gTrG.x/max(cos((uv.y-0.5)*PI),0.05),gTrG.y*2.0); gl_FragColor=vec4(gTrS, gTrW*gTrRel, length(tn)>0.0?atan(tn.y,tn.x):0.0, 0.0); }
       return;
     }
