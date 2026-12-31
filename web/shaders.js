@@ -2186,6 +2186,10 @@ vec3 oceanColour(float z, vec3 sd, float latd){
       float silt=smoothstep(0.54,0.72,fbm3(mv*vec3(15.0,29.0,15.0)+51.0))*(1.0-smoothstep(8.0,85.0,dq))*(0.35+0.65*gSeaRiv);
       q=mix(q, vec3(0.400,0.410,0.310), 0.50*silt);
       q*=0.90+0.20*n2;
+      /* Below 60 m or so the floor is lost to the eye, and the outer shelf is
+         the blue of the slope beside it (3.34, seen from close up, where its
+         own tone was a strip of slate along the coast). */
+      inW*=1.0-0.85*smoothstep(2.4,1.0,gPxKm)*smoothstep(45.0,150.0,dd);
       c=mix(c,q,inW*0.94*era);
     }
   }
@@ -6597,6 +6601,11 @@ void main(){
       float rimW=smoothstep(mix(0.4,0.08,aridL),mix(6.0,3.0,aridL),lakeDepth)*(1.0-shore)*(1.0-landIce);
       float saltL=aridL*smoothstep(8.0,20.0,T);
       vec3 rimc=mix(vec3(0.150,0.200,0.105), vec3(0.700,0.680,0.630), saltL);
+      /* From close up (3.34) the wet ground round a lake is meadow, reed bed and
+         bare mud in patches, thickest by the water: one dark tone to the very
+         end of the field read as a hole in the ground. */
+      float cl=smoothstep(2.4,1.0,gPxKm); vec3 mr=matDir(sdir);
+      rimW*=mix(1.0, smoothstep(0.34,0.72,0.55*fbm3(mr*430.0+13.0)+0.45*fbm3(mr*1500.0+29.0)+0.30*smoothstep(1.0,6.5,lakeDepth)-0.10)*0.85, cl);
       col=mix(col, rimc, rimW*mix(0.38,0.62,saltL)*uShore.z);
     }
     }
