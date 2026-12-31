@@ -4037,7 +4037,7 @@ void main(){
          sand lie down the wind over the darker floor. And the colour grades over
          hundreds of kilometres, cream in the middle of the young ones, orange
          where the sand is old or thin over its rim, brick red in old cratons. */
-      float dune=0.0, ergC=smoothstep(0.25,0.95,erg);
+      float dune=0.0, duneC=0.0, ergC=smoothstep(0.25,0.95,erg);
       if(erg>0.01 && uErgK>0.0){
         float wlat=asin(clamp(sdir.y,-1.0,1.0));
         float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+(vnoise3(mdc*7.0+11.0)-0.5)*1.1+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
@@ -4056,9 +4056,15 @@ void main(){
           float df=gPxKm<0.9 ? 3600.0 : gPxKm<1.8 ? 2300.0 : 1300.0;
           float vd; float gd=licPair13(mdc+vec3(3.1,0.0,0.0), dT, dA, df, 0.85/df, 0.35/df, vd);
           float off=(vd-0.5)/0.10, crest=1.0-min(abs(off),1.0), gcr=(abs(off)<1.0 ? -sign(off)*gd/0.10 : 0.0);
-          float star=vnoise3(mdc*df*0.9+17.0)-0.5;               // between the lines: star dunes and domes, no direction
-          dune+=((crest-0.5)*0.20*lin+star*0.16*(1.0-lin))*ergFine;
-          slope+=gcr*0.07*ergFine*lin;
+          /* between the lines: star dunes and domes, no direction. And the closer
+             the look the more the dunes are the picture: two parts in a hundred
+             at a kilometre a pixel, ten at a quarter of that, crest and floor
+             each with its own colour. */
+          float near=1.0+3.2*smoothstep(1.1,0.30,gPxKm);
+          float star=smoothstep(0.30,0.75,vnoise3(mdc*df*0.62+17.0)*0.7+vnoise3(mdc.zxy*df*1.35+5.0)*0.3)-0.5;
+          float dn=mix(star*0.16,(crest-0.5)*0.20,0.25+0.75*lin)*ergFine*near*mix(0.55,1.15,vnoise3(mdc*90.0+23.0));
+          dune+=dn; duneC=dn*smoothstep(1.1,0.30,gPxKm);
+          slope+=gcr*0.07*ergFine*(0.25+0.75*lin)*(0.6+0.4*near);
         }
         erg=smoothstep(0.14,0.80,erg+tail*0.42*(1.0-ergC)*smoothstep(0.02,0.20,erg));
         gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK;
@@ -4068,6 +4074,7 @@ void main(){
       float iron=smoothstep(0.52,0.66,seamFbm(mdc,2.3,19.0)), rim=clamp(1.5*(seamFbm(mdc,5.2,71.0)-0.42)+0.75*(1.0-deep)*smoothstep(0.34,0.58,seamFbm(mdc,7.0,3.0)),0.0,1.0);
       if(ergNow>0.0) iron=mix(iron,smoothstep(100.0,125.0,uv.x*360.0-180.0)*step(uv.y,0.5),ergNow);
       vec3 ergCol=mix(mix(vec3(0.650,0.572,0.458), vec3(0.735,0.500,0.325), smoothstep(0.0,0.62,rim)), vec3(0.560,0.322,0.208), iron*0.9);
+      ergCol*=mix(vec3(1.0),vec3(1.04,0.99,0.90),clamp(duneC*2.6,-1.0,1.0));     // crests of clean orange sand, floors of grey gravel and salt
       ergCol*=(1.0+dune*0.20)*(0.97+0.06*fbm3(mdc*46.0+19.0));
       if(gCv>0.0){ float sm=1.0-0.95*smoothstep(0.0,0.7,erg); gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
