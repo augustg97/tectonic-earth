@@ -8523,3 +8523,8 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Drawn in the style of the real thing:** all sea floor that has since been subducted, which is nearly everything before 180 Ma. Its hills, seamounts, fracture zones and canyons are pieces of today's floor laid along the reconstruction's ridges. None marks a real seamount. Every lake under 20 km is placed by climate and ground alone, and so is each lake's colour.
 - **Seamounts are too old at times.** A volcano on today's crust is shown from the day its crust was made, though many erupted later (the Hawaiian chain on crust of 80 to 110 Ma).
 - **Left.** Before land plants, soil colours follow the bare column of today's table; red beds and black shales wait for the rock maps of 3.44.
+
+## Half-grown forests (3.42.1): what is claimed and what is drawn
+
+- **Claimed:** plant cover as a share of the land, by age (`veg` in the climate table).
+- **Drawn:** where the openings lie. After the end-Permian extinction the wet lowlands show ragged openings of bare soil, 10 to 100 km across and more of them on high ground. The share follows the table; the places are noise tied to the crust. No map of Triassic openings exists.

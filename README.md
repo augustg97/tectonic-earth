@@ -1152,6 +1152,18 @@ First of five releases from the thirteen-item list toward Google Earth (items 1,
 
 **Cost, on a Mac Studio at 2900x1500.** A pan across the Atlantic took 19 to 24 ms in the middle frame with 3.41.1 and 21 to 26 ms now; 95 % of frames were under 26 to 33 ms then and under 31 to 35 ms now.
 
+#### 5.38b Smooth again (3.42.1, 2026-12-31)
+
+August found 3.42 slower everywhere: land popping while time runs, clouds fading in and out, and an M5 Max that still took minutes. Measured on a Mac Studio at 2900x1500 points, two pixels a point, in a page that had been in use for a while.
+
+- **Playback.** The frame at 300 and 450 Ma took 96 to 107 ms and takes 22 to 24. The tiles of up to five ages were drawn over each other although the newer covered the older: `_tileOver()` finds, for each older tile, whether newer ground lies whole over all of it, and `_oldRefs()` leaves it out.
+- **Memory.** Cut tiles kept their 3.4 MB parcel until they were drawn, without a limit, and a slow card let them pile up past 1 GB. A cut tile keeps 1.2 MB, parcels are 2.2 MB, and `_afloat()` limits how many are out.
+- **The sea floor's finer sheets** no longer hold a tile back while anything moves. Open sea is drawn at once and once more when they are here.
+- **Clouds** keep their strength when the ground changes how it is drawn, and ease to the weather of a new age over half a second (`skyStep()`, SKYFRAG `uPass` 2). They are drawn the same way moving and at rest.
+- **The slider.** A strong card keeps 90 of the small pictures unpacked, forty keyframes either way, so a pull finds each age it passes (`miniAhead()`). Older ground fades out between 60 and 140 Myr of difference; it used to be 150 to 600, and today's Great Lakes stood in Pangaea for seconds after a jump.
+- **No WebAssembly.** The M5 Max's Chrome reports `typeof WebAssembly` as undefined, which is what a policy or a lockdown mode that switches the compiler off looks like, and one tile then takes a worker about ten seconds. `_pyr.slow` (no WebAssembly, or tiles that measure slower than 1.5 s; `?slow=1` to see it) draws every tile at once without its cut valleys and lets half the workers cut on while the view rests; the finished tile fades in over the plain one. In a test with WebAssembly removed and three seconds added to each tile, a new close view was whole after 1.8 s.
+- **Round patches.** At 242 Ma the flat interior of North America wore brown discs 150 to 300 km wide. Two causes: the bare world's granite domes shone evenly through half-grown forest, and the pieces of real ground, round and 90 km wide, chose between forest and stone a piece at a time. Bare soil under thin forest is now ragged and lies more on high ground; each pixel takes its share of forest and stone by its own colour (`mp` in GRFRAG); and the kinds of stone are brought closer to their common mean, which took the same discs off the Sahara.
+
 ---
 
 ## 7. Traps
@@ -2109,6 +2121,18 @@ three.js uploads its textures again when the browser gives the context back. A b
 ### 7.132 Fine grain needs the level of detail of the thing it is laid on
 
 The library grain was faded by the level of detail of the tile (`uLod`) while its own maps are 3 levels finer, so it never appeared in close views and the sharp sheets looked soft. Use the level of the map that is read (`uFlod`).
+
+### 7.133 Buffers on the move are what stops the page
+
+Sending an ArrayBuffer to a worker and back counts as memory given up and taken again, and enough of it makes the browser stop the whole page for 0.2 to 0.5 s to clean up. The profile shows it inside whatever function happened to run, a different one each time. Ninety parcels of 3.4 MB did it; forty of 2.2 MB rarely do. Keep pools bounded, and time a page that has been in use for minutes: a fresh one hides both this and any pile-up.
+
+### 7.134 A choice made a piece at a time shows the piece
+
+Real ground is laid in round pieces about 90 km wide. Any two-way choice made by a piece's own random number (forest or stone, dark or pale) prints discs of that size wherever both are likely. Make the choice by the pixel, and keep the means of pieces that lie side by side close.
+
+### 7.135 WebAssembly can be missing
+
+Browsers under a company policy or a lockdown mode have no compiler: no WebAssembly, and plain JavaScript fifty times slower. Whatever a view needs before it can be shown must not wait for heavy work in a worker.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 
