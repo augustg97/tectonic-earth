@@ -4852,7 +4852,7 @@ void main(){
        plates a hundred km wide, nearly straight, open here and shut there; and at
        the edge, brash combed by the eddies into threads and curls one can see the
        water through. */
-    float glacS=smoothstep(0.2,0.7,uSnowball);
+    float glacS=smoothstep(0.12,0.28,uSnowball);
     float fringe=((fbm3(sdir*19.0+31.7)-0.5)*6.0+(fbm3(sdir*64.0+5.0)-0.5)*3.0)*(1.0-glacS);
     float dSn=dS+fringe*nearS;
     float sa=0.0;
@@ -8815,7 +8815,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-339', IMAGERY_V='20261231-339';
-const DATA_V='20261231-0729';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-0732';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */

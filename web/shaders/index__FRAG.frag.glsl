@@ -4701,7 +4701,7 @@ void main(){
        plates a hundred km wide, nearly straight, open here and shut there; and at
        the edge, brash combed by the eddies into threads and curls one can see the
        water through. */
-    float glacS=smoothstep(0.2,0.7,uSnowball);
+    float glacS=smoothstep(0.12,0.28,uSnowball);
     float fringe=((fbm3(sdir*19.0+31.7)-0.5)*6.0+(fbm3(sdir*64.0+5.0)-0.5)*3.0)*(1.0-glacS);
     float dSn=dS+fringe*nearS;
     float sa=0.0;

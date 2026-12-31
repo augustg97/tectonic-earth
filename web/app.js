@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0729';
+const DATA_V='20261231-0732';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4350,7 +4350,7 @@ function icySea(w){
   if(!_iceCells)return false; const f=curFrame();
   for(const n of f.i===f.j?[f.i]:[f.i,f.j])for(let a=0;a<=4;a++)for(let b=0;b<=4;b++){
     const u=((w.u+w.du*a/4)%1+1)%1, v=Math.min(0.999,Math.max(0,w.v+w.dv*b/4)), x=(n%16)*64+Math.floor(u*63.9), y=(15-(n>>4))*32+Math.floor(v*31.9);      // bm lies upside down
-    if(_iceCells[(y*1024+x)*4]>100)return true; }
+    if(_iceCells[(y*1024+x)*4]>78)return true; }      // a cell is five degrees wide and mean, so a coast can hide the pack beside it
   return false;
 }
 async function loadSlots(){
