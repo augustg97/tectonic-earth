@@ -8380,7 +8380,7 @@ TFRAG:`precision highp float; precision highp sampler2DArray;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oL;
 uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
-uniform float mixf, uWarp, uPair, uMov, uStrict, uW; uniform vec3 uCamP;
+uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
@@ -8454,7 +8454,7 @@ void main(){
   /* A coarse tile seen from close by, there until the fine ones come: its ridges are lit for a cell of 5 km, and drawn
      ten pixels wide they were a field of soft lumps. The more it is magnified the less it says over the broad tone. */
   float mag=1.0/max(320.0*max(length(dFdx(vQ)),length(dFdy(vQ))),1e-4);
-  k*=1.0-0.72*smoothstep(2.6,8.0,mag);
+  k*=1.0-0.72*smoothstep(2.6*uMag,8.0*uMag,mag);
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
   oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
 }

@@ -4355,7 +4355,7 @@ function _pyrWork(want,now){
    changes, all of its tiles, those outside the view too, go to _refs and are
    drawn where their crust has moved since, under the new ones. So the globe can
    be turned while time runs, and right after, and there is close ground all over. */
-let _baseMat=null, _refN=0; const _refs=[], _lows=[], _gs={rt:null,scene:null,g:[],key:'',depth:null,cam:new THREE.Vector3(),on:false,now:{low:null},nowKey:''};
+let _baseMat=null, _refN=0; const _refs=[], _lows=[], _gs={rt:null,scene:null,g:[],key:'',depth:null,cam:new THREE.Vector3(),mag:1,on:false,now:{low:null},nowKey:''};
 function _refNew(o){ _pyr.tiles=new Map(); _pyr.sig=''; _pyr.want=[]; _pyr.left=1; return _pyr.ref=Object.assign({id:++_refN,tiles:_pyr.tiles,key:'',age:state.age,k:-1,T:null,fwd:null,low:null,lowKey:'',mk:'',it:0,n:0,done:false,snow:mat.uniforms.uSnowball.value,born:performance.now()},o); }
 /* The ref in the making becomes one of the older ones, with every tile it has. */
 function _refOld(){
@@ -4406,7 +4406,7 @@ function _gsInit(){
     const G=new THREE.InstancedBufferGeometry(), P=new THREE.PlaneGeometry(1,1,16,16), A=(n,k)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(_stack.cap*k),k); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n,a); return a;};
     G.setIndex(P.index); G.setAttribute('position',P.attributes.position); G.setAttribute('uv',P.attributes.uv); const a=[A('aRect',4),A('aK',4),A('aLay',1)]; G.instanceCount=0;
     const m=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthWrite:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
-      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uCamP:{value:_gs.cam}}});
+      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uMag:{value:1},uCamP:{value:_gs.cam}}});
     const M=new THREE.Mesh(G,m); M.frustumCulled=false; M.matrixAutoUpdate=false; M.renderOrder=i; _gs.scene.add(M); _gs.g.push({M,G,a,m,key:''});
   }
 }
@@ -4417,7 +4417,7 @@ function _gsFill(i,ref,key,tiles){
     for(const t of tiles()){ const w=t.w||(t.w=T.tileWin(t.L,t.r,t.c)); R.array.set([w.u,w.v,w.du,w.dv],n*4); K.array.set(t.k,n*4); Y.array[n]=t.img-1; n++; }
     g.G.instanceCount=n; for(const a of g.a){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;} }
   if(!g.G.instanceCount){g.M.visible=false;return;}
-  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
+  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uMag.value=_gs.mag; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
 }
 /* A tile under four finer ones that all show is not drawn. */
 function _under(tiles,t,top){
@@ -4481,7 +4481,7 @@ function pyrWindow(){
     if(step)_pyr.n++; if(_pyr.dirty)_pyr.laidAt=now; _pyr.dirty=more; _gs.key=pk; const st=++_pyr.laid; _pyr.drawnAt=st;
     if(!_gs.rt||_gs.rt.width!==W||_gs.rt.height!==H){ if(_gs.rt)_gs.rt.dispose(); _gs.rt=_gsTarget(W,H); }
     if(old.some(r=>r.mov)||live&&A.mov){ const k=_picKey()+_mv.mom; if(k!==_gs.nowKey){_gs.nowKey=k;_lowBake(_gs.now);} }
-    for(const g of _gs.g)g.M.visible=false; let n=0; _gs.cam.copy(v.P);
+    for(const g of _gs.g)g.M.visible=false; let n=0; _gs.cam.copy(v.P); _gs.mag=Math.max(1,0.305/v.px/1.6);      // as close as the globe goes, even the finest level is magnified
     const sorted=T=>T.sort((a,b)=>a.L-b.L), base=Math.min(Lv,A&&A.L||Lv);
     /* Under a leaning camera the far ground needs a coarser level than the near. A tile is on top of the older ages as soon as
        it is as fine as the view asks for in ITS place: none of its four children is wanted. */
