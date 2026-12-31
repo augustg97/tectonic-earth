@@ -5,7 +5,7 @@ precision highp float; precision highp sampler2DArray;
    colour of its new climate. At rest the two tones are the same and the tile is shown as it was drawn. */
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oL;
 uniform sampler2DArray tiles;
-uniform sampler2D low, trc, elevA, elevB, dispA;
+uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;
 /*@motion*/
@@ -28,10 +28,12 @@ void main(){
     ok=step(0.5,at.w)*step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
     if(uStrict>0.0){ float h=shoreMix(decElev(texture2D(elevA,ua).r),decElev(texture2D(elevB,ub).r),gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
   }
-  vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec3 lo=texture2D(low,vec2(fract(ru.x),ru.y)).rgb;
-  if(here>=0.0) w*=1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here);          // shore that has moved since takes nothing
+  vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
+  if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-uStrict*smoothstep(0.05,0.16,abs(ln.a-lo.a)));
+  }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
-  oC=vec4(0.5+c.rgb-lo,k); oL=vec4(c.a,0.0,0.0,k);
+  oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
 }

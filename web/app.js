@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-1711';
+const DATA_V='20261231-1716';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3984,7 +3984,7 @@ function _pyrDrop(t){ if(t.img){_stack.free.push(t.img); t.img=0;} }
 function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_parDrop(t);} r.tiles.clear(); if(r.low)_lows.push(r.low); if(r.T)_mv.pool.push(r.T.rt); if(r.fwd)_mv.pool.push(r.fwd); r.low=r.T=r.fwd=null; }
 /* Everything goes: the graphics card has lost it. */
 function pyrLost(){
-  _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=null; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
+  _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
   for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true; for(const m of MINIS.values())m.tex=null;
 }
 /* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
@@ -4345,7 +4345,7 @@ function _pyrWork(want,now){
    changes, all of its tiles, those outside the view too, go to _refs and are
    drawn where their crust has moved since, under the new ones. So the globe can
    be turned while time runs, and right after, and there is close ground all over. */
-let _baseMat=null, _refN=0; const _refs=[], _lows=[], _gs={rt:null,scene:null,g:[],key:'',depth:null,cam:new THREE.Vector3(),on:false};
+let _baseMat=null, _refN=0; const _refs=[], _lows=[], _gs={rt:null,scene:null,g:[],key:'',depth:null,cam:new THREE.Vector3(),on:false,now:{low:null},nowKey:''};
 function _refNew(o){ _pyr.tiles=new Map(); _pyr.sig=''; _pyr.want=[]; _pyr.left=1; return _pyr.ref=Object.assign({id:++_refN,tiles:_pyr.tiles,key:'',age:state.age,k:-1,T:null,fwd:null,low:null,lowKey:'',mk:'',it:0,n:0,done:false,snow:mat.uniforms.uSnowball.value,born:performance.now()},o); }
 /* The ref in the making becomes one of the older ones, with every tile it has. */
 function _refOld(){
@@ -4396,7 +4396,7 @@ function _gsInit(){
     const G=new THREE.InstancedBufferGeometry(), P=new THREE.PlaneGeometry(1,1,16,16), A=(n,k)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(_stack.cap*k),k); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n,a); return a;};
     G.setIndex(P.index); G.setAttribute('position',P.attributes.position); G.setAttribute('uv',P.attributes.uv); const a=[A('aRect',4),A('aK',4),A('aLay',1)]; G.instanceCount=0;
     const m=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthWrite:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
-      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uCamP:{value:_gs.cam}}});
+      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uCamP:{value:_gs.cam}}});
     const M=new THREE.Mesh(G,m); M.frustumCulled=false; M.matrixAutoUpdate=false; M.renderOrder=i; _gs.scene.add(M); _gs.g.push({M,G,a,m,key:''});
   }
 }
@@ -4407,7 +4407,7 @@ function _gsFill(i,ref,key,tiles){
     for(const t of tiles()){ const w=t.w||(t.w=T.tileWin(t.L,t.r,t.c)); R.array.set([w.u,w.v,w.du,w.dv],n*4); K.array.set(t.k,n*4); Y.array[n]=t.img-1; n++; }
     g.G.instanceCount=n; for(const a of g.a){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;} }
   if(!g.G.instanceCount){g.M.visible=false;return;}
-  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
+  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
 }
 /* A tile under four finer ones that all show is not drawn. */
 function _under(tiles,t,top){
@@ -4454,6 +4454,7 @@ function pyrWindow(){
     if(step)_pyr.n++; if(_pyr.dirty)_pyr.laidAt=now; _pyr.dirty=more; _gs.key=pk; const st=++_pyr.laid; _pyr.drawnAt=st;
     if(!_gs.rt||_gs.rt.width!==W||_gs.rt.height!==H){ if(_gs.rt)_gs.rt.dispose(); const rt=_gs.rt=new THREE.WebGLMultipleRenderTargets(W,H,2,{depthBuffer:true,stencilBuffer:false}), hf=renderer.extensions.has('EXT_color_buffer_float');
       rt.texture.forEach((x,i)=>{x.minFilter=x.magFilter=THREE.NearestFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;x.type=i||!hf?THREE.UnsignedByteType:THREE.HalfFloatType;x.format=i?THREE.RedFormat:THREE.RGBAFormat;}); }
+    if(old.some(r=>r.mov)||live&&A.mov){ const k=_picKey()+_mv.mom; if(k!==_gs.nowKey){_gs.nowKey=k;_lowBake(_gs.now);} }
     for(const g of _gs.g)g.M.visible=false; let n=0; _gs.cam.copy(v.P);
     const sorted=T=>T.sort((a,b)=>a.L-b.L), base=Math.min(Lv,A&&A.L||Lv);
     const act=(lo,hi)=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&t.a>0.003&&t.L>=lo&&t.L<=hi&&!held(t)&&!_under(_pyr.tiles,t,Lv)){t.seen=st;o.push(t);} return sorted(o); };
@@ -4714,6 +4715,25 @@ function drawWindow(rt,W,scissor,last){
 }
 /* Draw the scene with `camera`: through the cache when it applies, directly
    otherwise. `weather` is loop()'s weatherMoving. */
+/* THE CLOUDS ON A LARGE SCREEN (3.41). On 17 million pixels the two cloud shells took 16 ms of the 19 a frame cost, on
+   every frame of a pan or a zoom, and left the card no time to make ground. Clouds have no edge finer than two pixels
+   of such a screen, so they are drawn at half its width and laid over the planet; and while the view rests, every
+   second frame, since the weather moves slowly. */
+const _air2={rt:null,q:null,key:'',n:0};
+function _cloudsApart(camera,W,H){
+  if(W*H<5e6||!(clouds.visible||mapClouds.visible||cloudShadow.visible))return false;
+  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  if(!_air2.rt||_air2.rt.width!==w||_air2.rt.height!==h){ if(_air2.rt)_air2.rt.dispose(); const t=_air2.rt=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false}), x=t.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; _air2.key=''; }
+  if(!_air2.q)_air2.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
+    fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);if(gl_FragColor.a<0.002)discard;}'}));
+  const e=[...camera.matrixWorld.elements,...camera.projectionMatrix.elements,...clouds.matrixWorld.elements,clouds.visible,mapClouds.visible,clouds.material.uniforms.uCloud.value,state.age].join(), ac=renderer.autoClear;
+  if(e!==_air2.key||(++_air2.n&1)){
+    _air2.key=e; const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); renderer.setClearColor(0,0); renderer.autoClear=true;
+    camera.layers.set(CLOUD_LAYER); renderer.setRenderTarget(_air2.rt); renderer.render(scene,camera); renderer.setClearColor(cc,ca);
+  }
+  renderer.setRenderTarget(null); renderer.autoClear=true; camera.layers.set(0); renderer.render(scene,camera);
+  _air2.q.material.uniforms.tex.value=_air2.rt.texture; renderer.autoClear=false; renderer.render(_air2.q,_groundQuadCam); renderer.autoClear=ac; camera.layers.enableAll(); return true;
+}
 function drawScene(camera,weather){
   const fine=refineWanted(); _refineBusy=false;
   const cacheable=GROUND_ON&&(weather||fine)&&!state.playing&&!dragging&&!_scrubbing&&_bakeJob===null&&
@@ -4722,8 +4742,7 @@ function drawScene(camera,weather){
   const g=cacheable?_groundTarget(W,H):null;
   if(!g){
     if(_ground){_ground.active=false;}
-    camera.layers.enableAll();
-    renderer.render(scene,camera);
+    if(!_cloudsApart(camera,W,H)){ camera.layers.enableAll(); renderer.render(scene,camera); }
     return false;
   }
   const sig=groundSig(), rt=g.rt;

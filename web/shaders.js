@@ -7342,13 +7342,14 @@ void main(){
      grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
-  bool tone=uTileOn>0.5||uWinDraw>0.5; vec3 lA=vec3(0.0), lB=vec3(0.0), lowNow=vec3(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ lA=textureLod(sheetA,ua,3.0).rgb; lB=textureLod(sheetB,ub,3.0).rgb; }
+  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996) lA=mix(texture2D(miniA,ua).rgb,lA,uFull.x);
-    if(uFull.y<0.996) lB=mix(texture2D(miniB,ub).rgb,lB,uFull.y);
-    lowNow=mix(lA,lB,gm); if(uWinDraw>0.5){ gl_FragColor=vec4(lowNow,1.0); return; }
+    if(uFull.x<0.996) loA=mix(texture2D(miniA,ua),loA,uFull.x);
+    if(uFull.y<0.996) loB=mix(texture2D(miniB,ub),loB,uFull.y);
+    if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
+  vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
   if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
     vec3 cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
@@ -8376,7 +8377,7 @@ TFRAG:`precision highp float; precision highp sampler2DArray;
    colour of its new climate. At rest the two tones are the same and the tile is shown as it was drawn. */
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oL;
 uniform sampler2DArray tiles;
-uniform sampler2D low, trc, elevA, elevB, dispA;
+uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay;
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
@@ -8442,12 +8443,14 @@ void main(){
     ok=step(0.5,at.w)*step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
     if(uStrict>0.0){ float h=shoreMix(decElev(texture2D(elevA,ua).r),decElev(texture2D(elevB,ub).r),gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
   }
-  vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec3 lo=texture2D(low,vec2(fract(ru.x),ru.y)).rgb;
-  if(here>=0.0) w*=1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here);          // shore that has moved since takes nothing
+  vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
+  if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-uStrict*smoothstep(0.05,0.16,abs(ln.a-lo.a)));
+  }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
-  oC=vec4(0.5+c.rgb-lo,k); oL=vec4(c.a,0.0,0.0,k);
+  oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
 }
 `,
 TVERT:`/* THE GROUND, PIECE BY PIECE (3.41). Every finished tile is laid straight into a picture the size of the screen, at the

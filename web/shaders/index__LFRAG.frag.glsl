@@ -98,13 +98,14 @@ void main(){
      grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
-  bool tone=uTileOn>0.5||uWinDraw>0.5; vec3 lA=vec3(0.0), lB=vec3(0.0), lowNow=vec3(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ lA=textureLod(sheetA,ua,3.0).rgb; lB=textureLod(sheetB,ub,3.0).rgb; }
+  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996) lA=mix(texture2D(miniA,ua).rgb,lA,uFull.x);
-    if(uFull.y<0.996) lB=mix(texture2D(miniB,ub).rgb,lB,uFull.y);
-    lowNow=mix(lA,lB,gm); if(uWinDraw>0.5){ gl_FragColor=vec4(lowNow,1.0); return; }
+    if(uFull.x<0.996) loA=mix(texture2D(miniA,ua),loA,uFull.x);
+    if(uFull.y<0.996) loB=mix(texture2D(miniB,ub),loB,uFull.y);
+    if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
+  vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
   if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
     vec3 cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
