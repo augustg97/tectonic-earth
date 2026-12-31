@@ -77,6 +77,9 @@ def bake(a, out):
         c2 += w * (e * e - n * n) / r; s2 += w * 2 * e * n / r; wt += w
     G = lambda x, k: gaussian_filter(x, k, mode=("nearest", "wrap"))
     c2, s2, wt = G(c2, 1.3), G(s2, 1.3), G(wt, 1.3) + 1e-7; c2, s2 = c2 / wt, s2 / wt; con = np.hypot(c2, s2); land = z > -50
+    # Where the axis swings round within a few hundred km (episodes of different ages side by side, Nevada) folds
+    # drawn along it close into rings like a fingerprint: such ground remembers less.
+    q = np.hypot(c2, s2) + 1e-3; t2 = G(top, 2) + 1e-3; top = top * ((np.hypot(G(c2 / q * top, 2), G(s2 / q * top, 2)) / t2 - .52) / .22).clip(0, 1)
     im = np.stack([G(top, .8), c2 * .5 + .5, s2 * .5 + .5, G((sea / 110).clip(0, 1), 1.0) * patch(m)], -1); im[..., 0] *= con.clip(0, 1) ** .5
     keep = G(land.astype("f4"), 2.5) > .02; im[~keep] = [0, .5, .5, 0]
     im = np.round(im.clip(0, 1) * [255, 255, 255, 255]).astype("u1"); im[..., :3] = (im[..., :3] // 8) * 8 + 4; im[..., 3] = 24 + (im[..., 3] // 8) * 7     # alpha never 0: see the README, 7
