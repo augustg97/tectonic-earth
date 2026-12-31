@@ -4908,7 +4908,7 @@ void main(){
      keeps 5% of the regional slope -- a dome reads as a gentle gradient of
      light, ~10 degrees at most -- and nothing finer; nunataks keep theirs. */
   if(z>=wl && landIce>0.001){
-    float fIce=landIce*gIceDeep*(1.0-nunIce)*0.95;
+    float fIce=landIce*gIceDeep*(1.0-nunIce);
     vec2 gSm=gMacD*(2.4/14.0+0.5)*mix(1.0,0.05,gIceDeep);
     gE=mix(gE, gSm.x, fIce); gN=mix(gN, gSm.y, fIce);
   }

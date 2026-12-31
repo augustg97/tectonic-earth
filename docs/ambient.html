@@ -5044,7 +5044,7 @@ void main(){
      keeps 5% of the regional slope -- a dome reads as a gentle gradient of
      light, ~10 degrees at most -- and nothing finer; nunataks keep theirs. */
   if(z>=wl && landIce>0.001){
-    float fIce=landIce*gIceDeep*(1.0-nunIce)*0.95;
+    float fIce=landIce*gIceDeep*(1.0-nunIce);
     vec2 gSm=gMacD*(2.4/14.0+0.5)*mix(1.0,0.05,gIceDeep);
     gE=mix(gE, gSm.x, fIce); gN=mix(gN, gSm.y, fIce);
   }
@@ -8007,7 +8007,8 @@ GRFRAG:`/* THE REAL GROUND, LAID (3.32). uLib holds thirty-six pieces of the rea
    fourth plane of the carved view; FRAG multiplies it in. */
 precision highp float; precision highp int;
 varying vec2 vUv;
-uniform sampler2D uLib, uP0, uP1, uP2;   // the pieces; T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform sampler2D uLib, uP0;   // the pieces; a sheet of cells holding, three a tile: T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform vec2 uCell[3]; uniform float uCs;
 uniform float uVegG, uLod;
 float gRugG=0.0, gErg=0.0;
 const float GEXP=0.60;
@@ -8072,7 +8073,7 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   return acc/sum;
 }
 void main(){
-  vec4 a=texture2D(uP0,vUv), b=texture2D(uP1,vUv), c=texture2D(uP2,vUv);
+  vec4 a=texture2D(uP0,uCell[0]+vUv*uCs), b=texture2D(uP0,uCell[1]+vUv*uCs), c=texture2D(uP0,uCell[2]+vUv*uCs);
   vec3 q=vec3(1.0);
   if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
@@ -8665,7 +8666,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-336', FIELD_V='20261230-333', IMAGERY_V='20261231-336';
-const DATA_V='20261231-0538';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20261231-0545';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 let SHEET_DIR='sheets2048/';   // the lean set this page runs on; sheets/ (4096, the app's) if it is all the site ships
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};

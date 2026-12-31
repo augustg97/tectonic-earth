@@ -7,7 +7,8 @@
    fourth plane of the carved view; FRAG multiplies it in. */
 precision highp float; precision highp int;
 varying vec2 vUv;
-uniform sampler2D uLib, uP0, uP1, uP2;   // the pieces; T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform sampler2D uLib, uP0;   // the pieces; a sheet of cells holding, three a tile: T, cover, sand, ruggedness; our colour, land; the place on the crust, km
+uniform vec2 uCell[3]; uniform float uCs;
 uniform float uVegG, uLod;
 float gRugG=0.0, gErg=0.0;
 const float GEXP=0.60;
@@ -72,7 +73,7 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   return acc/sum;
 }
 void main(){
-  vec4 a=texture2D(uP0,vUv), b=texture2D(uP1,vUv), c=texture2D(uP2,vUv);
+  vec4 a=texture2D(uP0,uCell[0]+vUv*uCs), b=texture2D(uP0,uCell[1]+vUv*uCs), c=texture2D(uP0,uCell[2]+vUv*uCs);
   vec3 q=vec3(1.0);
   if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
