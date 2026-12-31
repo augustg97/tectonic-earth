@@ -776,7 +776,7 @@ All of the noise is a function of the crust's present-day position, so a bay at 
 
 The user, of the second planet review: "great. let's implement all these changes, in your proposed order." This is its items 1 to 3 and its accuracy list. Items 4 to 8 follow.
 
-**Ice has a map** (`build/ice_field.py`, the new `_i` field). The margin was a temperature test, and temperature is a function of latitude, so every sheet and every pack ended on a parallel (0.6 to 2.2 degrees of wander at any age). Each keyframe now carries two signed fields, land and sea, in "degrees past freezing" with the edge at zero. On land: height, distance inland and cold, plus the ice centres the record names, each at its present-day address and carried by the plates (`CENTRES`: Gamburtsev, the Paraná, the Congo, Hoggar and so on), plus crust-fixed lobes. At sea: cold, the boundary currents, enclosure, noise. Both are shifted by one number until the area is the record's (`LAND_ICE`, `SEA_ICE`). Today's land ice is the surveyed outline (Natural Earth, public domain, `present_ice.json`). A snowball keeps the thermal test. **The areas are the claim; the outlines before today are reconstructions in the style of real sheets.**
+**Ice has a map** (`build/ice_field.py`, the new `_i` field). The margin was a temperature test, and temperature is a function of latitude, so every sheet and every pack ended on a parallel (0.6 to 2.2 degrees of wander at any age). Each keyframe now carries two signed fields, land and sea, in "degrees past freezing" with the edge at zero. On land: height, distance inland and cold, plus the ice centres the record names, each at its present-day address and carried by the plates (`CENTRES`: Gamburtsev, the Paraná, the Congo, Hoggar and so on), plus crust-fixed lobes. At sea: cold, the boundary currents, enclosure, noise. Both are shifted by one number until the area is the record's (`LAND_ICE`, `SEA_ICE`). Today's land ice is the surveyed outline (Natural Earth, public domain, `present_ice.json`; redone in 3.38, §5.33). A snowball keeps the thermal test. **The areas are the claim; the outlines before today are reconstructions in the style of real sheets.**
 
 The shader draws dry snow, blue ice, melt ponds and a dirty ablation belt on land with till in front of it, and pack ice as tongues and floes with leads. Ice colours stay under about 0.84, because the live daylight pass brightens them (trap 7.98).
 
@@ -933,6 +933,33 @@ The world sheets are baked without carving, and storms are not in them, so none 
 **Result** on the same moves: the zoom is nearly the finished picture as it stops, and all of it is there about 2 seconds later. The drag stays 99% covered. At 100 Ma 85% of the view is sharp three quarters of a second after the stop. `APP.pyramid().prof` gives count, mean and longest time of every stage.
 
 **Cards.** The place card, About and the Update Log have a `.cardhead` that holds the name and the close button and stays at the top while the rest scrolls.
+
+### 5.33 Ice at its own scale, and ground that is there (3.38, 2026-12-31)
+
+**Why.** August: "our glaciers, ice caps etc still look somewhat unrealistic and artificial, and out of proportion", snowball ages included; and "there is still a noticeable lag/pop in when zooming in or panning".
+
+**Where the ice is.** The `_i` map is 1024x1024 now (land above, sea below, each at the grid's full width) and the small-field stack 1024x2048 (`STK_H`).
+
+- *Today* is all of Natural Earth's glaciated areas, 1,834 outlines (`build/present_ice.py` writes `present_ice.json`). A texel is 40 km, so an ice mass over `SHEET_KM2` (600) is drawn from its outline, and a smaller one, with everything between 48 N and 48 S, is a mountain glacier the shader places by height. For those the map says how far to move the glacier line from where the climate puts it, so the Alps and the Himalaya carry about what the survey found: the blue channel less the red, 20 m a step, zero at every other age.
+- *Other ages* keep the centres and the areas of 3.28 (§5.23). `even()` smooths crust noise over plate seams, where it cut corners into margins, and a snowball's seas are closed to the pole.
+
+**How it looks** (`FRAG`; the pictures compared were satellite views of the Himalaya, the Alps, Vatnajökull, Patagonia, Greenland, Antarctica and the Arctic pack):
+
+- *Mountain glaciers.* Snow was drawn by height alone: every ridge white, every valley dark, a fern over the whole range. With the carving there, ice fills hollows and valley floors, runs down as tongues one to three km wide, and leaves steep walls bare (`cvT`, `cvS2`, `cvH`, `wall`, `cirq`, `tng`). Where no carving is drawn the pixel takes the share that is ice.
+- *Sheets.* A sharp margin with outlet glaciers through the hills at its edge, a grey melt belt on a warm margin only, faint flow lines down the map's slope, and nothing of the bed inside (`nunIce`): buried coastlines used to shade through Antarctica.
+- *Sea ice.* Solid pack within, brash and swirls at the loose edge, thin leads. `iceCrack()` measures the true distance to a cell's border; the difference of the two nearest points, used before, made splinters. Ice shelves are solid.
+- *One light.* The sea's shading is twice as strong as the land's, so sea ice came out brighter than the sheet beside it. Ice is lit as land wherever it lies, and the normals under it are flat.
+- *Snowball.* Sea glaciers with flow lines, bluer where the wind keeps the ice bare near the equator, healed cracks, few and narrow leads. The dust belt and bare ground of 3.33 stay.
+
+**Why ground still came late,** each cause measured on the Mac with the picture compared, block by block, to the finished one:
+
+- *One pass at a time.* A pass of the terrain shader costs the card about a millisecond however small the picture, because each waits for the one before. A tile took five. `_batchRun()` gathers a frame's work and draws it together, up to 16 cells in one picture: 0.9 ms a tile where it was 4.7.
+- *The page's share.* Taking a tile's inputs over and handing it to a worker is a millisecond of the page's time, and 4 ms a frame were allowed: about 200 tiles a second, whatever the machine. It is 8 ms while frames come at full rate. Up to 24 workers.
+- *A list that never finished.* A child tile is cut from its parent's ground, and with a busy background the parents the view needed were the first let go: some views stayed coarse for good. `_pyrTrim()` now keeps what tiles still waiting need. The kept ground takes 5 bytes a cell (`keepPar()`, was 12), and 400 are kept (170).
+- *The window.* While zooming in it is laid finer than the view, with a narrower margin.
+- *Sharpening at rest.* Tiles a level finer than the view, cut ahead, were laid as they came, so the middle of a finished picture sharpened a second later. They are held until the view calls for them. A tile fades in over 360 ms.
+
+**Result.** Zoom 3 to 1.35 over Tibet in 2.5 s: 0.3 s after the stop 2% of the picture lacks its finest detail, and none after 0.6 s; in 3.37 it was 83% at the stop and 8% still 2.4 s later. Zoom 3 to 1.25 over the Andes in 1.2 s: finished as it stops. Drags at zoom 1.25 and 1.4: never more than 6% behind, mostly none. Longest frame 20 to 27 ms. `/mnt/project-files/tools-mac/bench.js` holds the test.
 
 ## 6. Build and deploy
 
@@ -1911,6 +1938,18 @@ The close ground is laid from tiles of several sizes at once. A tone, unlike a d
 ### 7.114 A read from another target does not wait for the drawing
 
 To time a pass on the card, read a pixel back from the target it drew into. A read from the canvas returned in 0.05 ms for passes that take 1 to 3 ms, on the Mac's tiled card, and made every pass look free. And a page that hands the card more than it can draw does not see it in its own timings: the wait turns up later, in whatever call comes next.
+
+### 7.115 Small passes in a row are slow on a tiled card
+
+Twelve pictures of 160x160 drawn in twelve passes took the Mac 11 ms, and the same twelve as cells of one picture in one pass 1.3 ms. Each pass that reads what the last one wrote waits for it to finish, so the time goes with the number of passes and hardly with their size. Gather first, then draw into one target with viewports.
+
+### 7.116 A cache trimmed by age or level lets go of what is needed next
+
+The parents' ground was trimmed finest level first, which is right for a still view and wrong as soon as a background job fills the coarse levels: the ground the view was waiting for went first, was cut again, and went again. The view never finished and nothing reported it. Trim by who is still waiting for it, and watch `APP.pyramid().left` reach 0.
+
+### 7.117 Sharpness measured against an unfinished reference reads as good
+
+The first run of the zoom test looked excellent because the "finished" picture it compared with was stuck too. Check that `left` is 0 in the reference. In the hidden pane the frame clock also stops between calls, so a pause between steps reads as a slow frame, and the quality governor may lower the resolution between two pictures: pin `state.quality` to `full` first.
 
 ## 8. Sources
 

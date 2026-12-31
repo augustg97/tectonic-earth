@@ -26,7 +26,8 @@ for(let L=1;L<=4;L++){
   assert(same>0.75*land&&off/land<40&&pd/NN/12<5,'the compiled copy differs: '+[same/land,off/land,pd/NN/12]);
   let amax=0; for(let i=0;i<NN;i++)amax=Math.max(amax,o.A[i]); assert(amax>300,'nothing gathers');
   console.log('level',L,'land',land,'largest catchment',Math.round(amax),'climbing',climb,ms+' ms, compiled '+msw+' ms, mean difference '+(off/land).toFixed(1)+' m');
-  par={d:o.d,A:o.A,rec:o.rec}; at=[L+1,r*2,c*2];
+  const kp=C.readPar(C.keepPar(o)); for(let i=0;i<NN;i++)assert(Math.abs(kp.d[i]-o.d[i])<0.13&&Math.abs(kp.A[i]-o.A[i])<=0.0004*o.A[i]+0.01&&kp.rec[i]===o.rec[i],'the kept ground differs at '+i);
+  par=kp; at=[L+1,r*2,c*2];
   const R=C.rows(L+1||1); if(L<4){ const k=C.parentOf(L+1,at[1],at[2]); at[2]+=0; assert(k[1]===r,'the child is in another row'); if(k[2]!==c)at[2]+=(c-k[2])*Math.round(C.cols(L+1,at[1])/C.cols(L,r)); }
 }
 console.log('carving checks pass');

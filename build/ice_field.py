@@ -25,12 +25,15 @@ outline is a reconstruction in the style of real sheets, and MODEL-GAPS says so.
 TODAY IS SURVEYED. At 0 Ma the land field is the distance to the real outline
 (Natural Earth's glaciated areas and Antarctic ice shelves, public domain, in
 present_ice.json), so Greenland, Ellesmere, Iceland, Svalbard and Patagonia
-have their own shapes.
+have their own shapes. Ice masses under SHEET_KM2, and everything between 48 N
+and 48 S, are mountain glaciers: far smaller than a texel, so the shader places
+them by height, and this file tells it how far to move the glacier line there
+(blue less red, 20 m a step; every other file is grey, which means no move).
 
 A SNOWBALL HAS NO CENTRES: there the thermal test stands, with a wider wander.
 
-THE FILE. 512x512, grey: the land field on top, the sea field below, north up,
-each 512x256. The app packs it into the keyframe's small-field stack, because
+THE FILE. 1024x1024 (512x512 until 3.38), grey: the land field on top, the sea
+field below, north up, each 1024x512. The app packs it into the keyframe's small-field stack, because
 the terrain shader has no texture unit to spare (README 7.17). Encoded
 128 + 10*value, so +-12.7; the lossy codec's error is about 0.1.
 """
@@ -48,7 +51,6 @@ from climate import climate_at
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = os.path.join(HERE, "..", "web", "fields")
 W, H = 1024, 512                # working grid
-TW, TH = 512, 256               # one tile
 Z_RANGE = 8000.0
 TEMP_REF = -0.55
 CODE = 10.0
@@ -218,29 +220,58 @@ def centres_at(age):
     return out
 
 
-def present_mask():
-    k = 4
+SHEET_KM2 = 600.0
+SHIFT_M = 20.0
+
+
+def present_mask(k=4):
+    """Today's ice on a grid k times finer: (sheets and caps, mountain glaciers)."""
     im = Image.new("L", (W * k, H * k), 0)
     d = ImageDraw.Draw(im)
     for poly in json.load(open(os.path.join(HERE, "present_ice.json"))):
         for n, ring in enumerate(poly):
             p = [((x + 180.0) / 360.0 * W * k, (90.0 - y) / 180.0 * H * k) for x, y in zip(ring[::2], ring[1::2])]
             d.polygon(p, fill=0 if n else 255)
-    # the pole itself: rings stop at -90 along the map's edge
-    a = np.asarray(im, np.float32) / 255.0
-    a[int((90 + 86) / 180.0 * H * k):] = 1.0
-    return a.reshape(H, k, W, k).mean((1, 3))
+    a = np.asarray(im) > 127
+    a[int((90 + 86) / 180.0 * H * k):] = True       # the pole itself: rings stop at -90 along the map's edge
+    lab, n = ndi.label(a, np.ones((3, 3)))
+    la = 90.0 - (np.arange(H * k) + 0.5) / (H * k) * 180.0
+    cell = (40030.0 / (W * k)) * (20015.0 / (H * k)) * np.cos(np.radians(la))[:, None] * np.ones((1, W * k))
+    size = ndi.sum(cell, lab, np.arange(n + 1))
+    big = (size[lab] > SHEET_KM2) & a & (np.abs(la) > 48.0)[:, None]
+    return big, a & ~big
 
 
-def signed_km(m):
-    """Distance to a mask's edge on the sphere, positive inside (sampled)."""
+def signed_km(b):
+    """Distance to a fine mask's edge on the sphere at every cell of the working grid, positive inside."""
     from scipy.spatial import cKDTree
-    b = m > 0.5
+    k = b.shape[0] // H
     e = b ^ ndi.binary_erosion(b, border_value=1)
-    t = cKDTree(XYZ[e])
-    d, _ = t.query(XYZ.reshape(-1, 3))
-    d = d.reshape(H, W) * 6371.0
-    return np.where(b, d, -d)
+    y, x = np.nonzero(e)
+    t = cKDTree(CF.unit((x + 0.5) / (W * k) * 360.0 - 180.0, 90.0 - (y + 0.5) / (H * k) * 180.0))
+    d = t.query(XYZ.reshape(-1, 3))[0].reshape(H, W) * 6371.0
+    return np.where(b[k // 2::k, k // 2::k], d, -d)
+
+
+def glacier_shift(big, small):
+    """Metres to move the glacier line today: down where the survey has glaciers, up where it has none."""
+    k = big.shape[0] // H
+    f = lambda m: m.astype(np.float32).reshape(H, k, W, k).mean((1, 3))
+    s, b = blur(f(small), 0.35), blur(f(big), 0.5)
+    m = 900.0 - 1250.0 * ss(0.0, 0.08, s) - 450.0 * ss(0.10, 0.45, s)
+    w = ss(0.02, 0.25, b)                            # beside a sheet the sheet's own edge says where the ice is
+    return blur(m * (1.0 - w) + 500.0 * w, 0.3)
+
+
+def even(n, age):
+    """Crust-fixed noise jumps where two plates meet, and drew the margin a corner there: ease it over the seam."""
+    if age == 0:
+        return n
+    s = CF._slots(age)
+    s = s[(np.arange(H) * s.shape[0] // H)[:, None], (np.arange(W) * s.shape[1] // W)[None, :]]
+    e = (s != np.roll(s, 1, 1)) | (s != np.roll(s, 1, 0))
+    w = np.clip(blur(e.astype(np.float32), 2.0) * 9.0, 0, 1)
+    return n * (1 - w) + blur(n, 2.6) * 1.5 * w
 
 
 def solve(potential, where, frac):
@@ -282,18 +313,18 @@ def fields(age, rec):
     t0 = t_sea_level(LA, cl["temp"])
     P = crust_xyz(age)
     if snow > 0.004:
-        wob = 7.0 * noise(P, 5.0, 11) + 4.0 * noise(P, 11.0, 12)
+        wob = even(7.0 * noise(P, 5.0, 11) + 4.0 * noise(P, 11.0, 12), age)
         near = lambda d: np.exp(-(d / 6.0) ** 2)
         dl = rec["iceT"] - (t0 - np.clip(z, 0, None) * 0.0058)
-        ds = rec["seaT"] - t0
+        ds = rec["seaT"] - t0 + 7.0 * float(ss(0.5, 1.0, snow))      # a sea glacier closes over: the few leads are drawn
         return blur(dl + wob * near(dl), .5), blur(ds + wob * near(ds), .5), land, z, []
     fl, fs = knots(LAND_ICE, age), knots(SEA_ICE, age)
-    lob = 9.0 * noise(P, 5.5, 21) + 6.0 * noise(P, 12.0, 22) + 3.6 * noise(P, 26.0, 23)
+    lob = even(10.0 * noise(P, 5.5, 21) + 8.0 * noise(P, 12.0, 22) + 6.0 * noise(P, 26.0, 23) + 4.0 * noise(P, 55.0, 24), age)
     cen = centres_at(age)
     F = np.full((H, W), -12.7, np.float32)
     if age == 0:
-        F = signed_km(present_mask()) / 34.0
-        F = np.where(F > 0, F, F * 1.4)
+        F = signed_km(present_mask()[0]) / 20.0      # 20 km a unit inside, 14 outside
+        F = np.where(F > 0, F, F * 1.4) + 0.35        # a texel is wider than an icefield's half: give the narrow ones back
     elif fl > 0:
         zs = blur(np.clip(z, 0, None), 0.8)
         inland = blur(land.astype(np.float32), 4.0)      # snow has to reach it, cold has to hold it
@@ -303,14 +334,14 @@ def fields(age, rec):
             for _, lo, la, r, w in cen:
                 X = XYZ
                 if age > 100 and r <= 8:            # a small sheet's own lobes would drown in its steep dome: bend the dome
-                    X = XYZ + np.radians(r) * .55 * np.stack([noise(P, 7.0, 51 + i) + .6 * noise(P, 16.0, 61 + i) for i in range(3)], -1)
+                    X = XYZ + np.radians(r) * .55 * np.stack([even(noise(P, 7.0, 51 + i) + .6 * noise(P, 16.0, 61 + i), age) for i in range(3)], -1)
                     X = X / np.linalg.norm(X, axis=-1, keepdims=True)
                 d = np.degrees(np.arccos(np.clip(X @ CF.unit(lo, la), -1, 1)))
                 C = np.maximum(C, w * np.exp(-(d / r) ** 2))
             pot = 0.30 * pot + (CENTRE_K + OFF_K) * C - OFF_K
         else:
-            pot = pot + 9.0 * noise(P, 3.2, 31)        # no named centres: a few domes where the noise puts them
-        pot = blur(pot + lob, 0.5)
+            pot = pot + even(9.0 * noise(P, 3.2, 31), age)        # no named centres: a few domes where the noise puts them
+        pot = blur(pot + lob, 0.35)
         F = pot + solve(pot, ground, fl * land_share(land, ground))
     S = np.full((H, W), -12.7, np.float32)
     if fs > 0:
@@ -340,8 +371,7 @@ def fields(age, rec):
 
 
 def tile(a):
-    im = Image.fromarray(np.clip(128.0 + CODE * a, 0, 255).astype(np.float32))
-    return np.asarray(im.resize((TW, TH), Image.BOX))
+    return np.clip(128.0 + CODE * a, 0, 255).astype(np.float32)
 
 
 def main():
@@ -372,7 +402,11 @@ def main():
         else:
             a = np.concatenate([tile(F), tile(S)])
             p = os.path.join(FIELDS, CF.key_name(age) + "_i.webp")
-            Image.fromarray(np.clip(a + 0.5, 0, 255).astype(np.uint8)).convert("RGB").save(p, "WEBP", quality=88, method=6)
+            g = np.repeat(a[..., None], 3, 2)
+            if age == 0:
+                g[:H, :, 0] = g[:H, :, 1] = np.clip(g[:H, :, 0], 48, 208)       # room for blue either side
+                g[:H, :, 2] = np.clip(g[:H, :, 0] + glacier_shift(*present_mask()) / SHIFT_M, 0, 255)
+            Image.fromarray(np.clip(g + 0.5, 0, 255).astype(np.uint8)).save(p, "WEBP", quality=96 if age == 0 else 86, method=6)
             tot += os.path.getsize(p)
         lf = AREA[land & (F > 0)].sum() / AREA[z >= 0].sum()
         if i % 10 == 0 or only:
