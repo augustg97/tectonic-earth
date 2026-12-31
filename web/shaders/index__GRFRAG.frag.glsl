@@ -80,12 +80,12 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
 vec3 iceLay(vec3 mk, float row, float S, float lod){
   vec3 wob=vec3(vnoise3(mk/19.0+3.0),vnoise3(mk/19.0+17.0),vnoise3(mk/19.0+31.0))-0.5;
   wob+=0.6*(vec3(vnoise3(mk/5.0+5.0),vnoise3(mk/5.0+23.0),vnoise3(mk/5.0+37.0))-0.5);
-  vec3 p=mk/S+300.0, pw=p+wob*0.42, b=floor(pw), up=normalize(mk), acc=vec3(0.0); float sum=1e-6;
+  vec3 p=mk/S+300.0, pw=p+wob*0.42, b=floor(pw), up=normalize(mk), acc=vec3(0.0); float sum=1e-25;
   for(int i=0;i<27;i++){
     vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
-    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g*=g*g;
-    float c=min(floor(hash3(id+71.7)*4.0),3.0), k=row<0.5?100.0:row<1.5?(c<0.5?55.0:c>2.5?41.0:46.0):row<2.5?(c<0.5||c>2.5?110.0:c<1.5?59.0:46.0):(c<0.5?33.0:c<1.5?42.0:c<2.5?31.0:27.0);
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g*=g; g=max(g,1e-20);
+    float c=min(floor(hash3(id+71.7)*4.0),3.0), k=row<0.5?100.0:row<1.5?(c<0.5?55.0:c>2.5?44.0:46.0):row<2.5?(c<0.5||c>2.5?110.0:c<1.5?59.0:46.0):(c<0.5?33.0:c<1.5?42.0:c<2.5?31.0:27.0);
     float a=hash3(id+93.1)*6.2832, sa=sin(a), ca=cos(a); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/k;
     float l=max(0.0,lod+log2(110.0/k));
     vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.2; u=1.0-abs(1.0-mod(u,2.0));     // past its edge a piece is mirrored

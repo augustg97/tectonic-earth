@@ -371,7 +371,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0719';
+const DATA_V='20261231-0722';
 const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3991,7 +3991,7 @@ function carveInputs(win,w,h,km){
    know, the ground laid from it, then the tiles themselves with the inputs of
    the next ones to be cut beside them. */
 const BATCH=16, _bq={draw:[],read:[],cells:0,full:false};
-let _bRT=null,_bGr=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
+let _flatPx=null,_bRT=null,_bGr=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
 /* One window of the ground through the terrain shader, into a part of the batch's picture. */
 function _winCell(win,x,y,s){
   if(!_winScene){_winScene=new THREE.Scene();_winMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);_winMesh.frustumCulled=false;_winMesh.position.z=0;_winScene.add(_winMesh);}
@@ -4012,7 +4012,10 @@ function _batchRun(){
   const cell=(rt,x,y,w,hh,tex,rx,ry,rs,W)=>{ _cellMat.uniforms.tex.value=tex; _cellMat.uniforms.r.value.set(rx/W,ry/W,rs/W,rs/W); _cellMat.uniforms.pad.value=0.5/W; _flat(_cellMat,rt,x,y,w,hh); };
   const keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0; u.uAtlasOn.value=0; u.uCarveOn.value=0; renderer.autoClear=false;
-  const C=D.filter(q=>q.t.px); C.forEach((q,i)=>{ q.i=i; });
+  if(_groundTex)for(const q of D)if(!q.t.px&&q.t.sea&&icySea(q.win)){ q.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4)); }      // no ground there: only the fourth plane counts (3.39)
+  else if(q.t.px)q.px=q.t.px;
+  if(!_groundTex)for(const q of D)q.px=q.t.px;
+  const C=D.filter(q=>q.px); C.forEach((q,i)=>{ q.i=i; });
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
@@ -4022,8 +4025,8 @@ function _batchRun(){
     for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/h/0.667)-0.5); _flat(_grMat,_bGr,q.i%4*h,(q.i>>2)*h,h,h); }
   }
   for(const q of C){
-    let s=_bSlot[q.i]; if(!s){ const x=new THREE.DataTexture(q.t.px,n,3*n,THREE.RGBAFormat); x.minFilter=x.magFilter=THREE.NearestFilter; s=_bSlot[q.i]={rt:flat8(n,4*n),px:x}; }
-    s.px.image.data=q.t.px; s.px.needsUpdate=true; _pyrCopy(s.px); _flat(_copyMat,s.rt,0,0,n,3*n);
+    let s=_bSlot[q.i]; if(!s){ const x=new THREE.DataTexture(q.px,n,3*n,THREE.RGBAFormat); x.minFilter=x.magFilter=THREE.NearestFilter; s=_bSlot[q.i]={rt:flat8(n,4*n),px:x}; }
+    s.px.image.data=q.px; s.px.needsUpdate=true; _pyrCopy(s.px); _flat(_copyMat,s.rt,0,0,n,3*n);
     if(_groundTex)cell(s.rt,0,3*n,n,n,_bGr.texture,q.i%4*h,(q.i>>2)*h,h,4*h);
     else{ const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); s.rt.scissorTest=true; s.rt.scissor.set(0,3*n,n,n); renderer.setRenderTarget(s.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear(); s.rt.scissorTest=false; renderer.setClearColor(cc,ca); }
   }
@@ -4031,7 +4034,7 @@ function _batchRun(){
   let at=0; const put=k=>{ const b=at>>2, i=at&3; at+=k; return [((b&1)*2+(k>1?0:i&1))*n,((b>>1)*2+(k>1?0:i>>1))*n]; };
   _bClear(_bRT);
   for(const q of D.sort((a,b)=>b.res-a.res)){
-    q.at=put(q.res*q.res); const on=!!q.t.px; if(on){u.uAtlas.value=_bSlot[q.i].rt.texture; u.uCarveWin.value.set(q.win.u,q.win.v,q.win.du,q.win.dv);} u.uCarveOn.value=on?1:0;
+    q.at=put(q.res*q.res); const on=!!q.px; if(on){u.uAtlas.value=_bSlot[q.i].rt.texture; u.uCarveWin.value.set(q.win.u,q.win.v,q.win.du,q.win.dv);} u.uCarveOn.value=on?1:0;
     _winCell(q.win,q.at[0],q.at[1],n*q.res);
   }
   u.uAtlas.value=keep[3]; u.uCarveOn.value=0; u.uCarveIn.value=2.25;
@@ -4337,7 +4340,16 @@ let _iceFront=null;
 async function loadIceFront(){
   if(_sq.get('front')==='0'||!_BITMAPS)return;
   try{ const r=await fetch('icefront.webp?v='+DATA_V); if(!r.ok)return; const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
-    const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true; _iceFront=t; }catch(e){}
+    const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true;
+    const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bm,0,0,1024,512); _iceCells=x.getImageData(0,0,1024,512).data; _iceFront=t; }catch(e){}
+}
+/* Is there ice on this window's sea at the age shown? Open sea has no ground to cut, but pack has its picture. */
+let _iceCells=null;
+function icySea(w){
+  if(!_iceCells)return false; const f=curFrame();
+  for(const n of f.i===f.j?[f.i]:[f.i,f.j])for(let a=0;a<=4;a++)for(let b=0;b<=4;b++){
+    const u=((w.u+w.du*a/4)%1+1)%1, v=Math.min(0.999,Math.max(0,w.v+w.dv*b/4)), x=(n%16)*64+Math.floor(u*63.9), y=511-((15-(n>>4))*32+Math.floor(v*31.9)); if(_iceCells[(y*1024+x)*4]>100)return true; }
+  return false;
 }
 async function loadSlots(){
   if(typeof DecompressionStream==='undefined')return;

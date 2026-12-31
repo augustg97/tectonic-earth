@@ -16,7 +16,7 @@ B='https://sentinel-cogs.s3.us-west-2.amazonaws.com/sentinel-s2-l2a-cogs/'
 # name: (scene, x, y, size) the square cut from it, in shares of the scene
 ROWS=[ # closed pack; loose pack; the snow of a sheet; bare ice
  [('4/W/DE/2023/4/S2A_4WDE_20230421_0_L2A',0,0,1),('8/X/NK/2023/4/S2A_8XNK_20230403_0_L2A',0,0,1),('9/X/VA/2022/4/S2A_9XVA_20220410_0_L2A',.10,.02,.88),('20/D/PH/2023/12/S2B_20DPH_20231207_0_L2A',.12,.02,.86)],
- [('29/X/MK/2023/5/S2A_29XMK_20230501_2_L2A',.47,.02,.50),('28/X/EQ/2023/6/S2A_28XEQ_20230605_2_L2A',.56,.02,.42),('21/D/WF/2023/12/S2B_21DWF_20231210_0_L2A',.02,.55,.42),('28/X/EQ/2023/7/S2A_28XEQ_20230706_2_L2A',.62,.01,.37)],
+ [('29/X/MK/2023/5/S2A_29XMK_20230501_2_L2A',.47,.02,.50),('28/X/EQ/2023/6/S2A_28XEQ_20230605_2_L2A',.56,.02,.42),('21/D/WF/2023/12/S2B_21DWF_20231210_0_L2A',.02,.55,.42),('28/X/EQ/2023/6/S2A_28XEQ_20230605_2_L2A',.59,.40,.40)],
  [('24/X/WM/2023/7/S2A_24XWM_20230702_4_L2A',0,0,1),('11/X/NF/2023/5/S2A_11XNF_20230509_1_L2A',.45,.0,.54),('42/D/WG/2023/1/S2B_42DWG_20230115_0_L2A',.42,.25,.42),('40/D/EH/2023/1/S2B_40DEH_20230123_0_L2A',0,0,1)],
  [('41/C/PV/2022/1/S2B_41CPV_20220116_0_L2A',.30,.42,.30),('42/D/VF/2022/1/S2B_42DVF_20220116_0_L2A',.60,.28,.38),('22/W/EB/2023/8/S2A_22WEB_20230807_0_L2A',.54,.02,.28),('41/C/PV/2022/1/S2B_41CPV_20220116_0_L2A',.27,.74,.25)]]
 C=384
@@ -47,7 +47,7 @@ def build():
             else:                                     # a sheet: its faint relief drawn out, its slow tone and any tint of the hour taken away
                 k=(2.6,1.35)[r-2]; v=srgb(q*0.9); lo=np.stack([G(v[...,j],60,mode='reflect') for j in range(3)],-1); d=v/np.maximum(lo,.05)-1; g=d.mean(-1,keepdims=True)
                 sd=max(float(g.std()),1e-4); g=g*(min(k,(0.014,0.045)[r-2]/sd) if r==2 else min(1.6,0.045/sd)); d=g+(d-d.mean(-1,keepdims=True))*(0.5 if r==2 else 1.4)
-                v=np.array([.90,.90,.90])*(1+np.clip(d,-.32,.10))
+                v=np.array([.90,.90,.90])*(1+np.where(d<0,-.13*np.tanh(-d/.13),np.minimum(d,.08)))      # a rock or a lake in the scene is no part of the ice
             im[r*C:(r+1)*C,c*C:(c+1)*C]=np.clip(v*255+.5,0,255); info.append(dict(scene=s.split('/')[-1],row=r,col=c,km=round(110*w),mean=[round(float(t),3) for t in v.mean((0,1))],std=round(float(v.mean(-1).std()),4),hole=round(float(hole),3))); print(info[-1])
     p=os.path.join(OUT,'ice.webp'); Image.fromarray(im).save(p,quality=86,method=6); b=open(p,'rb').read(); print(len(b))
     json.dump(dict(asset='ice.webp',bytes=len(b),sha256=hashlib.sha256(b).hexdigest(),credit='Contains modified Copernicus Sentinel data [2022-2023]',license='Copernicus Sentinel data terms (free, full and open)',source=B,cell=C,pieces=info),open(os.path.join(OUT,'ice.json'),'w'),indent=1)
