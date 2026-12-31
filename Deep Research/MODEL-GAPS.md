@@ -8502,3 +8502,11 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Claimed:** how far the ice reached at each keyframe, as far as the record says, and that it came from the poles.
 - **Drawn in the style of the real thing:** the path of the edge between two keyframes. It follows the maps' own cold and covers ground evenly in time, where an ice-albedo runaway may have closed the last tropical seas in a few hundred years. The cracks and floes are sixteen pieces of today's ice laid down by kind.
 - **Left.** No icebergs, no tide cracks at grounding lines, no seasonal edge.
+
+## Crust in motion (3.40): what is claimed and what is drawn
+
+- **Claimed:** where the land stood at each keyframe, and the plate rotations, as before.
+- **Fitted:** the drift between two keyframes. Where the height maps and the rotations disagree (up to some 200 km at the Andean coast near 90 Ma) the picture follows the maps. The correction says nothing about the plates.
+- **Drawn in the style of the real thing:** that crust is evened out over about 200 km, that shortening is shared by both sides of a collision, that the higher ground rides over, and the order in which a sea floods a plain. No model of forces stands behind them.
+- **The sky over the poles** is today's mid-latitude cloud, turned. The observed picture has nothing usable there.
+- **Left.** No folds or faults grow at a collision between keyframes beyond what the two pictures hold.

@@ -107,7 +107,7 @@ Ten textures per keyframe (138 MB for the timeline). Elevation is AVIF (§7.13);
 | `_w` | lake depth | 2048×1024 (4096×2048 at 0 Ma) | lossless. R baked standing water, sqrt-encoded metres; G the **coast as a signed distance**, codes 1–250 over ±32 km about 126, + on land (`coast_edge.py`, §5.16), with 255 alone marking a desiccated basin and 0 "no field"; B the shelf break as a signed distance (`shelf_edge.py`, §5.14); A the drowned valleys' guide, 255 none, never under 60 (`drown_guide.py`, §5.17) |
 | `_d` | surface process | 2048×1024 | drainage, substrate, fetch; A the **rivers** as a line distance with a size, `63*size + distance` at 0.45 km a step, 255 none (`river_field.py`, §5.24) |
 | `_o` | ocean structure | 2048×1024 | R = **crustal age**, log-companded over 0–52° of spreading (190 Myr, the oldest surviving ocean crust); G/B = spreading direction from the age gradient, with confidence in its length |
-| `_v` | displacement | 1024×512 | how far the crust under each pixel moves to the next keyframe, east/north in degrees of great circle, B = divergence (`build_displacement.py`) |
+| `_v` | displacement | 1024×512 | how far the crust under each pixel moves to the next keyframe, east/north in degrees of great circle, B = divergence (`build_displacement.py`), fitted to the coasts and ranges of the maps by `drift_fit.py` (3.40, §5.35) |
 | `_p` | plate slot | 1024×512 | index into the per-keyframe rotation table in `platerot.json`, giving each pixel a material coordinate so procedural texture rides its plate (`build_platefield.py`) |
 | `_t` | tectonic fabric | 512×256 | R shortening, G/B the fold axis as a double angle (`build_tectonic.py`); A the **belt type**, 1 − arc: a magmatic arc (the overriding plate 150–300 km behind a trench with ocean crust going down) against a fold-and-thrust belt (`build_arc.py`, §5.10) |
 | `_f` | foreland flexure | 1024×512 | R the moat in front of a mountain belt (0–620 m), G the forebulge beyond it (0–90 m) (`build_foreland.py`); B the **relief deficit**, 0–1: how much of the ridge-and-valley relief a real belt of that height carries the source never drew there, which the shader's erosion relief fills (`relief_deficit.py`, §5.10) |
@@ -983,6 +983,30 @@ The world sheets are baked without carving, and storms are not in them, so none 
 **The ambient page** drew sheets half the app's width at 1.5 pixels a CSS pixel, smeared: three to four pixels to a texel. It draws the 4096 sheets now at up to two pixels, magnifies them by Catmull-Rom with a light unsharp step, and adds a grain between the texels where the picture is rough (`AFRAG`). A small or saving machine keeps the lean set (`LEAN`; `?res=2048` and `?dpr=1.5` ask for it). It had also asked for the sheets of 3.36: its version constants had stayed behind, and `build_site.py` now refuses when they differ from the app's.
 
 **Measured** in the Mac's browser pane: playback from 745 to 693 Ma at 3 Myr/s, 1,652 frames, the slowest 34 ms; the ambient page from 724 to 688 Ma at 2 Myr/s, the slowest step 18 ms, no frame held.
+
+### 5.35 Crust in motion, whole skies over the poles, and no squares (3.40, 2026-12-31)
+
+**Why.** August, of 3.39: "there is a distortion at the poles sometimes"; "sometimes clouds seem to cling to coasts or avoid coasts"; "a brief pop in where large squares will lag when panning"; and, of the timeline, "the earth/land moves in stilted and unnatural ways ... we should show real motion of land and sea crust in a natural way when the timeline moves at any speed".
+
+**Which crust is here now.** A point of the globe used to ask the drift map how far the crust under it *at the keyframe* would go, and looked that far back and on. That holds only where a whole neighbourhood moves alike: the sea ahead of a continent did not know what was coming, a plate edge cut the picture along a line that stood still, and every five million years began at a new constant speed. `index__MVFRAG` finds it instead, on a 1024x512 map, a few passes a frame (`motionStep()` in `app.js`):
+
+- The drift of a keyframe is evened out over about 200 km, land counting thirty times as much as sea, so two lands that meet share the shortening and a rift opens over a belt.
+- The path runs through the keyframes on the mean of the speeds before and after (a cubic), so nothing starts or stops at one.
+- For each point the crust that has come there is looked for from thirteen sides. Where two plates claim it, the higher ground rides over.
+- Where ground is drawn out, each point takes the picture that knows the place (`mvShare`): the older one's sea floor in a rift, the younger one's over a trench.
+- `FRAG`, `LFRAG`, the vertex shader and the ambient page read the map through `_motion.glsl`. At a keyframe nothing changes, so no sheet was baked again.
+
+**The drift fits the maps** (`build/drift_fit.py`). Plate rotations and height maps come from different sources and disagree: from 95 to 90 Ma the Andean coast of the maps lies 200 km from where South America's rotation leaves it. Every such coast was drawn twice and jumped at the keyframe. The fit carries one map to the next, finds what motion is left between them (TV-L1 optical flow on shore, shelf and height) and adds it to `_v`. Land drawn twice fell from 15.9 to 11.8 % at 90 Ma, 11.9 to 8.1 % at 60, about 21 to 7 % in the future half. A correction may strain land by a fifth of itself in an interval; more is evened out (`calm()`), or a sea that floods a continent's middle combs the land around it into streaks. Rotations, slots and labels are untouched. **Run it after anything that rewrites `_v` or `_e`**; it knows by hash what it has done.
+
+**Close ground travels with its crust.** Each piece of finished ground carries a trace of where its crust was (`trc0`, `trc1`; passes 3 to 6), along the same paths as the picture, where it had been turned plate by plate. It fades where its crust has been sheared (`kept()`).
+
+**The two pictures hand over.** Broad tones still blend. The grain passes from one to the other place by place, so the globe no longer blurs and sharpens every five million years. A sea comes in low ground first over most of the interval (`shoreMix()`), where it had stood there at once at the end.
+
+**Clouds.** `index__SKYFRAG` gathers what the ground does to the air (land, rain, cold-water deck, height) over 90 to 300 km on a 512x256 map, and the cloud shader reads only that, a little to one side by a slow noise. No rule switches at a coastline, and a deck ends by losing cells. Poleward of about 66 degrees the sky is a turned piece of the observed picture from the middle latitudes (`capSky()`), since the picture's own top rows are a few clouds drawn out round a circle, the star August saw.
+
+**No squares.** A tile of close ground faded in whole. Now each corner has its own share, which rises only when all the tiles that meet there have come (`_pyrCorners()`), so new ground arrives as a slope one tile wide.
+
+**Measured** in the Mac's browser pane: playback at 3 Myr/s from 150 and from 220 Ma, close in, 2,700 frames, the slowest 52 ms, the middle one under 6; at 10 Myr/s 38 ms; a drag at 45 degrees a second with clouds 27 ms; a zoom from 3.2 to 1.35 and back 26 ms.
 
 ## 6. Build and deploy
 
@@ -1987,6 +2011,24 @@ The pieces of ice are mixed by weights to the sixteenth power, and between three
 ### 7.120 One constant in two files
 
 `ambient.html` carries its own `SHEET_V`, `IMAGERY_V` and `FIELD_V`. They stayed at 3.36 through two releases, and a browser with the old sheets in its cache kept them. `build_site.py` compares the two files now.
+
+### 7.121 A shader that was never registered draws red
+
+`check_shader.py` writes `shaders.js` from its own list of files. A new shader that is not in the list is `undefined` there, and three.js draws its default red material without an error. The sky map was plain red, which read as "land everywhere, no rain", and nearly all clouds vanished.
+
+### 7.122 A build empties docs/fields first
+
+`build_site.py` deletes `docs/fields` and copies `web/fields` over. A script that works in `docs/fields` at that moment loses files. `drift_fit.py` works in `web/fields` and swaps each file in whole.
+
+### 7.123 A pass in the middle of a frame must hand the target back
+
+`_mvDrift()` drew a map while the frame's own target was bound and left its own there. The globe went on drawing into that map: the picture stood still or went black while the clock ran on, with no error. Anything called from `bindTextures()` restores the target and `autoClear`.
+
+### 7.124 A first draw uploads its pictures
+
+A pass that reads an 8 MB height map nobody had drawn yet stopped the frame for up to 340 ms. During playback a neighbour's maps wait for the upload queue (`_mvDrift(k, true)`).
+
+`audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 
 ## 8. Sources
 
