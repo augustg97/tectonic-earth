@@ -1166,6 +1166,8 @@ August found 3.42 slower everywhere: land popping while time runs, clouds fading
 
 ---
 
+**3.42.2, no bare squares.** Close views could show square patches in a flat pale or grey colour, with no valleys on them. They were tiles of the finest level drawn after their parent's ground had been let go (7.136). `_deepRoom()` gives up only a parent that nothing in this pass needs, `_pageFree()` leaves those parents their pages, and `_batchRun()` sends a land tile without ground back to wait. Where the workers fail altogether, ground is drawn uncut but in its own colours.
+
 ## 7. Traps
 
 ### 7.1 Shader traps — the black globe
@@ -2133,6 +2135,10 @@ Real ground is laid in round pieces about 90 km wide. Any two-way choice made by
 ### 7.135 WebAssembly can be missing
 
 Browsers under a company policy or a lockdown mode have no compiler: no WebAssembly, and plain JavaScript fifty times slower. Whatever a view needs before it can be shown must not wait for heavy work in a worker.
+
+### 7.136 What a queue points at can be gone when it runs
+
+Tiles are asked for one by one and drawn together at the end of the frame. A tile of the finest level stands on its parent's ground, and up to 3.42.1 a parent could be let go in between, to make room for another: its children came out bare, as pale or grey squares, and stayed. It took more than 90 parents in one frame, so a fast card and a short test never showed it. With `PYR_DEEP=16` typed into the page it shows at once. Room is now made only from what the pass has not asked for, and the batch refuses a land tile without ground.
 
 `audit_advection.py` still measures the arithmetic of 3.39 and earlier. `drift_fit.py --dry` measures that of 3.40.
 

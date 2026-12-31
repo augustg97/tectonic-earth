@@ -11547,7 +11547,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2157';
+const DATA_V='20261231-2209';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -15079,7 +15079,7 @@ _pyrTune();
    once without its cut valleys, with everything else a tile has, and while the view rests half the workers cut on and the
    valleys fade in. The same if cutting turns out that slow for any other reason. ?slow=1 shows it. */
 const SLOW_WHY=_sq.has('slow')?'asked':typeof WebAssembly==='undefined'?'no WebAssembly':'';
-const _pyr={slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
+const _pyr={pass:0,slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0,ref:null,left:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
 /* Is the ground pyramid the picture for this view? */
@@ -15174,7 +15174,7 @@ function _page(){ if(!_stack)return 0; if(!_stack.free.length)_pageFree(32); ret
 function _pageFree(n){
   const c=[], seen=_pyr.drawnAt||0, st=_pyr.stamp;
   _refs.forEach((r,i)=>{ for(const t of r.tiles.values())c.push([(t.seen>=seen?1e9+i*10:i)+(PYR_TOP-t.L)*0.1+(t.seen>=seen?0:(PYR_TOP-t.L)*10),t,r]); });
-  for(const t of _pyr.tiles.values())if(t.img){ const q=_latOf(t); if(q.nd!==st&&q.sp!==st)c.push([1e3+t.used*1e-3,t,null]); }
+  for(const t of _pyr.tiles.values())if(t.img&&!t.deep){ const q=_latOf(t); if(q.nd!==st&&q.sp!==st)c.push([1e3+t.used*1e-3,t,null]); }
   c.sort((a,b)=>a[0]-b[0]); for(const [,t,r] of c.slice(0,n)){ _pyrDrop(t); if(r){r.tiles.delete(t.id);r.n++;} else{ t.a=0;t.k=null; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} } }
   _pyr.dirty=true;
 }
@@ -15271,6 +15271,8 @@ function _batchRun(){
   for(const q of D){ const o=q.t.on||q.t; let g=own.get(o); if(!g){ g={t:o,plain:q.plain,win:o===q.t?q.win:T.tileWin(o.L,o.r,o.c),px:o.px,i:-1}; own.set(o,g);
       if(_groundTex&&!g.px&&o.sea&&(_floorTex||icySea(g.win))||_groundTex&&!g.px&&q.plain)g.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4));       // no ground there: only the fourth plane counts (3.39)
       if(g.px){g.i=C.length;C.push(g);} } q.g=g; }
+  /* never a land tile without its ground: it waits for the next frame (3.42.2) */
+  if(CARVE_ON)for(let i=D.length-1;i>=0;i--){ const q=D[i]; if(q.g.i<0&&!q.plain&&!q.t.sea&&!q.g.t.sea){ if(q.page!==q.t.img)_stack.free.push(q.page); D.splice(i,1); _pyr.bare=(_pyr.bare||0)+1; } }
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
@@ -15367,16 +15369,24 @@ function _pyrCut(t){
 }
 /* How much ground the parents of level 5 may keep, for a view that lingers there. */
 const _deep=[];
+/* Room for one more parent: the oldest that no tile has asked for in this pass goes. Taken by age alone, a parent
+   could be let go in the very frame its children were waiting to be drawn, and they came out bare: pale squares
+   with no ground on them and no valleys (3.42.2). */
+function _deepRoom(){
+  const i=_deep.findIndex(x=>x.used<=_pyr.pass); if(i<0)return false;
+  const x=_deep.splice(i,1)[0]; x.deep=false; if(x.img)_pxDrop(x); return true;
+}
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
 function _pyrStep(q){
   const t=_pyrTile(q); t.used=++_pyr.clock;
   if(t.img&&!t.plain){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
   if(_pyr.slow&&!t.sea&&CARVE_ON&&!_pyr.failed){ if(!t.img)return _pyrDraw(t,true); if(!_pyr.finer)return -1; }
-  if(!CARVE_ON||_pyr.failed||t.sea)return _pyrDraw(t);
+  if(_pyr.failed&&CARVE_ON&&!t.sea)return t.img?-1:_pyrDraw(t,true);      // no workers: ground without its cut valleys, in its own colours (3.42.2)
+  if(!CARVE_ON||t.sea)return _pyrDraw(t);
   if(t.L>PYR_CUT){
     const T=TectonicCarve, p=T.parentOf(t.L,t.r,t.c), o=_pyrTile({id:p.join('_'),L:p[0],r:p[1],c:p[2]}); o.used=++_pyr.clock;
     if(o.sea){t.sea=true;return _pyrDraw(t);}
-    if(!o.deep){ o.deep=true; _deep.push(o); if(_deep.length>PYR_DEEP){ const x=_deep.shift(); x.deep=false; if(x.img)_pxDrop(x); } }
+    if(!o.deep){ if(_deep.length>=PYR_DEEP&&!_deepRoom())return 0; o.deep=true; _deep.push(o); }
     if(!o.px)return _pyrCut(o);
     t.on=o; return _pyrDraw(t);
   }
@@ -15569,7 +15579,7 @@ function _pyrPace(rawMs){
 }
 /* Go down the list as far as this frame allows. Returns how many are still to come; _pyr.left counts those the view needs. */
 function _pyrWork(want,now){
-  const st=_pyr.stamp; let room=_pyr.px, left=0, n=0, first=0;
+  const st=_pyr.stamp; let room=_pyr.px, left=0, n=0, first=0; _pyr.pass=_pyr.clock;
   for(const q of want){
     const nd=q.nd===st, k=_pyrStep(q); n++; if(k<0)continue; left++; if(nd){ if(!_pyr.slow)first++; else{ const t=_pyr.tiles.get(q.id); if(!t||!t.img)first++; } }
     if(k>0){room-=k; if(room<=0)break;} if(_bq.full)break;
