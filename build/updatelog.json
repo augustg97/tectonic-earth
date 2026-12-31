@@ -2,6 +2,37 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.39",
+   "date": "31 December 2026",
+   "title": "Ice on the move",
+   "summary": "The ice now travels to the equator and back as time plays, its surface comes from satellite pictures of real ice, and the ambient view is sharp.",
+   "sections": [
+    {
+     "name": "Timeline",
+     "items": [
+      "Between the warm world and the snowball ages the edge of the ice advances toward the equator, and it retreats when the ice melts. It used to fade in everywhere at once.",
+      "The edge covers ground at an even pace, with ragged bays and tongues."
+     ]
+    },
+    {
+     "name": "Ice",
+     "items": [
+      "Sea ice, ice sheets and bare ice take their texture and cracks from satellite pictures, at true size.",
+      "The oversized drawn cracks are gone.",
+      "Snowball seas show blue ice with wind-drawn snowdrifts, and end in a clear edge.",
+      "Broken sea ice has floes and firm edges, where it had threads and soft spots."
+     ]
+    },
+    {
+     "name": "Ambient view",
+     "items": [
+      "Drawn from pictures twice as fine, at the full resolution of your screen.",
+      "Coasts, mountains and clouds are crisp."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.38",
    "date": "31 December 2026",
    "title": "Ice at its own scale",

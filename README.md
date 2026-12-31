@@ -353,8 +353,8 @@ texture reads a pixel.
   not fade over ten); the sea-surface sheen is frozen; keyframe 0 carries the Holocene lakes.
 
 **`ambient.html`** is the background build: a slowly turning Earth with time running,
-drawn from the shipped sheets and `_v` only — no terrain shader, no field decoding, ~50 MB
-for the whole timeline at 2048 wide, a few per cent of a laptop GPU. `?speed=` (Myr/s,
+drawn from the shipped sheets and `_v` only (since 3.39 the 4096 sheets, ~200 MB for the whole
+timeline; the 2048 set, ~50 MB, on a small or saving machine) — no terrain shader, no field decoding, a few per cent of a laptop GPU. `?speed=` (Myr/s,
 default 2), `?spin=`, `?fps=` (default 30; 10 under `prefers-reduced-motion`), `?age=`,
 `?ui=0`, `?clouds=0`, `?weather=0`, `?paused=1`. It runs as a tab, a screensaver (any WebView screensaver pointing at the URL) or a
 wallpaper. **Since 2026-09-08 it is the only ambient view:** the app's Ambient button opens it in
@@ -961,6 +961,29 @@ The world sheets are baked without carving, and storms are not in them, so none 
 
 **Result.** Zoom 3 to 1.35 over Tibet in 2.5 s: 0.3 s after the stop 2% of the picture lacks its finest detail, and none after 0.6 s; in 3.37 it was 83% at the stop and 8% still 2.4 s later. Zoom 3 to 1.25 over the Andes in 1.2 s: finished as it stops. Drags at zoom 1.25 and 1.4: never more than 6% behind, mostly none. Longest frame 20 to 27 ms. `/mnt/project-files/tools-mac/bench.js` holds the test.
 
+### 5.34 Ice that travels, real ice, and a sharp ambient page (3.39, 2026-12-31)
+
+**Why.** August, of 3.38: playing between the snowballs "we no longer see ice move down to the equator and back"; "the cracks still look disproportionately large, and the texture looks thin and artificial"; "our ambient mode resolution is very blurry".
+
+**The edge travels.** Playback draws two pictures and mixes them, so an interval that begins without ice and ends frozen to the equator showed a white veil thickening everywhere at once.
+
+- `iceMix()` (`web/shaders/_icefront.glsl`, shared by `FRAG`, `LFRAG` and the ambient page): where one age has ice and the other none, a place freezes when its own cold calls for it. For that the `_i` maps keep how cold a place is far past the edge (`tile()` in `ice_field.py` compresses beyond 7 units and no longer cuts), and an ice-free age carries a graded field too (`no_ice()`).
+- The globe in motion has no fields, so `build/build_icefront.py` writes every age's ice map into one picture, `web/icefront.webp` (16 by 16 cells of 256x128, 210 KB), and `iceShare()` (`_iceshare.glsl`) turns the pair's maps into the share of the later picture here. The edge is ragged at four sizes.
+- Cold is not spread evenly over the globe, so the edge shot over the tropics and then waited. `web/icefront.json` holds, for the 43 intervals where the ice changes most, the clock bent so that equal times cover equal areas (`iceClock()`).
+- `?front=0` turns it off. **After `ice_field.py`, run `build_icefront.py`.**
+
+**Real ice.** `build/ice_atlas.py --fetch` reads fourteen scenes of Sentinel-2 at 140 m, and the default run cuts sixteen pieces into `web/imagery/ice.webp` (190 KB): closed pack, broken pack, the snow of a sheet, bare ice. `GRFRAG` lays them as it lays real ground (`iceLay()`), each at its true size and turned its own way, and `FRAG` says which kind lies where (`gIceK`, the fourth number of the second fact).
+
+- *Cracks.* A lead is a few hundred metres to two km wide. The drawn network was three to five times that and is gone, on pack and snowball both; what cracks there are come from the pictures.
+- *Pack.* Open sea was never given carved tiles, so pack had no picture. `icySea()` asks the ice map, and such a tile gets the fourth plane alone (`_flatPx`).
+- *One tone.* Lakes of open water 10 km wide in a piece came round again every 40 km and read as wallpaper. The slow tone is taken out of each piece; the shader makes its own.
+- *Snowball.* Blue ice with wind-drawn snowdrifts, dry valleys with an edge, and sea glaciers that end in a cliff where they had faded like fog.
+- *Sheets.* Lit more gently, which removed the grey rim along Greenland's west side.
+
+**The ambient page** drew sheets half the app's width at 1.5 pixels a CSS pixel, smeared: three to four pixels to a texel. It draws the 4096 sheets now at up to two pixels, magnifies them by Catmull-Rom with a light unsharp step, and adds a grain between the texels where the picture is rough (`AFRAG`). A small or saving machine keeps the lean set (`LEAN`; `?res=2048` and `?dpr=1.5` ask for it). It had also asked for the sheets of 3.36: its version constants had stayed behind, and `build_site.py` now refuses when they differ from the app's.
+
+**Measured** in the Mac's browser pane: playback from 745 to 693 Ma at 3 Myr/s, 1,652 frames, the slowest 34 ms; the ambient page from 724 to 688 Ma at 2 Myr/s, the slowest step 18 ms, no frame held.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1036,6 +1059,8 @@ python inland_seas.py                      # floods the six inland seas into the
 python cimmeria.py                         # Cimmeria's ground, 245-180 Ma, into the shipped _e and _r, once (web/cimmeria.json remembers; 3.26, §5.21). Then rederive_fields.py --ages ..., cimmeria.py --settle OLD_FIELDS
 python tibet.py                            # Tibet as a plateau, 15-40 Ma, once per file (web/tibet.json)
 python ice_field.py --part 0/3             # the ice maps _i (shares run in parallel); then refresh_manifest.py
+python build_icefront.py                   # after ice_field.py: icefront.webp and .json, the travelling ice edge
+python ice_atlas.py --fetch                # the sixteen pieces of real ice; without --fetch, from the cache
 python dry_basins.py                       # today's dry ground below sea level, into phan_0000_w
 python ground.py                           # coasts, shelves and plains the source left blank, 150-1000 Ma, into the shipped _e, once and last (web/ground.json remembers; 3.27, §5.22). Then rederive_fields.py --ages ...
 python warm_rain.py                        # rain for warm poles and the future's middle latitudes, into the shipped _r, once (build/warm_rain.json; 3.29, §5.24)
@@ -1951,6 +1976,18 @@ The parents' ground was trimmed finest level first, which is right for a still v
 
 The first run of the zoom test looked excellent because the "finished" picture it compared with was stuck too. Check that `left` is 0 in the reference. In the hidden pane the frame clock also stops between calls, so a pause between steps reads as a slow frame, and the quality governor may lower the resolution between two pictures: pin `state.quality` to `full` first.
 
+### 7.118 A weight raised to a high power falls under its own floor
+
+The pieces of ice are mixed by weights to the sixteenth power, and between three pieces the largest weight can be 1e-8. The sum began at 1e-6 to avoid a division by zero, so there the mix came out dark: soft blots at every zoom, on all ice, that looked like a fault in the pictures. Keep the floor far below the smallest honest sum.
+
+### 7.119 A mean over a coarse cell hides what lies beside a coast
+
+`icySea()` reads the ice map in cells of five degrees. A cell half on Alaska and half on the frozen sea has a mean below the edge of the ice, so one tile in the pack had no picture and showed blue threads. When a coarse map answers "is there any", read it with a margin.
+
+### 7.120 One constant in two files
+
+`ambient.html` carries its own `SHEET_V`, `IMAGERY_V` and `FIELD_V`. They stayed at 3.36 through two releases, and a browser with the old sheets in its cache kept them. `build_site.py` compares the two files now.
+
 ## 8. Sources
 
 | role | source |
@@ -1968,6 +2005,7 @@ The first run of the zoom test looked excellent because the "finished" picture i
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
+| Real ice | Sentinel-2 L2A scenes 2022-2023 from the open sentinel-cogs bucket on AWS, sixteen pieces; contains modified Copernicus Sentinel data [2022-2023]; scenes in `web/imagery/ice.json` |
 | Real ridge spacing and slope | Copernicus DEM GLO-90, six ranges, used only to fit and check the carving; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
 | Storm size | Chavas, Lin, Dong & Lin (2016), *J. Climate* 29; Lu & Chavas (2022), arXiv 2108.08496; Stansfield & Reed (2021), *JGR Atmospheres* 126; Wang, Chavas & Schenkel (2025), *PNAS*; day length: Mitchell & Kirscher (2023), *Nature Geoscience* 16 |
 | Sand from orbit | Sentinel-2 composites of the real-ground places above, averaged to 1 km, for the tone, grading and edges of sand seas |

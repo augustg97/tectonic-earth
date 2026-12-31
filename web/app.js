@@ -371,13 +371,13 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-0656';
-const FIELD_V='20261230-333';   // bumped: rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20261231-0808';
+const FIELD_V='20261231-339';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
    (build/build_timeline_preview.py checks their hashes). */
-const IMAGERY_V='20261231-338';
+const IMAGERY_V='20261231-339';
 /* ASSET BASES (WP-10, D4). The per-keyframe fields and the world sheets are
    the repository's weight; when they are hosted elsewhere -- a GitHub
    release, an object store, a second Pages site -- build_site.py stamps
@@ -415,7 +415,7 @@ async function loadAll(){
         SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; break;
       }catch(e){}
     }
-    loadMinis(); loadSlots();
+    loadMinis(); loadSlots(); loadIceFront();
   })();
   // Present-day lakes MINUS the Holocene glacial ones. See youngLakeWeight().
   // Seven kilobytes, and the lake swap can be asked for at any age, so it is the
@@ -1037,7 +1037,7 @@ function initGL(){
   orthoCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
   mat=new THREE.ShaderMaterial({uniforms:{
     elevA:{value:null},elevB:{value:null},rainA:{value:null},rainB:{value:null},
-    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},waterA:{value:null},waterB:{value:null},
+    uIceMap:{value:new THREE.Vector2(0,0)},uIceNow:{value:0},uIceM:{value:0},waterA:{value:null},waterB:{value:null},
     surfA:{value:null},surfB:{value:null},
     oceanA:{value:null},oceanB:{value:null},
     dispA:{value:null},uWarp:{value:0},
@@ -1102,7 +1102,7 @@ function initGL(){
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
-    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},       // the timeline in motion (3.33)
+    miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},slotT:{value:null},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     car0:{value:null},car1:{value:null},uCarK:{value:new THREE.Vector4(0,0,0,0)},uCarW0:{value:new THREE.Vector4(0,0,1,1)},uCarW1:{value:new THREE.Vector4(0,0,1,1)},
     uCarC0:{value:new THREE.Vector3()},uCarE0:{value:new THREE.Vector3()},uCarN0:{value:new THREE.Vector3()},uCarC1:{value:new THREE.Vector3()},uCarE1:{value:new THREE.Vector3()},uCarN1:{value:new THREE.Vector3()},
     uCarQ0:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},uCarQ1:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))},
@@ -3293,7 +3293,7 @@ function bindTextures(){
     } else mat.uniforms.uMat.value=0.0;
     const S=stackFill(bi,gT);                       // _t _f _q _x: one texture, a still
     bindStacks(mat.uniforms,S,S);
-    mat.uniforms.mixf.value=0.0;
+    mat.uniforms.mixf.value=mat.uniforms.uIceM.value=0.0;
     bindClimate(f);
     if(es){_bound.eA=_bound.eB=bi;} if(rs){_bound.rA=_bound.rB=bi;}
     _surfaceSet('still',f,[bi,bi]);
@@ -3379,7 +3379,7 @@ function bindTextures(){
   // Linear in t: the shader interpolates the height field, so this drives the
   // coastline's position. Easing it would make continents accelerate and stall
   // at every keyframe instead of drifting at a steady rate.
-  mat.uniforms.mixf.value=f.t;
+  mat.uniforms.mixf.value=f.t; mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);
   bindClimate(f);
   if(ea&&eb&&pairResident)_surfaceSet('full',f,[f.i,f.j]);
   return f;
@@ -3508,7 +3508,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20261231-338';
+const SHEET_V='20261231-339';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 function _shippedSheet(i){
@@ -3656,7 +3656,7 @@ function bindStill(i){
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
   const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
-  u.mixf.value=0.0;
+  u.mixf.value=u.uIceM.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
 /* Render the next few strips of the current bake job. Binds the job's
@@ -3903,7 +3903,7 @@ function pyrKey(){
   const u=mat.uniforms;
   const tex=[u.elevA,u.elevB,u.rainA,u.rainB,u.waterA,u.waterB,u.surfA,u.surfB,u.oceanA,u.oceanB,
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
-  return [state.age,state.shade,tex,_groundTex?1:0,
+  return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
           u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
@@ -3991,7 +3991,7 @@ function carveInputs(win,w,h,km){
    know, the ground laid from it, then the tiles themselves with the inputs of
    the next ones to be cut beside them. */
 const BATCH=16, _bq={draw:[],read:[],cells:0,full:false};
-let _bRT=null,_bGr=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
+let _flatPx=null,_bRT=null,_bGr=null,_winScene=null,_winMesh=null,_cellMat=null; const _bSlot=[], _bCam=new THREE.OrthographicCamera(-1,1,1,-1,-10,10);
 /* One window of the ground through the terrain shader, into a part of the batch's picture. */
 function _winCell(win,x,y,s){
   if(!_winScene){_winScene=new THREE.Scene();_winMesh=new THREE.Mesh(new THREE.PlaneGeometry(1,1),mat);_winMesh.frustumCulled=false;_winMesh.position.z=0;_winScene.add(_winMesh);}
@@ -4012,18 +4012,21 @@ function _batchRun(){
   const cell=(rt,x,y,w,hh,tex,rx,ry,rs,W)=>{ _cellMat.uniforms.tex.value=tex; _cellMat.uniforms.r.value.set(rx/W,ry/W,rs/W,rs/W); _cellMat.uniforms.pad.value=0.5/W; _flat(_cellMat,rt,x,y,w,hh); };
   const keep=[u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value];
   u.uMapProj.value=2.0; u.uDisp.value=0.0; u.uTime.value=777.0; u.uAtlasOn.value=0; u.uCarveOn.value=0; renderer.autoClear=false;
-  const C=D.filter(q=>q.t.px); C.forEach((q,i)=>{ q.i=i; });
+  if(_groundTex)for(const q of D)if(!q.t.px&&q.t.sea&&icySea(q.win)){ q.px=_flatPx||(_flatPx=new Uint8Array(n*3*n*4)); }      // no ground there: only the fourth plane counts (3.39)
+  else if(q.t.px)q.px=q.t.px;
+  if(!_groundTex)for(const q of D)q.px=q.t.px;
+  const C=D.filter(q=>q.px); C.forEach((q,i)=>{ q.i=i; });
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
     _bClear(_bRT); C.forEach(q=>{ for(let k=0;k<3;k++){ const j=q.i*3+k; u.uCarveIn.value=3+k; _winCell(q.win,j%8*h,(j>>3)*h,h); } }); u.uCarveIn.value=0;
-    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
-    const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
+    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
+    const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uIce.value=_iceTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
     for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/h/0.667)-0.5); _flat(_grMat,_bGr,q.i%4*h,(q.i>>2)*h,h,h); }
   }
   for(const q of C){
-    let s=_bSlot[q.i]; if(!s){ const x=new THREE.DataTexture(q.t.px,n,3*n,THREE.RGBAFormat); x.minFilter=x.magFilter=THREE.NearestFilter; s=_bSlot[q.i]={rt:flat8(n,4*n),px:x}; }
-    s.px.image.data=q.t.px; s.px.needsUpdate=true; _pyrCopy(s.px); _flat(_copyMat,s.rt,0,0,n,3*n);
+    let s=_bSlot[q.i]; if(!s){ const x=new THREE.DataTexture(q.px,n,3*n,THREE.RGBAFormat); x.minFilter=x.magFilter=THREE.NearestFilter; s=_bSlot[q.i]={rt:flat8(n,4*n),px:x}; }
+    s.px.image.data=q.px; s.px.needsUpdate=true; _pyrCopy(s.px); _flat(_copyMat,s.rt,0,0,n,3*n);
     if(_groundTex)cell(s.rt,0,3*n,n,n,_bGr.texture,q.i%4*h,(q.i>>2)*h,h,4*h);
     else{ const cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(); s.rt.scissorTest=true; s.rt.scissor.set(0,3*n,n,n); renderer.setRenderTarget(s.rt); renderer.setClearColor(new THREE.Color().setRGB(0.577,0.577,0.577),1); renderer.clear(); s.rt.scissorTest=false; renderer.setClearColor(cc,ca); }
   }
@@ -4031,7 +4034,7 @@ function _batchRun(){
   let at=0; const put=k=>{ const b=at>>2, i=at&3; at+=k; return [((b&1)*2+(k>1?0:i&1))*n,((b>>1)*2+(k>1?0:i>>1))*n]; };
   _bClear(_bRT);
   for(const q of D.sort((a,b)=>b.res-a.res)){
-    q.at=put(q.res*q.res); const on=!!q.t.px; if(on){u.uAtlas.value=_bSlot[q.i].rt.texture; u.uCarveWin.value.set(q.win.u,q.win.v,q.win.du,q.win.dv);} u.uCarveOn.value=on?1:0;
+    q.at=put(q.res*q.res); const on=!!q.px; if(on){u.uAtlas.value=_bSlot[q.i].rt.texture; u.uCarveWin.value.set(q.win.u,q.win.v,q.win.du,q.win.dv);} u.uCarveOn.value=on?1:0;
     _winCell(q.win,q.at[0],q.at[1],n*q.res);
   }
   u.uAtlas.value=keep[3]; u.uCarveOn.value=0; u.uCarveIn.value=2.25;
@@ -4332,6 +4335,24 @@ function pumpMinis(){
 }
 /* The plate slots of every keyframe, 512 wide, 666 KB in all (build/build_slotpack.py): a drag passes ages whose own raster never comes. */
 const SLOTS=new Map(); let _slotPack=null, _slotDec=0;
+/* Every age's ice in one small picture (3.39, build/build_icefront.py), for the edge that travels between two ages. */
+let _iceFront=null, _iceBend=null;
+function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }
+async function loadIceFront(){
+  if(_sq.get('front')==='0'||!_BITMAPS)return;
+  try{ const [r,j]=await Promise.all([fetch('icefront.webp?v='+DATA_V),fetch('icefront.json?v='+DATA_V)]); if(!r.ok||!j.ok)return; _iceBend=await j.json(); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
+    const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true;
+    const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bm,0,0,1024,512); _iceCells=x.getImageData(0,0,1024,512).data; _iceFront=t; }catch(e){}
+}
+/* Is there ice on this window's sea at the age shown? Open sea has no ground to cut, but pack has its picture. */
+let _iceCells=null;
+function icySea(w){
+  if(!_iceCells)return false; const f=curFrame();
+  for(const n of f.i===f.j?[f.i]:[f.i,f.j])for(let a=0;a<=4;a++)for(let b=0;b<=4;b++){
+    const u=((w.u+w.du*a/4)%1+1)%1, v=Math.min(0.999,Math.max(0,w.v+w.dv*b/4)), x=(n%16)*64+Math.floor(u*63.9), y=(15-(n>>4))*32+Math.floor(v*31.9);      // bm lies upside down
+    if(_iceCells[(y*1024+x)*4]>78)return true; }      // a cell is five degrees wide and mean, so a coast can hide the pack beside it
+  return false;
+}
 async function loadSlots(){
   if(typeof DecompressionStream==='undefined')return;
   try{ const r=await fetch(SLOT_URL+'?v='+DATA_V); if(!r.ok)return; const b=await r.arrayBuffer(), n=new DataView(b).getUint32(0,true); _slotPack={b,o:4+n,...JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)))}; }catch(e){}
@@ -4387,14 +4408,14 @@ function showPicture(f,rawMs){
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
   L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
-  L.mixf.value=p.t;
+  L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
   _mo.pk=own?Math.min(1,_mo.pk+dt/300):0; if(own&&_mo.pk<1)busy=true; L.uPair.value=_mo.pk;
   if(p.hold)busy=true; else if(showCarry(dt))busy=true;
   _mo.busy=busy;
 }
 function _picKey(){ const L=liteMat.uniforms, id=x=>x.value?x.value.id:-1;
-  return [id(L.sheetA),id(L.sheetB),id(L.miniA),id(L.miniB),L.uFull.value.x,L.uFull.value.y,L.uPair.value,L.mixf.value,id(L.car0),id(L.car1),L.uCarK.value.x,L.uCarK.value.y].join(','); }
+  return [id(L.sheetA),id(L.sheetB),id(L.miniA),id(L.miniB),L.uFull.value.x,L.uFull.value.y,L.uPair.value,L.mixf.value,id(L.car0),id(L.car1),L.uCarK.value.x,L.uCarK.value.y,id(L.iceTex)].join(','); }
 /* ---- where a plate's crust was ---- */
 /* The turn that takes today's place of the crust to its place at keyframe k, in the sheets' own frame. */
 function _slotTurn(k,s,q){ const r=((DATA.platerot.rot[String(DATA.timeline[k].age)]||[])[s])||[0,0,1,0], h=-r[3]/2, l=Math.hypot(r[0],r[1],r[2])||1, n=Math.sin(h)/l; return q.set(r[0]*n,r[2]*n,-r[1]*n,Math.cos(h)); }
@@ -4493,13 +4514,14 @@ function pumpRoll(rawMs){
 /* The fourth plane: the real ground of 3.32, laid over the same window by the
    terrain shader itself (uCarveIn 3 to 5), which has the pieces on the atlas's
    unit for that one draw. Without them the plane says "no change". */
-let _groundTex=null;
+let _groundTex=null, _iceTex=null;
 if(+(_sq.get('ground')??1)>0){
-  fetch('imagery/ground.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error('ground.webp '+r.status);return r.blob();})
+  // and the real ice of 3.39, on a unit of its own; the plane waits for both
+  const lib=f=>fetch('imagery/'+f+'?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.blob();})
     .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})).then(bm=>{
       const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
-      t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; _groundTex=t;
-    }).catch(e=>console.warn('ground pieces',e.message));
+      t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; return t; });
+  Promise.all([lib('ground.webp'),lib('ice.webp')]).then(t=>{[_groundTex,_iceTex]=t;}).catch(e=>console.warn('ground pieces',e.message));
 }
 let _grMat=null;
 /* Draw the ground of an equirect window through the terrain material, flat and
@@ -4756,7 +4778,7 @@ function loop(now,force){
          clock; the decodes are asked for at essential priority meanwhile. */
       for(const [k,i] of coreKinds(nf))ensureBitmap(k,i,true);
       if(!loop._holdAt)loop._holdAt=now;
-      hold=(now-loop._holdAt)<HOLD_MS;
+      hold=(now-loop._holdAt)<(globe.material===liteMat?200:HOLD_MS);      // the moving globe can do without them for a moment (uPair)
       if(hold)_fieldHolds++;
     }
     if(!hold){
@@ -4791,7 +4813,7 @@ function loop(now,force){
   if(f.preview){
     previewMat.uniforms.uFrames.value.set(f.i,f.j);
     previewMat.uniforms.mixf.value=f.t;
-    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
+    if(lite){mat.uniforms.mixf.value=f.t;mat.uniforms.uIceM.value=iceClock(_iceBend,f.i,f.t);mat.uniforms.uWarp.value=0.0;_surfaceSet('sheets',f,[f.i,f.j]);}
   }
   if(lite){
     showPicture(f,rawMs); _liteFrames++;

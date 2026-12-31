@@ -7,6 +7,7 @@
    fourth plane of the carved view; FRAG multiplies it in. */
 precision highp float; precision highp int;
 varying vec2 vUv;
+uniform sampler2D uIce;   // sixteen pieces of real ice (build/ice_atlas.py): closed pack, loose pack, the snow of a sheet, bare ice
 uniform sampler2D uLib, uP0;   // the pieces; a sheet of cells holding, three a tile: T, cover, sand, ruggedness; our colour, land; the place on the crust, km
 uniform vec2 uCell[3]; uniform float uCs;
 uniform float uVegG, uLod;
@@ -72,9 +73,40 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   }
   return acc/sum;
 }
+/* REAL ICE (3.39). The same way of laying: points about 60 km apart, each with a
+   piece turned its own way. A piece carries its own cracks and floes at their true
+   size, so where two meet one simply ends, along a ragged line. row counts from
+   the top of the library; km is how wide its pieces are. */
+vec3 iceLay(vec3 mk, float row, float S, float lod){
+  vec3 wob=vec3(vnoise3(mk/19.0+3.0),vnoise3(mk/19.0+17.0),vnoise3(mk/19.0+31.0))-0.5;
+  wob+=0.6*(vec3(vnoise3(mk/5.0+5.0),vnoise3(mk/5.0+23.0),vnoise3(mk/5.0+37.0))-0.5);
+  vec3 p=mk/S+300.0, pw=p+wob*0.42, b=floor(pw), up=normalize(mk), acc=vec3(0.0); float sum=1e-25;
+  for(int i=0;i<27;i++){
+    vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
+    float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g*=g; g=max(g,1e-20);
+    float c=min(floor(hash3(id+71.7)*4.0),3.0), k=row<0.5?100.0:row<1.5?(c<0.5?55.0:c>2.5?44.0:46.0):row<2.5?(c<0.5||c>2.5?110.0:c<1.5?59.0:46.0):(c<0.5?33.0:c<1.5?42.0:c<2.5?31.0:27.0);
+    float a=hash3(id+93.1)*6.2832, sa=sin(a), ca=cos(a); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/k;
+    float l=max(0.0,lod+log2(110.0/k));
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.2; u=1.0-abs(1.0-mod(u,2.0));     // past its edge a piece is mirrored
+    float m=0.004*exp2(l); u=clamp(u,m,1.0-m);
+    acc+=texture2DLodEXT(uIce,(vec2(c,3.0-row)+u)/4.0,l).rgb*g; sum+=g;
+  }
+  return acc/sum;
+}
+/* what the ice here is, from the second fact's fourth number: under 0 the sea's (its closeness, from -1 loose to -2
+   closed; -3 to -4 a sea glacier, bare toward -4), over 1.5 the land's (2 snow to 3 bare). Pictures, where the
+   ground below writes ratios: FRAG knows which it reads. */
+vec3 iceTiles(vec3 mk, float k, float lod){
+  if(k<-2.5||k>1.5){ float bare=k<0.0?-k-3.0:k-2.0; vec3 q=vec3(0.0);
+    if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod)*(1.0-bare); if(bare>0.02)q+=iceLay(mk+900.0,3.0,30.0,lod)*bare; return q; }
+  float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
+  if(f<0.99)q+=iceLay(mk,1.0,38.0,lod)*(1.0-f); if(f>0.01)q+=iceLay(mk+500.0,0.0,70.0,lod)*f; return q;
+}
 void main(){
   vec4 a=texture2D(uP0,uCell[0]+vUv*uCs), b=texture2D(uP0,uCell[1]+vUv*uCs), c=texture2D(uP0,uCell[2]+vUv*uCs);
   vec3 q=vec3(1.0);
-  if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
+  if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y); }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }

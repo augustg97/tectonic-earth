@@ -321,7 +321,7 @@ def fields(age, rec):
     fl, fs = knots(LAND_ICE, age), knots(SEA_ICE, age)
     lob = even(10.0 * noise(P, 5.5, 21) + 8.0 * noise(P, 12.0, 22) + 6.0 * noise(P, 26.0, 23) + 4.0 * noise(P, 55.0, 24), age)
     cen = centres_at(age)
-    F = np.full((H, W), -12.7, np.float32)
+    F = no_ice(t0, z, P, age).astype(np.float32)
     if age == 0:
         F = signed_km(present_mask()[0]) / 20.0      # 20 km a unit inside, 14 outside
         F = np.where(F > 0, F, F * 1.4) + 0.35        # a texel is wider than an icefield's half: give the narrow ones back
@@ -343,7 +343,7 @@ def fields(age, rec):
             pot = pot + even(9.0 * noise(P, 3.2, 31), age)        # no named centres: a few domes where the noise puts them
         pot = blur(pot + lob, 0.35)
         F = pot + solve(pot, ground, fl * land_share(land, ground))
-    S = np.full((H, W), -12.7, np.float32)
+    S = no_ice(t0, np.minimum(z, 0), P, age).astype(np.float32)
     if fs > 0:
         sea = z < 0
         west, east = reach(sea)
@@ -371,7 +371,18 @@ def fields(age, rec):
 
 
 def tile(a):
-    return np.clip(128.0 + CODE * a, 0, 255).astype(np.float32)
+    """Within 7 of the edge as it is; past that drawn together, so the map still says how cold a place is
+    far inside the ice and how warm far outside it: the order in which it freezes between two ages (3.39)."""
+    b = np.abs(a)
+    b = np.where(b > 7.0, 7.0 + 5.6 * (1.0 - np.exp(-(b - 7.0) / 20.0)), b)
+    return np.clip(128.0 + CODE * np.sign(a) * b, 0, 255).astype(np.float32)
+
+
+def no_ice(t0, z, P, age):
+    """An ice-free world still has a coldest place, where the next ice would begin."""
+    w = t0 - np.clip(z, 0, None) * 0.0058
+    w = w - w.min() + even(5.0 * noise(P, 5.0, 11) + 3.0 * noise(P, 11.0, 12), age)
+    return -(7.0 + 1.3 * np.clip(blur(w, 1.0), 0, None))
 
 
 def main():
