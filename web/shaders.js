@@ -2408,7 +2408,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
-    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.42,0.66,gSeaRing);
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.50,0.76,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
     g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
     c=mix(c, g, uFloor.y);         // what gives those colours once the light (1.25), the noon sun and the air have been laid over it

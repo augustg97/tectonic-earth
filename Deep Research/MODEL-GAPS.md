@@ -8516,3 +8516,10 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Claimed:** where the plains, uplands, deserts and forests lie, as before.
 - **Drawn in the style of the real thing:** the branching valleys come from water run over the 10 km height maps with random grain, so their pattern is that of real drainage and their places are not known. Small slopes are lit more strongly than they are. The patches of dark stone and pale gravel in deserts are noise.
 - **Left.** No rock types: a lava field, a salt flat and a limestone plateau look alike but for these patches.
+
+## Measured colour, the sea floor and small lakes (3.42): what is claimed and what is drawn
+
+- **Claimed:** that ground of a given warmth and plant cover had the colour such ground has today; the relief of today's sea floor down to about 2 km, and that it rides with its crust for as long as that crust exists.
+- **Drawn in the style of the real thing:** all sea floor that has since been subducted, which is nearly everything before 180 Ma. Its hills, seamounts, fracture zones and canyons are pieces of today's floor laid along the reconstruction's ridges. None marks a real seamount. Every lake under 20 km is placed by climate and ground alone, and so is each lake's colour.
+- **Seamounts are too old at times.** A volcano on today's crust is shown from the day its crust was made, though many erupted later (the Hawaiian chain on crust of 80 to 110 Ma).
+- **Left.** Before land plants, soil colours follow the bare column of today's table; red beds and black shales wait for the rock maps of 3.44.
