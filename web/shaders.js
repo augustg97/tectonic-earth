@@ -9032,7 +9032,7 @@ vec2 keptAt(sampler2D tr, vec3 x){
   for(int i=0;i<4;i++){ vec2 un=mvUv(normalize(x+(i<2?E:N)*((i&1)==0?1.0:-1.0))); if(uWarp>0.5&&uPair>0.004) un+=mvOff(un,mvWay(dispA,un).xy*uPair); vec4 r=mvRead(tr,un); a[i]=normalize(r.xyz+vec3(0.0,1e-9,0.0)); }
   vec3 e=(a[0]-a[1])/0.018, n=(a[2]-a[3])/0.018; float a1=dot(e,e), a2=dot(e,n), a3=dot(n,n), dt=sqrt(max(a1*a3-a2*a2,0.0));
   float sh=(a1+a3)/max(2.0*dt,1e-6), ar=max(dt,1.0/max(dt,1e-3));
-  return vec2((1.0-smoothstep(1.10,1.55,sh))*(1.0-smoothstep(1.6,2.6,ar)),(1.0-smoothstep(1.55,2.6,sh))*(1.0-smoothstep(2.4,4.5,ar)));
+  return vec2((1.0-smoothstep(1.10,1.55,sh))*(1.0-smoothstep(1.6,2.6,ar)),(1.0-smoothstep(1.35,1.95,sh))*(1.0-smoothstep(2.0,3.2,ar)));
 }
 void main(){
   vec2 q=vec2(aRect.x+uv.x*aRect.z,clamp(aRect.y+uv.y*aRect.w,0.0,1.0));

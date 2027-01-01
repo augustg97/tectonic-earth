@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0407';
+const DATA_V='20270101-0409';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4954,7 +4954,7 @@ function pumpRoll(rawMs){
     const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?260:90,(_mo.rate||100)*(state.speed>5?4:5)))); let L=pyrLevel(v.px); const lv=L, set=R.Lv===lv; if(set)L=Math.min(L,R.Lc);
     /* asked again only when the view or the clock has gone on a little: the asking is a millisecond */
     const qk=[L,lv,Math.round(state.age),R.id].join()+[v.C.x,v.C.y,v.C.z,v.x0,v.y1].map(x=>Math.round(x*400)).join(), ask=()=>_rollNeed(v,R.k,L,dir)||_pyrNeed(w,L,null,9999); let need;
-    if(R.nk===qk&&R.nl)need=R.nl; else { need=ask(); while(!set&&L>1&&need.length>cap*1.35){L--;need=ask();} if(need.length>cap*1.1)need.length=Math.floor(cap*1.1); R.nk=qk; R.nl=need; } R.Lv=lv; R.Lc=L;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
+    if(R.nk===qk&&R.nl)need=R.nl; else { need=ask(); while(!set&&L>1&&need.length>cap*1.15){L--;need=ask();} if(need.length>cap)need.length=cap; R.nk=qk; R.nl=need; } R.Lv=lv; R.Lc=L;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
     const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
     /* and first of all what no older ground shows: where the view has been turned to */
     const all=_bareFirst(need,T[R.k].age), ns=need.soon??need.length, head=new Set(need.slice(0,ns)), bare=all[0].filter(t=>head.has(t)), rest=all[1].filter(t=>head.has(t)).concat(need.slice(ns));
