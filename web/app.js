@@ -4008,11 +4008,11 @@ function pyrLattice(L){
   if(_lattice[L])return _lattice[L];
   const T=TectonicCarve, out=[], R=T.rows(L);
   out.at=[]; out.nc=[]; let n=0; for(let r=0;r<R;r++){ out.at.push(n); const nc=T.cols(L,r); out.nc.push(nc); n+=nc; if(L<6)for(let c=0;c<nc;c++)out.push(_latMake(L,r,c,R,nc)); }
-  if(L>5)out.map=new Map();
+  if(L>5)out.lazy=new Map();
   return _lattice[L]=out;
 }
 function latAt(L,r,c){
-  const l=pyrLattice(L), i=l.at[r]+c; if(!l.map)return l[i]; let t=l.map.get(i); if(!t)l.map.set(i,t=_latMake(L,r,c,l.at.length,l.nc[r])); return t;
+  const l=pyrLattice(L), i=l.at[r]+c; if(!l.lazy)return l[i]; let t=l.lazy.get(i); if(!t)l.lazy.set(i,t=_latMake(L,r,c,l.at.length,l.nc[r])); return t;
 }
 /* The tiles of a level that touch a box round C, grown by g of its size, nearest the middle first. */
 function pyrIn(L,v,b,g){
