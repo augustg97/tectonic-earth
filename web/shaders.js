@@ -7475,7 +7475,7 @@ uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* THE CLOSE GROUND (3.41, index__TFRAG): a picture the size of the screen. tile is each finished tile's colour less the
    broad tone of its own age, and how far it covers; tileL its land flag, times that. uWinDraw 1: this pass draws the
    broad tone itself, as a map, to be kept with the tiles. */
-uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw; uniform vec2 uTileS;      // uTileS: one over the screen where the tiles' picture is smaller than it
+uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw;
 /* The timeline in motion (3.33). miniA and miniB are the same two pictures at a quarter the size, held for every
    age, and stand in until the full ones are here: uFull is how far each has taken over. uPair is how far the
    height and drift maps bound are this pair's own. */
@@ -7740,8 +7740,8 @@ void main(){
   }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uTileOn>0.5){
-    ivec2 px=ivec2(gl_FragCoord.xy); bool small=uTileS.x>0.0; vec4 tc=small?textureLod(tile,gl_FragCoord.xy*uTileS,0.0):texelFetch(tile,px,0);
-    if(tc.a>0.0){ col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*tc.a+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+(small?textureLod(tileL,gl_FragCoord.xy*uTileS,0.0):texelFetch(tileL,px,0)).r; }
+    ivec2 px=ivec2(gl_FragCoord.xy); vec4 tc=texelFetch(tile,px,0);
+    if(tc.a>0.0){ col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*tc.a+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+texelFetch(tileL,px,0).r; }
   }
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
