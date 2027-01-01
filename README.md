@@ -1097,9 +1097,13 @@ The last of the thirteen improvements, and two asks of August's: storms that "fo
 
 **The version** stands under "Deep-time plate reconstruction". `build_site.py` writes it from the newest entry of the update log.
 
-**Ground that keeps up with India.** While time runs close in, the ground for the next age has to be read back from the graphics card, cut in the workers and drawn before the age arrives. Nine tenths of the page's time for it went into `getBufferSubData`, 0.8 ms a tile, and the workers stood idle: India's ground for 45 Ma came at 40 Ma and the land was soft in between. Eight tiles now share a buffer and one fetch (`READ_N`, `_batchRun()`, `_pyrHarvest()`). On the Mac Studio the same ground is whole by 46 Ma, and 54 to 32 Ma plays sharp at about 40 frames a second.
+**Ground that keeps up with India, a little at a time.** While time runs close in, the ground for the next age has to be read back from the graphics card, cut in the workers and drawn before its crust comes into view. Nine tenths of the page's time for it went into `getBufferSubData`, 0.8 ms a tile, and the workers stood idle: India's ground for 45 Ma came at 40 Ma and the land was soft in between. Eight tiles now share a buffer and one fetch (`READ_N`, `_batchRun()`, `_pyrHarvest()`). Done as fast as that allows, though, every tenth frame on a 5800 by 3000 window took twice as long. So `_pyrPace()` works to a date: the ground is to be whole half way to its age, four tiles a frame at most, six where nothing older lies under it. `_mo.rate` and `_mo.rollS` go by what the card could do, or a calm pace would ask for coarser ground.
 
-**Lakes read one way.** `lakeField()` in `index__FRAG` reads the lake map both for the picture and for the heights the carving cuts from. Two readings had left flat, ruled aprons round the lakes. Large lakes carry no salt pan before the last few million years.
+**Storms on the weather's clock.** At rest the globe is drawn every few frames only, and storms timed by the frame ran at a third of the clouds' pace. `stormStep()` reads `uWeatherTime`.
+
+**No second coast at sea.** The slope of an old sea floor is taken from eight taps round the pixel, and a tap that fell on land was dropped outright: each printed the coast again 30 to 60 km out, as the straight edge of a pale patch (450 Ma, 20 E 20 S). On a reconstructed floor a tap now fades out over its last 420 m.
+
+**Lakes read one way.** `lakeField()` in `index__FRAG` reads the lake map both for the picture and for the heights the carving cuts from. Two readings had left flat, ruled aprons round the lakes. Large lakes carry no salt pan before the last few million years. Small ones have arms and bays close to, and today's warm plains are no longer given lakes and craters they do not have (`smallLakes()`).
 
 **Where crust leaves the plates** (slot 47) the plate map has no seam, and its 39 km cells showed as a staircase on the sea floor at 150 Ma. The edge is now read from the four nearest cells.
 

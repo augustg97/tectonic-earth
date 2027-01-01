@@ -27,6 +27,8 @@ README §5.43, traps 7.150-7.153. New: `build/close_atlas.py`, `build/paint_delt
 
 - All thirteen improvements of the list approved on 2026-12-31 are built.
 - Open: the sea floor and the clouds hold nothing finer than 2 and 10 km, so both are soft at the closest zoom. Real cloud pieces (GOES, 0.5 to 1 km) would do for the sky what `close.webp` does for the ground.
+- Open: after the browser takes the graphics context away and gives it back, the clouds return and the close ground does not, until the page is loaded again. Older than this release.
+- Open: the edge of the desert at 300 Ma runs almost straight for some 1,500 km, and the closest views show the sea floor soft beside sharp land.
 - Open: about 46 to 43 Ma the land beside India smears sideways where it is drawn together, and the closing sea stands in two places (see 3.45.1).
 
 ## The round before: smooth time, close in (3.45.1, 2027-01-01)
