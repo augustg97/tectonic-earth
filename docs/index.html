@@ -3374,7 +3374,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      abyss with distance from the break -- most of the way by ~25 km. */
   float zc=z;
   if(gShelfE>=0.0 && gShelfK<0.0){
-    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.z);
+    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.w);
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
@@ -4648,7 +4648,7 @@ void main(){
          "sea level". */
       /* On a reconstructed floor a tap fades out over its last 420 m (3.46): dropped at the waterline, each of the eight printed the
          coast once more 30 to 60 km out to sea, as the straight edge of a pale patch. */
-      float bwd=mix(0.5,420.0,uEpoch.z);
+      float bwd=mix(0.5,420.0,uEpoch.w);
       float m1=1.0-smoothstep(wl-bwd,wl,r1), m2=1.0-smoothstep(wl-bwd,wl,r2), m3=1.0-smoothstep(wl-bwd,wl,r3), m4=1.0-smoothstep(wl-bwd,wl,r4);
       float m5=1.0-smoothstep(wl-bwd,wl,r5), m6=1.0-smoothstep(wl-bwd,wl,r6), m7=1.0-smoothstep(wl-bwd,wl,r7), m8=1.0-smoothstep(wl-bwd,wl,r8);
       float msum=m1+m2+m3+m4+m5+m6+m7+m8;
@@ -11919,7 +11919,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0526';
+const DATA_V='20270101-0641';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12576,7 +12576,7 @@ function stormStep(cu){
   const T=cu.uTemp.value, hot=Math.min(1,Math.max(0,(T+0.55)/1.4)), icy=Math.min(1,Math.max(0,(-0.55-T)/0.4)), snow=cu.uSnowball.value, age=state.age;
   const moved=Math.abs(age-(stormStep.age??age)); stormStep.age=age; const dt=Math.min(0.25,ms/1000), life=dt+Math.min(moved*0.8,dt*0.6);      // a running timeline hurries them along, a leap does not
   if(!(dt>0))return; const may=lerp(0.50,0.85,hot)*(1-0.7*icy)*(1-st(0.15,0.75,snow)), spin=Math.sqrt(Math.min(1.06,Math.max(0.78,1-0.208*age/1000)));
-  const first=!stormStep.on, hurry=(stormStep.rush=Math.max(0,Math.min(4,stormStep.rush||0)+(moved>1.5?1.2:0)-dt))>0?2.4:1;
+  const first=!stormStep.on, hurry=(stormStep.rush=Math.max(0,Math.min(4,(stormStep.rush||0)+(moved>1.5?1.2:0))-dt))>0?2.4:1;
   /* a birth: one try a place every second or two, all of them at the start, part of the way through their lives */
   for(let k=0;k<6;k++){ let s=STORMS[k]; if(s&&!s.dead)continue; if(!first&&s&&(s.wait-=life)>0)continue;
     const miss=()=>{ STORMS[k]={dead:true,wait:3+9*_srand()}; }; if(_srand()>may||k>=6*may+0.5){miss();continue;}
@@ -15759,8 +15759,9 @@ function _batchRun(){
   /* Eight to a buffer (3.46). Every fetch from the card makes the page wait for it, half a millisecond and more while it is busy, and that wait,
      tile by tile, was all that held the ground of playback back. Eight at once cost hardly more than one. */
   const G=[]; if(R.length)renderer.setRenderTarget(_bRT);
-  for(let i=0;i<R.length;i+=READ_N){
-    const g={b:_pyr.pbos.pop()||gl.createBuffer(),n:Math.min(READ_N,R.length-i),got:null,left:0}; g.left=g.n; G.push(g); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); if(!g.b.size_){g.b.size_=n*n*16*READ_N;gl.bufferData(gl.PIXEL_PACK_BUFFER,g.b.size_,gl.STREAM_READ);}
+  const per=_pace.n?Math.max(2,Math.min(3,Math.ceil(_pace.n))):READ_N, room=n*n*16*per;      // in playback as many as one frame takes over: one short wait a frame (_pyrHarvest)
+  for(let i=0;i<R.length;i+=per){
+    const at=_pyr.pbos.findIndex(b=>b.size_===room), g={b:at<0?gl.createBuffer():_pyr.pbos.splice(at,1)[0],n:Math.min(per,R.length-i),got:null,left:0}; g.left=g.n; G.push(g); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); if(!g.b.size_){g.b.size_=room;gl.bufferData(gl.PIXEL_PACK_BUFFER,g.b.size_,gl.STREAM_READ);}
     for(let k=0;k<g.n;k++){ const q=R[i+k]; gl.readPixels(q.at[0],q.at[1],n,n,gl.RGBA,gl.FLOAT,k*n*n*16); q.g=g; q.k=k; }
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
   }
@@ -15796,8 +15797,10 @@ function _pyrRead(t){
 function _pyrHarvest(rawMs){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
   const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:state.playing?rawMs<19?5:3:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
-  for(let took=0;_pyr.reads.length&&performance.now()-t0<most&&!(_pace.n&&took>=1+_pace.n);took++){
+  /* A fetch waits for all the card has in hand, so one in every frame of playback waits a little each time; one in every third waited for three frames' work at once (3.46). */
+  for(let took=0,fetched=0;_pyr.reads.length&&performance.now()-t0<most&&!(_pace.n&&took>=1+_pace.n);took++){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
+    if(!q.g.got&&_pyr.tiles.get(q.t.id)===q.t&&_pace.n&&fetched++)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     const g=q.g; if(live&&!g.got){ g.got=_stage.pop()||new Float32Array(READ_N*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,g.got,0,g.n*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
     const own=live?g.got.subarray(q.k*n*n*4,(q.k+1)*n*n*4):null; if(--g.left===0){ _pyr.pbos.push(g.b); if(g.got)_stage.push(g.got); }
@@ -16063,7 +16066,7 @@ function _pyrPace(rawMs){
   /* In playback there is a date: the ground has to be whole half way to its age, where new crust comes into view. So much a frame as that takes and a quarter more, and
      never more than four tiles' worth, or six where no older ground stands under it; done as fast as the card could, it was ready ten million years early and every
      fifth frame took twice as long (3.46). */
-  const R=_pyr.ref; if(state.playing&&R&&R.k>=0&&R.cover){ const one=TectonicCarve.N*TectonicCarve.N*1.3, due=R.first?3:Math.max(0.4,0.55*(DATA.timeline[R.k].age-state.age)*(state.dir<0?-1:1)/state.speed);
+  const R=_pyr.ref; if(state.playing&&R&&R.k>=0&&R.cover){ const one=TectonicCarve.N*TectonicCarve.N*1.3, due=R.first?3:Math.max(0.4,((DATA.timeline[R.k].age-state.age)*(state.dir<0?-1:1)-0.45*(R.far||0))/state.speed);
     _pace.ms+=(Math.min(60,Math.max(8,rawMs))-_pace.ms)*0.05; _pace.n=Math.max(1.3,Math.min(R.bare>3?6:4,(R.bare>3?2:1.25)*_pyr.left*_pace.ms/1000/due)); _pyr.px=Math.min(_pyr.px,one*_pace.n); } else _pace.n=0;
 }
 /* Go down the list as far as this frame allows. Returns how many are still to come; _pyr.left counts those the view needs. */
@@ -16516,10 +16519,11 @@ function pumpRoll(rawMs){
   let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(state.speed>5?4:6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   let plan=at(e+dir*ahead); if(R&&R.k>=0)while(plan!==e&&(T[plan].age-T[R.k].age)*dir>Math.max(15,state.speed*5)&&(T[plan-dir].age-state.age)*dir>0)plan-=dir; let next=plan; _mo.next=plan; if(!(_sheetKindsResident(plan)&&sheetReady(plan)))for(let a=ahead-1;a>=0;a--){ const k=at(e+dir*a); if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;} }      // or the furthest one whose maps are here
   if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8-state.speed*(_pyr.left<_pyr.need*0.5?3:0.8)){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _mo.free0=now; _refOld(); R=null; }      // the clock has passed it by
+  if(R&&R.k>=0&&(T[R.k].age-T[plan].age)*dir>30){ _refOld(); R=null; _mo.free0=now; }      // the clock was moved back from it: the old goal counted as still ahead, and the ground stayed soft all the way there (3.46)
   if(!R||R.k<0||(R.first&&now-R.first>60&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){           // the last one goes on rising among the older (_refW)
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
     if(next!==plan&&(T[next].age-state.age)*dir<Math.min(16,state.speed*2.5)&&now-Math.max(_mo.play0||0,_mo.free0||0,R&&R.first||0)<1500)return;      // ground for an age that will have gone by when it is done is not worth starting; the maps of the one it is planned for are on their way
-    if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
+    if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age),far:Math.abs(T[next].age-state.age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
     U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
   }
@@ -16540,7 +16544,7 @@ function pumpRoll(rawMs){
     R.bare=bare.length; R.want=bare.concat(rest,_pyrSpare(w,L,Math.max(0,cap-need.length)));
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
-  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
+  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate||_pyr.flight>=_afloat()-1)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
   if(!R.up){ R.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
   if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,Math.min((now-R.born)/1000,1.4*_pyr.need/Math.max(40,_mo.rate||100))+1.6));      /* the time it would have taken in haste */ _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
@@ -16664,7 +16668,7 @@ const _air2={rt:null,q:null,key:'',n:0};
    ground too. */
 function _cloudsApart(camera,W,H,kept){
   if(W*H<5e6||!(clouds.visible||mapClouds.visible||cloudShadow.visible))return false;
-  const w=Math.ceil(W/2), h=Math.ceil(H/2);
+  const q=state.playing&&W*H>1e7?3:2, w=Math.ceil(W/q), h=Math.ceil(H/q);      // drawn anew in every frame of playback, they were what filled the card (3.46)
   if(!_air2.rt||_air2.rt.width!==w||_air2.rt.height!==h){ if(_air2.rt)_air2.rt.dispose(); const t=_air2.rt=new THREE.WebGLRenderTarget(w,h,{depthBuffer:false,stencilBuffer:false}), x=t.texture; x.minFilter=x.magFilter=THREE.LinearFilter; x.generateMipmaps=false; x.colorSpace=THREE.NoColorSpace; _air2.key=''; }
   if(!_air2.q)_air2.q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,transparent:true,blending:THREE.CustomBlending,blendSrc:THREE.OneFactor,blendDst:THREE.OneMinusSrcAlphaFactor,uniforms:{tex:{value:null}},vertexShader:FLAT_VERT,
     fragmentShader:'precision highp float;uniform sampler2D tex;varying vec2 vUv;void main(){gl_FragColor=texture2D(tex,vUv);if(gl_FragColor.a<0.002)discard;}'}));
