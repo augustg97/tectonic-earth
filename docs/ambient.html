@@ -9161,7 +9161,7 @@ TVERT:`/* THE GROUND, PIECE BY PIECE (3.41). Every finished tile is laid straigh
    place its crust has now: one instance a tile, on a grid of 16 x 16. aRect is its window on the map, aK the share of
    its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__FWFRAG) say. */
 attribute vec4 aRect, aK; attribute float aLay;
-uniform sampler2D fwd, trc, trcO, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp, uPair, uLoose, uOver; uniform vec3 uCamP; uniform vec2 uTop;      // the finest level's height on the map, and how much of it the zoom shows (3.50)
+uniform sampler2D fwd, trc, trcO, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp, uPair, uLoose, uOver; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
 /* WHERE A PIECE CAME FROM, ASKED AT THE CORNERS (3.47). Each pixel used to follow the two motion maps back by itself, eight points of them
    and four turns of a sphere, in every layer of ground: on a large screen the dearest step of a frame in playback. Those maps have a point every
@@ -9247,7 +9247,7 @@ void main(){
       if(c.w>r&&(abs(c.x)>c.w+r*(1.0+projectionMatrix[0][0])||abs(c.y)>c.w+r*(1.0+projectionMatrix[1][1]))){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
     }
   }
-  vQ=uv; vRect=aRect; vK=aK*(aRect.w<uTop.x?uTop.y:1.0); vLay=aLay<0.0?-aLay-1.0:aLay; vP=uMov>0.5?fwdAt(q):mvDir(q); vec2 kp=uMov>0.5?keptAt(trc,vP):vec2(1.0); vKp=kp.x; vLo=kp.y;
+  vQ=uv; vRect=aRect; vK=aK; vLay=aLay<0.0?-aLay-1.0:aLay; vP=uMov>0.5?fwdAt(q):mvDir(q); vec2 kp=uMov>0.5?keptAt(trc,vP):vec2(1.0); vKp=kp.x; vLo=kp.y;
   if(uLoose>1.5) vKp=uOver>0.5&&aLay<0.0?keptAt(trcO,vP).x:0.0;      // ground from below: does the older one, lying over it, still hold here?
   if(uMov>0.5){
     vec2 cell=max(vec2(textureSize(trc,0)),uWarp>0.5?vec2(textureSize(dispA,0)):vec2(1.0))*aRect.zw/16.0; vec2 un=mvUv(vP);
@@ -9972,7 +9972,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20270101-346', FIELD_V='20270101-345', IMAGERY_V='20270101-345';
-const DATA_V='20270101-1603';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20270101-1546';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
