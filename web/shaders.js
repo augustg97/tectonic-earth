@@ -2036,7 +2036,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      abyss with distance from the break -- most of the way by ~25 km. */
   float zc=z;
   if(gShelfE>=0.0 && gShelfK<0.0){
-    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.w);
+    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.z);
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
@@ -3310,7 +3310,7 @@ void main(){
          "sea level". */
       /* On a reconstructed floor a tap fades out over its last 420 m (3.46): dropped at the waterline, each of the eight printed the
          coast once more 30 to 60 km out to sea, as the straight edge of a pale patch. */
-      float bwd=mix(0.5,420.0,uEpoch.w);
+      float bwd=mix(0.5,420.0,uEpoch.z);
       float m1=1.0-smoothstep(wl-bwd,wl,r1), m2=1.0-smoothstep(wl-bwd,wl,r2), m3=1.0-smoothstep(wl-bwd,wl,r3), m4=1.0-smoothstep(wl-bwd,wl,r4);
       float m5=1.0-smoothstep(wl-bwd,wl,r5), m6=1.0-smoothstep(wl-bwd,wl,r6), m7=1.0-smoothstep(wl-bwd,wl,r7), m8=1.0-smoothstep(wl-bwd,wl,r8);
       float msum=m1+m2+m3+m4+m5+m6+m7+m8;
