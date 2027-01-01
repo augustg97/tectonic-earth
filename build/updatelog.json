@@ -2,6 +2,53 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.46",
+   "date": "1 January 2027",
+   "title": "Down to the ground",
+   "summary": "You can zoom about three times closer, and storms now form, live and dissolve.",
+   "sections": [
+    {
+     "name": "Zoom",
+     "items": [
+      "The closest view now comes down to about 320 km above the ground.",
+      "Land is drawn about four times finer there, with real gullies, gravel fans, rock beds and tree cover at every age.",
+      "Clouds part as you come down, so the ground stays clear."
+     ]
+    },
+    {
+     "name": "Storms and clouds",
+     "items": [
+      "Hurricanes gather out of loose cloud, grow, drift with the winds and fall apart over land, cold water or with age.",
+      "They wind in the clouds around them, and keep turning while time moves.",
+      "Clouds seen up close no longer look combed."
+     ]
+    },
+    {
+     "name": "Time",
+     "items": [
+      "Land close up is clearer while time runs, most of all where plates move fast, as India did.",
+      "A jump in time while it runs no longer leaves the land blurred."
+     ]
+    },
+    {
+     "name": "Land and ice",
+     "items": [
+      "Lakes sit in their own shores, and the Great Lakes lost their pale rims.",
+      "The Nile has its green delta.",
+      "Snowball ice shows the direction it flows in.",
+      "The sea floor no longer has steps along the edges of some old plates.",
+      "Small lakes have bays and arms, and old seas lost some pale patches with straight edges."
+     ]
+    },
+    {
+     "name": "Interface",
+     "items": [
+      "The version number now stands under the title."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.45.1",
    "date": "1 January 2027",
    "title": "Smooth time, close in",

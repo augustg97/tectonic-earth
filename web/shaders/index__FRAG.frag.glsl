@@ -1897,7 +1897,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      abyss with distance from the break -- most of the way by ~25 km. */
   float zc=z;
   if(gShelfE>=0.0 && gShelfK<0.0){
-    float away=smoothstep(2.0,26.0,-gShelfK)*smoothstep(40.0,110.0,gWide);
+    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.w);
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
@@ -2320,19 +2320,47 @@ float coverAt(float a,float w){
    flat, has a few tarns in its high hollows, pans in its dry flats, and here and there a round one in a crater. One place in
    each 30 km of crust may hold a lake; whether it does comes from the climate and the ground. The answer is a depth on the
    lake maps' own scale (7 m is the shore), so one piece of code draws every lake. gSmL: that this is one, and its two numbers. */
+/* THE LAKE MAP, READ ONE WAY (3.46). The ground is cut round a lake by the same shore the lake is drawn with: read straight off the
+   10 km cells, the cutting stopped short of it, and a flat apron with ruled edges lay round every lake. */
+vec2 lakeWarp(vec3 sdir){
+    float lro=mix(0.22,1.0,smoothstep(0.36,0.66,vnoise3(sdir*34.0+5.0))), lrs=mix(0.35,1.0,clamp(uCoast.y/6.0,0.0,1.0));
+    vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.0
+             + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1*lro
+             + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
+    /* bays and points of 1 to 4 km: from close to, a small lake was a smooth egg (3.46) */
+    lw+=(vec2(vnoise3(sdir*1500.0+21.0),vnoise3(sdir*1500.0+55.0))-0.5)*uTexel*0.50 + (vec2(vnoise3(sdir*4100.0+9.0),vnoise3(sdir*4100.0+71.0))-0.5)*uTexel*0.22;
+    return lw;
+}
+float lakeField(vec2 uv, vec2 lw, float laN, out vec4 wtA, out vec4 wtB){
+    wtA=texture2D(waterA,wA(uv+lw)); wtB=texture2D(waterB,wB(uv+lw));
+    float wenc=mix(wtA.r,wtB.r,mixf);
+    /* Today's cells are full to their corners, and the shore stepped round them:
+       it is read as the mean of four half-turned taps, which cuts the corners off. */
+    if(laN>0.0 && mixf<0.5){
+      vec2 lt=uTexel; float w4=0.25*(texture2D(waterA,wA(uv+lw+lt*vec2(0.85,0.35))).r+texture2D(waterA,wA(uv+lw-lt*vec2(0.85,0.35))).r
+                                     +texture2D(waterA,wA(uv+lw+lt*vec2(-0.35,0.85))).r+texture2D(waterA,wA(uv+lw-lt*vec2(-0.35,0.85))).r);
+      wenc=mix(wenc,0.35*wenc+0.65*w4,laN);
+    }
+    float lakeDepth=wenc*wenc*LAKE_DMAX;
+    /* TO SCALE (3.36). Today's lakes were drawn on 10 km cells, and a cell that a
+       lake touches is all lake: 3 km too much on every side. Superior hid it,
+       Baikal was a fifth too big and Lough Derg three times its width. */
+    return max(lakeDepth-5.0*laN,0.0);
+}
 vec3 gSmL=vec3(0.0);
 float smallLakes(vec3 m, float T, float Rf, float zp){
   float hum=Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)), cold=smoothstep(9.0,-1.0,T)*smoothstep(-16.0,-9.0,T), dry=1.0-smoothstep(0.20,0.50,hum), flat_=1.0-smoothstep(0.05,0.16,gRugG);
-  float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0));
-  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold))+(1.0-flat_)*cold*0.30;
+  float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0)), nowS=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);      // today's warm plains have the lakes they have on the map, and no craters that are not there (3.46)
+  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold)*(1.0-0.85*nowS))+(1.0-flat_)*cold*0.30;
   if(dens<0.02||gErgP>0.04)return 0.0;
   const float C=26.0; vec3 p=m*6371.0/C, b=floor(p-0.5); float best=0.0;
   vec3 wv=(vec3(vnoise3(m*1300.0+3.0),vnoise3(m*1300.0+33.0),vnoise3(m*1300.0+63.0))-0.5)*3.4+(vec3(vnoise3(m*4100.0+3.0),vnoise3(m*4100.0+33.0),vnoise3(m*4100.0+63.0))-0.5)*1.1;
+  vec3 wv2=(vec3(vnoise3(m*620.0+11.0),vnoise3(m*620.0+41.0),vnoise3(m*620.0+71.0))-0.5)*8.5;      // arms and bays, for the larger ones: with the fine bends alone they were smooth eggs (3.46)
   for(int i=0;i<8;i++){
     vec3 id=b+vec3(mod(float(i),2.0),mod(floor(float(i)/2.0),2.0),floor(float(i)/4.0)), r=vec3(hash3(id+3.3),hash3(id+23.1),hash3(id+51.7));
     if(hash3(id+77.7)>dens)continue; vec3 c=(id+0.25+0.5*r)*C; float rc=length(c); if(abs(rc-6371.0)>0.62*C)continue; c*=6371.0/rc;
-    float h=hash3(id+101.3), crater=step(0.94,hash3(id+131.9))*step(cold,0.5), rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_)); if(rad<0.45*gPxKm)continue;
-    vec3 up=m, ax=normalize(cross(up,r-0.5)+1e-5), d=m*6371.0-c+wv*(1.0-crater)*min(1.0,rad/2.2); d-=up*dot(d,up); float al=dot(d,ax), st=mix(1.0+1.8*hash3(id+151.1),1.0,crater); d-=ax*al*(1.0-1.0/st);
+    float h=hash3(id+101.3), crater=step(0.94+0.1*nowS,hash3(id+131.9))*step(cold,0.5), rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_)); if(rad<0.45*gPxKm)continue;
+    vec3 up=m, ax=normalize(cross(up,r-0.5)+1e-5), d=m*6371.0-c+(wv*min(1.35,rad/2.2)+wv2*smoothstep(1.8,4.5,rad))*(1.0-crater); d-=up*dot(d,up); float al=dot(d,ax), st=mix(1.0+1.8*hash3(id+151.1),1.0,crater); d-=ax*al*(1.0-1.0/st);
     float q=(rad-length(d))*mix(5.0,14.0,max(crater,h))+7.0; if(q>best){best=q; if(q>4.0)gSmL=vec3(1.0,hash3(id+171.0),hash3(id+191.0));}
   }
   if(gCv>0.05) best-=clamp(cvS(gCv2.g,500.0)*0.10,-2.0,9.0)*step(0.1,best);       // it lies in the hollows
@@ -2383,13 +2411,18 @@ void main(){
     gMatOff=(dirFromUv(wA(uv))-dirFromUv(uv))*uMatOffK;
     // the seam: distance read smoothly from four nearest cells, the far slot from this one
     vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=fract(sp), sk=floor(sp)+0.5;
-    float sDst=mix(mix(texture2D(plateA,sk/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,0.0))/vec2(1024.0,512.0)).b, sf.x),
-                 mix(texture2D(plateA,(sk+vec2(0.0,1.0))/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,1.0))/vec2(1024.0,512.0)).b, sf.x), sf.y);
-    gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
+    vec2 pz=vec2(1024.0,512.0); vec4 p0=texture2D(plateA,sk/pz), p1=texture2D(plateA,(sk+vec2(1.0,0.0))/pz), p2=texture2D(plateA,(sk+vec2(0.0,1.0))/pz), p3=texture2D(plateA,(sk+vec2(1.0,1.0))/pz);
+    float sDst=mix(mix(p0.b,p1.b,sf.x),mix(p2.b,p3.b,sf.x),sf.y); gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
+    /* THE EDGE OF THE PLATES (3.46). Crust that belongs to no plate any more (slot 47) has no seam in the map, and its border ran as a
+       staircase of 39 km steps. How far each place is over to the other side is read from the four nearest cells. */
+    int sE=-1; { vec4 pr=floor(vec4(p0.r,p1.r,p2.r,p3.r)*255.0+0.5), pwt=vec4((1.0-sf.x)*(1.0-sf.y),sf.x*(1.0-sf.y),(1.0-sf.x)*sf.y,sf.x*sf.y), pd=step(0.5,abs(pr-float(slot)))*pwt; float over=dot(pd,vec4(1.0));
+      if(over>0.01&&(slot==47||max(max(pr.x*step(1e-4,pd.x),pr.y*step(1e-4,pd.y)),max(pr.z*step(1e-4,pd.z),pr.w*step(1e-4,pd.w)))>46.5)){ float wE=smoothstep(0.05,0.95,over); if(wE>gMatW){ gMatW=wE;
+        float best=max(max(pd.x,pd.y),max(pd.z,pd.w)); sE=int((pd.x>=best?pr.x:pd.y>=best?pr.y:pd.z>=best?pr.z:pr.w)+0.5); } } }
     if(gMatW>0.004){
       /* which plate lies across the seam changes along a raster line where three meet: that choice is read a little way off, a different way at each place (3.45) */
       vec3 sj=dirFromUv(uv); vec4 pj=texture2D(plateA,wA(uv)+(vec2(vnoise3(sj*120.0+2.0),vnoise3(sj*120.0+32.0))-0.5)*vec2(0.011,0.022)+(vec2(vnoise3(sj*420.0+2.0),vnoise3(sj*420.0+32.0))-0.5)*vec2(0.004,0.008));
       int s2=int(pj.r*255.0+0.5)==slot ? int(pj.g*255.0+0.5) : int(texture2D(plateA,wA(uv)).g*255.0+0.5);
+      if(sE>=0)s2=sE;
       vec4 q2=uPlateQ[clamp(s2,0,47)];
       vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
       gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
@@ -3136,18 +3169,18 @@ void main(){
          nothing submarine is in reach the smoothed depth stands in, so the
          estimate degrades to "this pixel's own neighbourhood" rather than to
          "sea level". */
-      float m1=step(r1,wl), m2=step(r2,wl), m3=step(r3,wl), m4=step(r4,wl);
-      float m5=step(r5,wl), m6=step(r6,wl), m7=step(r7,wl), m8=step(r8,wl);
+      /* On a reconstructed floor a tap fades out over its last 420 m (3.46): dropped at the waterline, each of the eight printed the
+         coast once more 30 to 60 km out to sea, as the straight edge of a pale patch. */
+      float bwd=mix(0.5,420.0,uEpoch.w);
+      float m1=1.0-smoothstep(wl-bwd,wl,r1), m2=1.0-smoothstep(wl-bwd,wl,r2), m3=1.0-smoothstep(wl-bwd,wl,r3), m4=1.0-smoothstep(wl-bwd,wl,r4);
+      float m5=1.0-smoothstep(wl-bwd,wl,r5), m6=1.0-smoothstep(wl-bwd,wl,r6), m7=1.0-smoothstep(wl-bwd,wl,r7), m8=1.0-smoothstep(wl-bwd,wl,r8);
       float msum=m1+m2+m3+m4+m5+m6+m7+m8;
       float zref=(gZSm>-9000.0)?gZSm:z;
-      float mAll=msum>0.5 ? (t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8)/msum
-                          : zref;
+      float mAll=(t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8+zref*0.02)/(msum+0.02);
       float q1=rwt(t1,mAll)*m1,q2=rwt(t2,mAll)*m2,q3=rwt(t3,mAll)*m3,q4=rwt(t4,mAll)*m4;
       float q5=rwt(t5,mAll)*m5,q6=rwt(t6,mAll)*m6,q7=rwt(t7,mAll)*m7,q8=rwt(t8,mAll)*m8;
       float qsum=q1+q2+q3+q4+q5+q6+q7+q8;
-      float regional=qsum>1e-4
-        ? (t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8)/qsum
-        : zref;
+      float regional=(t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8+zref*0.01)/(qsum+0.01);
       prom = z - regional;
       shelfHi = regional + 900.0;
       /* The wide gradient stays on the two CARDINAL pairs: a central difference
@@ -3620,7 +3653,8 @@ void main(){
       wv+=cw[c]*(vec2(vnoise3(mw*170.0+2.0)-0.5, vnoise3(mw*170.0+41.0)-0.5)*9.0+vec2(vnoise3(mw*430.0+7.0)-0.5, vnoise3(mw*430.0+61.0)-0.5)*4.5); }
     float z00=baseElev(uv), zc=baseElev(uv+wv*smoothstep(20.0,160.0,z00-wl)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0));
     if(uCarveIn<1.5||uCarveIn>2.2){
-      float wc=mix(texture2D(waterA,wA(uv)).r, texture2D(waterB,wB(uv)).r, mixf);
+      float wc=0.0; { vec2 tLk=3.0*uTexel; if(max(max(texture2D(waterA,wA(uv)).r,texture2D(waterB,wB(uv)).r),max(max(max(texture2D(waterA,wA(uv+tLk)).r,texture2D(waterA,wA(uv-tLk)).r),max(texture2D(waterA,wA(uv+vec2(tLk.x,-tLk.y))).r,texture2D(waterA,wA(uv-vec2(tLk.x,-tLk.y))).r)),max(max(texture2D(waterB,wB(uv+tLk)).r,texture2D(waterB,wB(uv-tLk)).r),max(texture2D(waterB,wB(uv+vec2(tLk.x,-tLk.y))).r,texture2D(waterB,wB(uv-vec2(tLk.x,-tLk.y))).r))))>0.02){
+        vec4 kLa,kLb; wc=sqrt(lakeField(uv,lakeWarp(sdir),1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0),kLa,kLb)/LAKE_DMAX); } }
       float hz=zc-wl;                                          // sea where the picture has sea
       if(wl<-100.0) hz=max(zc,0.0)+clamp((zc-wl)/-wl,0.0,1.0);     // a dry basin below the sea's level: heights stay the map's own, and its floor drains to its deepest place
       hz=z<wl?min(hz,-1.0):max(hz,0.5);
@@ -4945,7 +4979,8 @@ void main(){
        sticks on the ice. The satellite's pieces carry their own cracks. */
     float trop=1.0-smoothstep(5.0,16.0,al);
     // cryoconite ponds: small dark meltwater pools ON the surviving ice
-    float pond=smoothstep(0.78,0.86,vnoise3(sdir*1700.0+7.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-smoothstep(0.8,1.8,gPxKm))*0.30;
+    vec3 pdq=sdir+(vec3(vnoise3(sdir*700.0+3.0),vnoise3(sdir*700.0+13.0),vnoise3(sdir*700.0+23.0))-0.5)*0.0022;
+    float pond=smoothstep(0.715,0.755,0.58*vnoise3(pdq*1900.0+7.0)+0.30*vnoise3(pdq*5300.0+17.0)+0.12*vnoise3(pdq*13000.0+37.0))*smoothstep(0.54,0.68,fbm3(sdir*26.0+7.0))*trop*uSnowball*(1.0-smoothstep(0.5,1.3,gPxKm))*0.45;
     col=mix(col, vec3(0.175,0.420,0.510), clamp(pond,0.0,1.0)*0.80);
   }
 
@@ -6865,6 +6900,11 @@ void main(){
         col=mix(col, vec3(0.230,0.290,0.265), rcZ*rcI*0.85);
       }
     }
+    { /* The delta of the Nile (3.46): green from side to side from Cairo to the sea, where a belt along each arm left desert between them. */
+      vec2 nd=vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(31.18,30.02); float laD=1.0-clamp((uCoast.y-1.5)/3.0,0.0,1.0);
+      if(laD>0.0&&nd.y>-0.1&&nd.y<1.8&&abs(nd.x)<1.8){ float eg=0.10*(vnoise3(rm*300.0+3.0)-0.5)+0.05*(vnoise3(rm*1100.0+3.0)-0.5), in_=min(nd.x+0.03+0.70*nd.y,0.03+0.66*nd.y-nd.x)+eg, fld=0.6*vnoise3(rm*2600.0+19.0)+0.4*vnoise3(rm*700.0+47.0);
+        vec3 gd=mix(vec3(0.155,0.255,0.085),vec3(0.300,0.375,0.150),fld); gd=mix(gd,vec3(0.400,0.370,0.235),0.55*smoothstep(0.66,0.80,vnoise3(rm*1500.0+71.0)));
+        col=mix(col,gd*clamp(shade,0.70,1.20),0.90*laD*smoothstep(-0.02,0.05,in_)*smoothstep(0.02,0.10,nd.y+eg)); } }
     if(min(ra.x,rb.x)<28.0){
       /* Half widths to scale (3.36): 130 m across for the least drawn, 350 m for a
          Rhine, a kilometre for a Mississippi, 3 for an Amazon. They had stood at
@@ -6872,6 +6912,14 @@ void main(){
       vec2 hw=0.065*exp2(1.50*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
       float px=max(gPxKm,0.02), thin=(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd);   // it ends in its estuary, not across it
       vec2 dd=vec2(ra.x,rb.x), kf=vec2(1.0-mixf,mixf);
+      /* Close to, a river is no ribbon (3.46): it swells and narrows from reach to reach, its banks are ragged, and a great
+         one runs round wooded islands. */
+      float rvC=1.0-smoothstep(0.35,1.1,px), rvI=0.0;
+      if(rvC>0.0){
+        float r1=vnoise3(rm*640.0+91.0)-0.5, r2=vnoise3(rm*2300.0+67.0)-0.5, r3=vnoise3(rm*7100.0+29.0)-0.5;
+        dd=max(vec2(0.0),dd+rvC*hw*(1.15*r1+0.75*r2+0.40*r3));
+        vec2 rq=dd/max(hw,vec2(0.05)); rvI=rvC*dot(smoothstep(vec2(1.5),vec2(2.5),vec2(ra.y,rb.y))*(1.0-smoothstep(vec2(0.62),vec2(0.86),rq)),kf)*smoothstep(0.575,0.625,vnoise3(rm*1500.0+13.0)+0.16*r3+0.10*r2);
+      }
       vec2 fill=min(vec2(1.0), hw/px*mix(2.4,9.0,smoothstep(0.4,6.0,px)));
       float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
       float frag=vnoise3(rm*420.0+9.0);
@@ -6891,7 +6939,7 @@ void main(){
       sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
       col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
       vec2 bw_=0.05+0.45*hw; float bankK=dot(clamp((hw+bw_-dd)/max(0.1,px)+0.5,vec2(0.0),vec2(1.0))*min(vec2(1.0),2.0*bw_/px),kf)*(1.0-smoothstep(0.8,2.4,px));
-      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0)))*mix(1.0,mix(0.9,0.38,uVeg*(1.0-dryR)),rvC));      // under a forest the bars are few
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
          river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
@@ -6902,7 +6950,8 @@ void main(){
       float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
       float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
-      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
+      wat*=1.0+rvC*0.16*(vnoise3(rm*3100.0+53.0)-0.5);
+      col=mix(col, wat, clamp(water,0.0,1.0)*(1.0-0.92*rvI)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
     }
   }
 
@@ -6925,25 +6974,7 @@ void main(){
     /* Rough by stretches (3.33): a shore is ragged where rock meets it and
        runs smooth where sand does; one roughness all round read as torn
        paper. Today's outlines are surveyed and need little of any of it. */
-    float lro=mix(0.22,1.0,smoothstep(0.36,0.66,vnoise3(sdir*34.0+5.0))), lrs=mix(0.35,1.0,clamp(uCoast.y/6.0,0.0,1.0));
-    vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.0
-             + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1*lro
-             + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
-    vec4 wtA=texture2D(waterA,wA(uv+lw)), wtB=texture2D(waterB,wB(uv+lw));
-    float wenc=mix(wtA.r,wtB.r,mixf);
-    /* Today's cells are full to their corners, and the shore stepped round them:
-       it is read as the mean of four half-turned taps, which cuts the corners off. */
-    float laN=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);
-    if(laN>0.0 && mixf<0.5){
-      vec2 lt=uTexel; float w4=0.25*(texture2D(waterA,wA(uv+lw+lt*vec2(0.85,0.35))).r+texture2D(waterA,wA(uv+lw-lt*vec2(0.85,0.35))).r
-                                     +texture2D(waterA,wA(uv+lw+lt*vec2(-0.35,0.85))).r+texture2D(waterA,wA(uv+lw-lt*vec2(-0.35,0.85))).r);
-      wenc=mix(wenc,0.35*wenc+0.65*w4,laN);
-    }
-    float lakeDepth=wenc*wenc*LAKE_DMAX;
-    /* TO SCALE (3.36). Today's lakes were drawn on 10 km cells, and a cell that a
-       lake touches is all lake: 3 km too much on every side. Superior hid it,
-       Baikal was a fifth too big and Lough Derg three times its width. */
-    lakeDepth=max(lakeDepth-5.0*laN,0.0);
+    vec2 lw=lakeWarp(sdir); vec4 wtA, wtB; float laN=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0), lakeDepth=lakeField(uv,lw,laN,wtA,wtB);
     /* AND NO LAKE STANDS IN THE SURF (3.36). The lake maps of old ages, solved on
        10 km cells, hold hollows that lie across the shore, and those drew as a
        string of dark beads along it. Within ~20 km of the sea a hollow is the
@@ -7072,7 +7103,7 @@ void main(){
       lakeCol=mix(lakeCol, mix(jade,tan_,max(aridL,own)), silt*0.40);
       lakeCol*=1.0+(fbm3((mlk+swl*0.6)*38.0+17.0)-0.5)*mix(0.14,0.40,trophL);
       /* the pan a dry lake leaves: salt and pale mud from the shore in, as far as this lake has shrunk */
-      float panL=aridL*smoothstep(0.55,1.0,aridL)*smoothstep(0.38,0.75,own2+0.25*(1.0-sizeL))*(1.0-smoothstep(1.5,9.0*own2+2.0,dEff+3.0*(fbm3(mlk*620.0+4.0)-0.5)));
+      float panL=(1.0-sizeL*(0.4+0.6*laN))*smoothstep(4.0,11.0,T)*aridL*smoothstep(0.55,1.0,aridL)*smoothstep(0.38,0.75,own2+0.25*(1.0-sizeL))*(1.0-smoothstep(1.5,9.0*own2+2.0,dEff+3.0*(fbm3(mlk*620.0+4.0)-0.5)));
       lakeCol=mix(lakeCol, mix(vec3(0.760,0.735,0.680),vec3(0.640,0.590,0.500),fbm3(mlk*240.0+8.0)), panL*0.92);
       // flat water surface: drop the land hillshade, add a low sun sheen
       vec3 Lsl=normalize(vec3(-0.55,0.55,0.63));
