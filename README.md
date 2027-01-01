@@ -1067,6 +1067,20 @@ Fourth of five releases from the list toward Google Earth (items 8, 10 and 12), 
 
 **Coasts.** A hard coast that the sea has drowned has a crowd of islets before it. Old shelves vary in width as today's do. Where three plates meet, the choice of the far plate is read a little way off, which took the last square steps out of the sea floor. No two volcanoes are alike: each has its own age, stretch and collapsed side.
 
+### 5.42 Smooth time, close in (3.45.1, 2027-01-01)
+
+August: "we still have significant stuttering and flickering when moving across the timeline, when zoomed in". Filmed frame by frame and timed in a Chrome window on the Mac Studio; Astra read the playback path beside it.
+
+**An even clock** (`loop()`). Time stood still at a keyframe until the next pair's files were there, then went on by the whole of a slow frame, up to 1.5 Myr at once: 57.00 to 56.87 Ma in 3.3 s, then 55.37 in one frame. It now looks two pairs ahead and brakes before an edge whose files are missing (`loop._v`), picks up speed again after, and counts a frame slower than its neighbours as one of them (`loop._fm`).
+
+**Whole ground, less often** (`pumpRoll()`). Playback made new ground for every keyframe, a dissolve every 1.7 s at 3 Myr/s, a level or two coarser than at rest and shown tile by tile. New ground now comes every 10 Myr or more (`ROLL_MYR`), as fine as at rest, is held until it is whole, dissolves in over 1.1 s, and the next begins only after that. The first one after Play is meant for an age the clock will not have passed, two grounds are at most 15 Myr apart at 3 Myr/s, and a ground keeps the level it was begun at.
+
+**What hides what** (`_oldRefs()`). Ground made for an age still ahead has gaps where its shore or its folds have yet to come, and the older ground that filled them was dropped when the new was done. Newer ground hides older once the clock has reached it, or where both lie on one side of it.
+
+**How far ground has kept its shape** (`keptAt()`, `index__TVERT`). Ground that has been crushed or drawn out since it was made is taken away. The test looked from four points round a corner back to the keyframe ahead, all four by the way of the middle one, so the crushing of a whole interval counted from its first moment: over India nearly the whole picture went soft in one frame at 45.0 Ma and stayed so to 30 Ma. Each point goes its own way now.
+
+**Steps.** `jumpTo()` bound the new age's maps before the ground on screen had noted where its crust was, so that ground fell back on plate turns; `ageStep()` goes first. And see trap 7.148.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2245,6 +2259,18 @@ Relief from the 10 km map, used as a hard gate for sand, cut a block with straig
 never made, and still kept its page, since wanted tiles are not let go. After some zooms (1.20 to 1.16 over 12 E 40 N) no
 page was free and the globe never came to rest; with a small stack the view itself could stay unfinished. A tile is marked
 only when it is on the list. Found by reading the code from outside (Astra, 3.45); pictures never showed it.
+
+### 7.148 Waiting for something nobody asks for
+
+The small maps of an age are copied into one stack and their own pictures may then be let go. `coreResident()` still
+looked for the ice map's own picture, and while a neighbour stood in nobody sent for it, since its file had been settled long
+ago. So a step back to an age seen before stood on a still for the six seconds of `CORE_PATIENCE`, and playback braked at such
+edges. A test on a fresh page never meets it, because nothing has been let go yet. A wait has to name what it waits for and
+ask for it itself; `_inStack()` counts a map that lives on in its stack as here.
+
+### 7.149 `map` on an array
+
+A sparse list with its own `map` property stops being an array that anyone can `.map()`. The lattice's store is `.lazy`.
 
 ## 8. Sources
 

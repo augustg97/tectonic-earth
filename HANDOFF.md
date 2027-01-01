@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (one planet before and after loading, real deserts, woods with edges 3.45; rocks, deserts and volcanoes 3.44; mountains with a grain, river country and flat land 3.43; no bare squares 3.42.2; smooth again 3.42.1; measured colour, a real sea floor and lakes of many kinds 3.42; full detail on every Mac 3.41.1; crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (smooth time close in 3.45.1; one planet before and after loading, real deserts, woods with edges 3.45; rocks, deserts and volcanoes 3.44; mountains with a grain, river country and flat land 3.43; no bare squares 3.42.2; smooth again 3.42.1; measured colour, a real sea floor and lakes of many kinds 3.42; full detail on every Mac 3.41.1; crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -17,11 +17,20 @@ Paste this whole file as the first message of a new session.
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.144-7.146 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.148-7.149 are 3.45.1's, 7.144-7.147 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: one planet before and after loading (3.45, 2027-01-01)
+## The latest round: smooth time, close in (3.45.1, 2027-01-01)
+
+README §5.42, traps 7.148-7.149. Code only (`web/app.js`, `index__TVERT`): no field or sheet changed. Next is 3.46, a closer zoom (about 100 m a cell).
+
+- The lattice of tile places is made on demand from level 5 on (`latAt()`), ready for levels 6 and 7. `PYR_TOP` 7 and `ZOOM_IN` 1.05 worked as a trial.
+- Test steps in age on a page that has been used for a while. A fresh page has let nothing go and hides faults of waiting.
+- Open: between 50 and 45 Ma the closing sea beside India is drawn in two places that fade into each other, because the two maps put it some 200 km apart.
+- Single long frames in a hidden browser pane are not the page's. Time playback in a Chrome of its own, old and new build in turn.
+
+## The round before: one planet before and after loading (3.45, 2027-01-01)
 
 README §5.41, traps 7.144-7.146. Fourth of the five releases of the list (items 8, 10, 12). Next is 3.46, a closer zoom (about 100 m a cell).
 
@@ -30,7 +39,7 @@ README §5.41, traps 7.144-7.146. Fourth of the five releases of the list (items
 - The order for a rebuilt `_r`: `warm_rain.py`, `record_rain.py`, `river_field.py`, `rock_map.py`.
 - Open: a jump to a far-off age at close range still takes 2 to 4 s to sharpen. The ages next to the one on screen are not made in advance. Not tried on the M5 Max.
 
-## The round before: rocks, deserts and volcanoes (3.44, 2026-12-31)
+## Two rounds before: rocks, deserts and volcanoes (3.44, 2026-12-31)
 
 README §5.40, traps 7.140-7.142. Third of the five releases of the list (items 5, 7, 11). Next is 3.45: plants, coasts and new world sheets (items 8, 10, 12), then 3.46, a closer zoom.
 
