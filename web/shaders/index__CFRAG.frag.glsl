@@ -59,9 +59,8 @@ float fh(vec3 p){p=fract(p*0.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*
 float fn3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
   return mix(mix(mix(fh(i),fh(i+vec3(1,0,0)),f.x),mix(fh(i+vec3(0,1,0)),fh(i+vec3(1,1,0)),f.x),f.y),
              mix(mix(fh(i+vec3(0,0,1)),fh(i+vec3(1,0,1)),f.x),mix(fh(i+vec3(0,1,1)),fh(i+vec3(1,1,1)),f.x),f.y),f.z);}
-float cloudFine(vec2 q){
+float cloudFineP(vec3 p){
   if(gPx>4.5||uCloudFine<=0.0)return 0.0;
-  vec3 p=sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0;
   p+=(vec3(fn3(p/41.0),fn3(p/41.0+17.0),fn3(p/41.0+31.0))-0.5)*26.0;
   float s=0.0,a=0.42,L=27.0;
   for(int i=0;i<5;i++){
@@ -71,8 +70,11 @@ float cloudFine(vec2 q){
   }
   return s*uCloudFine*smoothstep(4.5,1.6,gPx);
 }
+float cloudFine(vec2 q){ return cloudFineP(sphere((q.x-0.5)*2.0*PI,(q.y-0.5)*PI)*6371.0+9000.0); }
+float gFine=0.0;                       // the sky's own, once a pixel: fineSky() below
 /* The observed density with that wear on it: most at the edge, little in a solid sheet or a clear sky. */
-float worn(float raw,vec2 q){ return clamp(raw+cloudFine(q)*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
+float wearOn(float raw,float fine){ return clamp(raw+fine*0.62*smoothstep(0.02,0.30,raw)*(1.0-0.55*smoothstep(0.55,0.95,raw)),0.0,1.0); }
+float worn(float raw,vec2 q){ return wearOn(raw,cloudFine(q)); }
 vec2 satelliteWeather(float lon,float lat,float gain,float lo0){
   // One unbroken observed cloud field preserves real fronts, spirals and
   // clear slots. Only bounded residual flow deforms it; strain cannot grow.
@@ -164,7 +166,7 @@ vec2 capSky(vec3 p,float s,float key){
   vec3 o=normalize(C*(s*p.y)+U*p.x+V*(s*p.z));
   vec2 q=vec2(atan(o.z,o.x)/(2.0*PI)+0.5,asin(clamp(o.y,-1.0,1.0))/PI+0.5);
   float lod=max(0.0,log2(max(gPx,0.01)*0.75/9.8));
-  return vec2(worn(textureLod(uCloudDetail,q,lod).r,q),textureLod(uCloudDetail,q,lod+2.0).r);
+  return vec2(wearOn(textureLod(uCloudDetail,q,lod).r,gFine),textureLod(uCloudDetail,q,lod+2.0).r);
 }
 /* CLOUD CARRIED BY THAT WIND, RENEWED AS IT GOES (3.17). A field advected
    without end stretches into threads, so the satellite structure is carried
@@ -205,16 +207,46 @@ vec2 renewalAt(float t,float ph,int i){
 float renewalPhase(float lon,float lat){
   return 0.45*wnoise(sphere(lon,lat)*1.3+vec3(19.0,2.0,7.0)).w;
 }
+/* The storms now alive: see storms() below. */
+const int NST=6;
+uniform vec4 uStA[NST],uStB[NST],uStC[NST];
+void stormAxes(vec3 C,out vec3 e,out vec3 n){ e=normalize(vec3(-C.z,0.0,C.x)); n=cross(e,C); if(n.y<0.0)n=-n; }
+/* The sky round a storm turns with it: a point of the cloud field that has drifted for so many seconds came from here. */
+vec2 stormWind(float lon,float lat,float age){
+  vec3 p=sphere(lon,lat); bool hit=false;
+  for(int k=0;k<NST;k++){
+    vec4 A=uStA[k],B=uStB[k]; float cd=dot(p,A.xyz); if(B.y<0.01||cd<0.5)continue;
+    float r=acos(min(cd,1.0))/A.w; if(r>2.6)continue;
+    float f=1.0-smoothstep(1.2,2.6,r), a=B.w*0.030*smoothstep(0.0,0.5,B.y)*f/(1.0+1.9*r*r)*age, c=cos(a), s=sin(a);
+    vec3 e,n; stormAxes(A.xyz,e,n); float x=dot(p,e), y=dot(p,n);
+    p=normalize(A.xyz*cd+e*(c*x+s*y)+n*(c*y-s*x)); hit=true;
+  }
+  if(!hit)return vec2(lon,lat);
+  float dl=atan(p.z,p.x)-lon; dl-=2.0*PI*floor(dl/(2.0*PI)+0.5); return vec2(lon+dl,asin(clamp(p.y,-1.0,1.0)));      // kept unwrapped, for the mip level
+}
+/* THE WEAR HAS A SHORTER LIFE THAN THE CLOUD (3.46). It was laid on the piece of sky it belonged to for as long as that
+   lasted, a minute of the weather clock, and the winds drew it out the whole time: up close every sheet of cloud was brushed
+   hair. It rides the wind for twelve seconds now, before the wind has pulled it out of shape, and two of them change over. */
+void fineSky(float lon,float lat,float t,vec2 W){
+  if(gPx>4.5||uCloudFine<=0.0){gFine=0.0;return;}
+  float s=0.0,n=0.0,cl=max(cos(lat),0.2);
+  for(int j=0;j<2;j++){
+    float u=t/12.0+0.5*float(j),c=floor(u),a=(u-c)*12.0,w=1.0-abs(2.0*(u-c)-1.0);
+    vec2 sw=stormWind(lon,lat,a);
+    s+=w*cloudFineP(sphere(sw.x-W.x*a/cl,sw.y-W.y*a)*6371.0+9000.0+vec3(whash(c*2.0+float(j)),whash(c*3.1+float(j)+4.0),whash(c*1.7+float(j)+8.0))*900.0); n+=w*w;
+  }
+  gFine=s/sqrt(max(n,0.25));
+}
 vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
   float cap=smoothstep(1.08,1.24,abs(lat)+0.05*(wnoise(sphere(lon,lat)*3.0+vec3(2.0,8.0,5.0)).w-0.5)), pole=lat<0.0?-1.0:1.0;
   vec3 P=sphere(lon,lat), blow=vec3(-sin(lon),0.0,cos(lon))*W.x+vec3(-sin(lat)*cos(lon),cos(lat),-sin(lat)*sin(lon))*W.y;
-  lat=bandLat(lat);
-  float cl=max(cos(lat),0.2);
+  float lon0=lon,lat0=lat;
   float dU=0.0,hU=0.0;
   for(int i=0;i<2;i++){
     vec2 r=renewalAt(t,ph,i);
+    vec2 sw=stormWind(lon0,lat0,r.x*T); lon=sw.x; lat=bandLat(sw.y); float cl=max(cos(lat),0.2);
     float w=1.0-abs(2.0*r.x-1.0);
     float oLon=whash(r.y*1.13+3.7)*6.2831853+sin(uEra*0.003)*0.9;
     float oLat=(whash(r.y*2.71+9.1)-0.5)*0.10;
@@ -225,7 +257,7 @@ vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
     vec2 q=vec2(sLon/(2.0*PI)+0.5,sLat/PI+0.5);
     float lo=min(lo0+(1.0-w)*0.45,0.90), grow=smoothstep(0.0,0.22,w);
     if(cap<0.999){
-      float raw=worn(texture2D(uCloudDetail,q).r,q);
+      float raw=wearOn(texture2D(uCloudDetail,q).r,gFine);
       float broad=texture2D(uCloudDetail,q,2.0).r;
       raw*=1.0+gLift*(0.4+broad);
       float d=smoothstep(min(lo+0.55*cap,0.95),0.98,raw)*grow*smoothstep(0.0,0.2,1.0-cap);
@@ -277,7 +309,7 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0,float thin){
       float f=fract(x/14.0+0.5*float(j));
       float tw=1.0-abs(2.0*f-1.0);            // this copy's share of its tile
       vec2 q=vec2((c-16.0+14.0*f)/360.0+0.5,sLat/180.0+0.5);
-      float raw=worn(texture2D(uCloudDetail,q).r,q);
+      float raw=wearOn(texture2D(uCloudDetail,q).r,gFine);
       float broad=texture2D(uCloudDetail,q,2.0).r;
       // a deck persists, so its phases erode half as deep as the weather's;
       // the tile only gently, or two half-eroded copies of a thin deck would
@@ -315,60 +347,54 @@ vec2 deckField(float lon,float lat,float t,vec2 W,float lo0,float thin){
 uniform sampler2D uStorms;
 uniform vec4 uStormP[16];
 uniform vec2 uStormN;    // x storms in the atlas (0 until it has loaded), y fade in
-/* whash takes the sine of a number in the hundreds, whose last bits the
-   graphics card rounds as it likes: two machines would hold different storms.
-   This one is plain arithmetic on a small number and agrees everywhere. */
-float shash(float n){float p=fract(n*0.1031);p*=p+33.33;p*=p+p;return fract(p);}
-vec3 storms(vec3 p,float px,float t){
-  vec3 o=vec3(0.0);
-  float chance=mix(0.45,0.80,gHot)*(1.0-0.7*gIcy)*(1.0-uSnowball);
-  if(uStormN.x<0.5||chance<0.02||abs(p.y)>mix(0.86,0.97,gHot))return o;
-  float spin=sqrt(clamp(1.0-0.208*uEra/1000.0,0.78,1.06));
-  for(int k=0;k<5;k++){
-    float fk=float(k), s=t/130.0+fk*0.217+uEra*0.021, c=floor(s), life=s-c, id=c*5.0+fk;
-    if(shash(id*1.37+2.1)>chance)continue;
-    float hs=shash(id*2.9+5.3)<0.62?1.0:-1.0;
-    float la=hs*radians(9.0+9.0*shash(id*4.1+1.7)+(5.0+11.0*shash(id*2.3+8.8)+26.0*gHot*shash(id*6.1+2.6)-4.0*gIcy)*life*life);
-    float lo=6.2831853*shash(id*3.3+0.4)-0.42*life+(0.12+0.20*shash(id*7.7+2.9))*life*life;
-    vec3 C=sphere(lo,la);
-    float cd=dot(p,C);
-    if(cd<0.925)continue;
-    int cell=int(mod(id*5.0+0.5,uStormN.x));
-    vec4 P=uStormP[cell];
-    vec2 q=vec2(lo/(2.0*PI)+0.5,la/PI+0.5);
-    /* the sea it has crossed and has yet to cross, out to 50 degrees either way */
-    float room=0.25*(4.0-deckLand(q+vec2(0.07,0.0))-deckLand(q+vec2(0.14,0.0))-deckLand(q-vec2(0.07,0.0))-deckLand(q-vec2(0.14,0.0)));
-    float bell=shash(id*5.7+3.0)+shash(id*7.9+1.1)+shash(id*3.7+9.4)-1.5;      // about normal, spread 0.5
-    float big=exp(0.80*bell-0.12)*mix(0.80,1.22,smoothstep(0.30,1.0,room))*spin;
-    big*=(1.0+0.75*smoothstep(0.24,0.80,abs(sin(la)))*mix(0.55,1.0,gHot))*mix(0.85,1.0,gHot);
-    float E=clamp(P.x*big*mix(0.62,1.08,smoothstep(0.0,0.75,life)),0.030,mix(0.235,0.385,gHot));     // the widest on record, Tip in 1979, was 2,200 km across
-    vec3 e=vec3(-sin(lo),0.0,cos(lo)), n=cross(e,C);
-    if(n.y<0.0)n=-n;
-    vec2 d=vec2(dot(p,e),dot(p,n))/E;
-    float r=length(d);
-    if(r>1.0)continue;
-    float sea=(1.0-deckLand(q))*(1.0-deckLand(q+vec2(0.011,0.0)))*(1.0-deckLand(q-vec2(0.011,0.0)));
-    float str=sea*smoothstep(0.0,0.28,life)*(1.0-smoothstep(0.72,1.0,life))*uStormN.y;
-    if(str<0.02)continue;
-    // its own outline: a slow bend of the whole storm, and a stretch along one axis
-    vec4 nb=wnoise(vec3(d*1.6,id*3.7)), nf=wnoise(vec3(d*6.0,id*1.9+4.0));
-    d+=0.055*(vec2(nb.w,nb.x*0.35)-vec2(0.5,0.0))*smoothstep(0.10,0.6,r);
-    float ax=3.14159*shash(id*6.7+1.3), st=1.0+0.34*(shash(id*8.3+4.1)-0.5)+0.10*life;
-    vec2 u=vec2(cos(ax),sin(ax)); d=u*dot(d,u)/st+vec2(-u.y,u.x)*dot(d,vec2(-u.y,u.x))*st;
-    // north of the equator a storm turns against the clock; the heart leads the rim
-    float an=6.2831853*shash(id*9.1+6.2)+hs*(2.2*life+0.9*(life-0.5)*exp(-3.5*r));
-    d=vec2(cos(an)*d.x+sin(an)*d.y,-sin(an)*d.x+cos(an)*d.y);
-    if(hs*P.y<0.0)d.x=-d.x;
-    if(max(abs(d.x),abs(d.y))>0.985)continue;
-    vec2 cxy=vec2(mod(float(cell),4.0),3.0-floor(float(cell)*0.25+0.001));
-    vec4 tx=textureLod(uStorms,(cxy+0.5+0.5*d)*0.25,max(0.0,log2(px/E*256.0)));
-    float fray=0.6*nb.w+0.4*nf.w;
-    float edge=1.0-smoothstep(0.58,0.96,r+0.42*(fray-0.5));
-    float gone=(1.0-str)*0.85;                         // a weak storm keeps only its thickest cloud
-    float den=tx.r*smoothstep(gone-0.10,gone+0.22,tx.r+0.30*(fray-0.5)*step(0.01,gone))*edge;
-    o.x=1.0-(1.0-o.x)*(1.0-den);
-    o.y=max(o.y,tx.g*edge*mix(0.5,1.0,str));
-    o.z=max(o.z,edge*smoothstep(0.05,0.55,str));
+/* A LIFE OF ITS OWN (3.46). Until now a storm was worked out afresh in every pixel from the clock and the age: a step of the
+   timeline put another storm in its place, a turn of the climate or a piece of land under it took it away between two
+   frames, and it stood on the sky as a disc that hid the clouds behind it. The page now keeps the storms (stormStep in
+   app.js): each is born over warm deep water, drifts with the wind of its latitude, grows and weakens by degrees and is
+   let go only when nothing of it is left. Here it is drawn into the sky it came from: it begins as a thickening of the
+   clouds that are there, winds them about itself out to two and a half times its width, and as it dies its bands thin
+   out and leave the ordinary clouds behind.
+   uStA: where, as a unit vector, and the half width in radians. uStB: its cell, strength 0 to 1, the angle it has turned
+   through, the sense of turn. uStC: its number, age in weather seconds, the lie and the amount of its stretch. */
+/* Returns density, tops, the share of the ordinary sky it takes over, and how far it thickens the clouds around it. */
+vec4 storms(vec3 p,float px,float t){
+  vec4 o=vec4(0.0); if(uStormN.x<0.5)return o;
+  for(int k=0;k<NST;k++){
+    vec4 A=uStA[k],B=uStB[k],Z=uStC[k]; float str=B.y*uStormN.y, cd=dot(p,A.xyz); if(str<0.004||cd<0.80)continue;
+    float E=A.w, hs=B.w, id=Z.x; vec3 e,n; stormAxes(A.xyz,e,n); vec2 d=vec2(dot(p,e),dot(p,n))/E; float r0=length(d); if(r0>1.9)continue;
+    // its own outline: a slow bend of the whole storm that shifts as it lives, and a stretch along one axis
+    vec4 nb=wnoise(vec3(d*1.6,id*3.7+Z.y*0.02)), nf=wnoise(vec3(d*6.0,id*1.9+Z.y*0.05)); float fray=0.6*nb.w+0.4*nf.w;
+    /* the cloud it is made of and leaves behind: thickest while it is weak, a ragged mass about its heart */
+    float young=smoothstep(0.0,0.22,str)*(1.0-0.55*smoothstep(0.45,0.95,str));
+    o.w=max(o.w,young*(1.0-smoothstep(0.35,1.45,r0+0.9*(fray-0.5))));
+    if(r0>1.15)continue;
+    d+=0.055*(vec2(nb.w,nb.x*0.35)-vec2(0.5,0.0))*smoothstep(0.10,0.6,r0);
+    vec2 u=vec2(cos(Z.z),sin(Z.z)); d=u*dot(d,u)/Z.w+vec2(-u.y,u.x)*dot(d,vec2(-u.y,u.x))*Z.w;
+    float r=length(d), cell=B.x; vec2 cxy=vec2(mod(cell,4.0),3.0-floor(cell*0.25+0.001)), tx=vec2(0.0); float tw=0.0;
+    /* the heart leads the rim, so the bands wind in toward it; each winding lasts 26 seconds and the next takes over from it */
+    for(int i=0;i<2;i++){
+      float f=fract(Z.y/26.0+0.5*float(i)), w=1.0-abs(2.0*f-1.0); if(w<0.01)continue; w=w*w*(3.0-2.0*w);
+      float an=B.z+hs*(f-0.5)*1.05*exp(-2.6*r), c=cos(an), s=sin(an); vec2 g=vec2(c*d.x+s*d.y,-s*d.x+c*d.y);
+      if(hs*uStormP[int(cell+0.5)].y<0.0)g.x=-g.x;
+      float in1=1.0-smoothstep(0.90,0.985,max(abs(g.x),abs(g.y)));
+      tx+=w*in1*textureLod(uStorms,(cxy+0.5+0.5*clamp(g,-0.985,0.985))*0.25,max(0.0,log2(px/E*256.0))).rg; tw+=w;
+    }
+    tx/=max(tw,0.001);
+    vec2 q=vec2(0.5+(d.x*E+id*0.37)/(2.0*PI),0.5+d.y*E/PI);
+    float raw=worn(tx.x,q);
+    /* FORM AND DISSOLVE. Toward the rim, and while it is weak, only its thicker cloud is left: nothing of it ends in a line. */
+    float rim=0.66*smoothstep(0.46,1.10,r+0.45*(fray-0.5)), gone=1.25*(1.0-smoothstep(0.15,0.85,str))+rim;
+    float den=raw*smoothstep(gone-0.16,gone+0.20,raw+0.34*(fray-0.5)*smoothstep(0.02,0.3,gone));
+    /* A weak one has no eye and no clean spiral. It is one of the three loose storms of the atlas: heaps of cloud about a
+       middle that is hardly there. The spiral grows through them, and they are what is left when it goes. */
+    float loose=smoothstep(0.0,0.34,str)*(1.0-smoothstep(0.50,0.90,str));
+    if(loose>0.01){
+      float lc=mod(id,3.0), cl=lc<0.5?1.0:lc<1.5?9.0:12.0, an=id*2.1+0.6*B.z, c=cos(an), s=sin(an); vec2 g=vec2(c*d.x+s*d.y,-s*d.x+c*d.y)*0.92; if(hs*uStormP[int(cl+0.5)].y<0.0)g.x=-g.x;
+      float h=worn(textureLod(uStorms,(vec2(mod(cl,4.0),3.0-floor(cl*0.25+0.001))+0.5+0.5*clamp(g,-0.985,0.985))*0.25,max(0.0,log2(px/E*256.0))).r,q+0.13), g0=0.16+(1.0-loose)*0.80+0.9*smoothstep(0.22,0.90,r+0.9*(fray-0.5));
+      h*=smoothstep(g0-0.16,g0+0.20,h+0.40*(fray-0.5)); den=1.0-(1.0-den)*(1.0-h);
+    }
+    o.x=1.0-(1.0-o.x)*(1.0-den); o.y=max(o.y,tx.y*smoothstep(0.0,0.25,den)*mix(0.5,1.0,str));
+    o.z=max(o.z,smoothstep(0.30,0.80,str)*(1.0-smoothstep(0.30,0.88,r+0.5*(fray-0.5))));
   }
   return o;
 }
@@ -463,7 +489,9 @@ void main(){
   }
   vec3 sp=sphere(lon,lat);
   gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
-  vec3 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec3(0.0);
+  fineSky(lon,lat,t,W);
+  vec4 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec4(0.0);
+  lo0-=0.16*cy.w; gain*=1.0+0.45*cy.w; gLift+=0.55*cy.w;
   vec2 cloud;
   if(uWind.x<=0.0){
     if(uCloudDetailBlend>=1.0)cloud=satelliteWeather(lon,lat,gain,lo0);
@@ -478,7 +506,7 @@ void main(){
       if(uCloudDetailBlend>0.001)cloud=mix(cloud,flowWeather(lon,lat,t,gain,lo0,W),uCloudDetailBlend);
     }
   }
-  // a storm owns its sky: the borrowed weather gives way to it, then the two join
+  // the heart of a grown storm owns its sky; farther out its bands and the clouds it has wound about itself lie together
   cloud.x=cloud.x*(1.0-0.92*cy.z)+4.6*pow(cy.x,1.2); cloud.y=max(cloud.y*(1.0-0.92*cy.z),cy.y);
   /* The deck's latitudes, ragged: it breaks into trade cumulus along an
      irregular edge, never along a parallel (a clean band edge read as a ruled
@@ -513,7 +541,7 @@ void main(){
          thick, as a real deck owns its sky; a passing front still shows. Its
          threshold keeps the deck's own clear-sky rule only: the subtropical
          high that clears the sky around it is what holds the deck down. */
-      float body=smoothstep(0.0,0.45,sc);
+      float body=smoothstep(0.0,0.45,sc)*(1.0-cy.z);
       vec2 D=deckField(lon,lat,t,W,0.025+(1.0-syn)*0.10,(1.0-smoothstep(0.05,0.75,sc))*0.55);
       cloud.x=cloud.x*(1.0-0.5*body)+uWind.w*body*2.8*pow(D.x,1.25)*mix(0.85,1.15,syn);
       cloud.y=mix(cloud.y,max(cloud.y,D.y),body);
