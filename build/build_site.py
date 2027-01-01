@@ -155,7 +155,7 @@ DATA_FILES = ("index.html", "ambient.html", "three.min.js", "timeline.json", "bo
               "plates_time.json", "plates.json", "hotspots.json", "labels.json",
               "eras.json", "life.json", "art.json", "photos.json", "updatelog.json",
               # per-keyframe plate rotations for the material-coordinate texture (H2)
-              "platerot.json", "platetrack.json", "slots.bin", "deepsea.bin", "icefront.webp", "icefront.json",
+              "platerot.json", "platetrack.json", "slots.bin", "icefront.webp", "icefront.json",
               # screenshots for the in-app About one-pager overlay
               "about-globe.jpg", "about-map.jpg", "about-pangaea.jpg", "about-hydro.jpg",
               # the orogen atlas (WP-10 B2): app.js fetches it at boot and enables the
