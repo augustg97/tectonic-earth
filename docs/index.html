@@ -11823,7 +11823,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0346';
+const DATA_V='20270101-0348';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -15903,7 +15903,7 @@ function _pyrHolds(t,A){
   if(!A||A.up)return false; if(A.k>=0)return false; if(A.cover)return _latOf(t).bv===true; return t.L>(A.lvS||0);      // ground made in playback shows at once, under the older (3.45.1)
 }
 function _pyrRaise(A,now){
-  if(!A||A.k>=0||A.up)return; A.cover=_refs.some(r=>r.w>0.85); let lv=A.lvS||0, up=_pyr.left===0;
+  if(!A||A.k>=0||A.up)return; A.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); let lv=A.lvS||0, up=_pyr.left===0;
   if(now-A.born>(_pyr.slow?2500:7000))up=true;                                        // a slow machine shows what it has
   else if(!up&&!A.cover){ let m=99; for(const q of _pyr.want)if(q.nd===_pyr.stamp&&q.L<m){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)m=q.L; } lv=Math.max(lv,m-1); }
   if(!up&&lv===(A.lvS||0))return;
@@ -15992,7 +15992,7 @@ function _gsInit(){
   _gs.depth=new THREE.Mesh(globe.geometry,new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,colorWrite:false,uniforms:{elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uMapProj:U.uMapProj,uWarp:U.uWarp},vertexShader:VERT,
     fragmentShader:'layout(location=0) out highp vec4 a;layout(location=1) out highp vec4 b;void main(){a=b=vec4(0.0);}'}));
   _gs.depth.frustumCulled=false; _gs.depth.matrixAutoUpdate=false; _gs.depth.renderOrder=-1; _gs.scene.add(_gs.depth);
-  for(let i=0;i<9;i++){
+  for(let i=0;i<12;i++){
     const G=new THREE.InstancedBufferGeometry(), P=new THREE.PlaneGeometry(1,1,16,16), A=(n,k)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(_stack.cap*k),k); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n,a); return a;};
     G.setIndex(P.index); G.setAttribute('position',P.attributes.position); G.setAttribute('uv',P.attributes.uv); const a=[A('aRect',4),A('aK',4),A('aLay',1)]; G.instanceCount=0;
     const m=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthWrite:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
@@ -16052,7 +16052,7 @@ function _tileOver(r,N,Lv){                   // the tiles of r that no ground o
     if(all)out.add(t); }
   return out;
 }
-function _refW(r){ return r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(60,140,Math.abs(r.age-state.age))))*(state.playing&&r.T&&r.T.rough?1-_sm(8,16,Math.abs(r.age-state.age)):1); }      // a frozen sea's cracks are not the open sea's, and after a long jump today's Great Lakes are not Pangaea's (3.42.1; it was 150 to 600)
+function _refW(r){ const up=r.rise?Math.max(0.011,_sm(0,1100,performance.now()-r.rise)):1; r.up1=up; if(up>=1)r.rise=0; return r.w=up*(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(60,140,Math.abs(r.age-state.age))))*(state.playing&&r.T&&r.T.rough?1-_sm(8,16,Math.abs(r.age-state.age)):1); }      // a frozen sea's cracks are not the open sea's, and after a long jump today's Great Lakes are not Pangaea's (3.42.1; it was 150 to 600)
 /* The older ground that still has something to show, oldest first. */
 function _oldRefs(Lv,top){
   const out=[], N=top&&top.w>0.97?[top]:[], now=state.age, ord=[..._refs];
@@ -16101,11 +16101,11 @@ function pyrWindow(){
      One already shown stays while the view draws back. */
   const Lv=pyrLevel(v.px); if(_gs.L!==Lv){ for(const t of _pyr.tiles.values())if(t.img&&!(t.a>0)&&t.L>(_gs.L||0)&&t.L<=Lv)t.born=now; _gs.L=Lv; _pyr.dirty=true; }
   const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1)||!(t.a>0)&&_pyrHolds(t,A);
-  let more=false; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
+  let more=_refs.some(r=>r.rise); const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
   if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
   /* FROM BELOW (3.45.1). Ground in the making used to wait unseen until it was whole. It lies under the older ground now from
      its first tile on, so it shows only where the older has nothing left to say, and when it is whole it rises over it in a second. */
-  const below=live&&A.k>=0&&!A.up&&A.cover, rise=!live||A.k<0?1:below?0:A.rise?_sm(0,1100,now-A.rise):1; if(live&&rise<1&&!below)more=true;
+  const below=live&&A.k>=0&&!A.up&&A.cover, rise=!live||A.k<0?1:below?0:A.up1; if(live&&rise<1&&!below)more=true;
   const whole=live&&A.done&&!more&&!_pyr.left, old=_refs.length&&!(whole&&!A.mov)?_oldRefs(Lv,whole?A:null):[];
   /* anything new? */
   const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
@@ -16122,10 +16122,11 @@ function pyrWindow(){
     const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&(t.a>0.003||t.gh)&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st; if(t.gh)o.push({L:t.L-0.5,r:t.r,c:t.c,w:t.gh.w||t.w,k:t.gh.k,img:t.gh.img}); o.push(t);} return sorted(o); };
     const lo=old.length?old[old.length-1]:null, far=r=>r.mov&&Math.abs(r.age-state.age)>2;
     if(lo&&far(lo))_gsFill(n++,lo,'l'+lo.id+':'+lo.hk,()=>sorted([...lo.tiles.values()].filter(t=>t.L<=Lv&&!(lo.hid&&lo.hid.has(t))&&!_under(lo.tiles,t,Lv))),1);
-    if(live&&A.k>=0){ if(rise<1)_gsFill(n++,A,'',act(null),2); else if(far(A))_gsFill(n++,A,'',act(null),1); }
-    if(live&&!below)_gsFill(n++,A,'',old.length?act(false):act(null),0,rise);
+    for(const r of old)if(r.up1<1)_gsFill(n++,r,'u'+r.id+':'+r.hk,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!_under(r.tiles,t,Lv))),2,1/r.up1);
+    if(live&&A.k>=0){ if(rise<1)_gsFill(n++,A,'',act(null),2,below?1:1/rise); else if(far(A))_gsFill(n++,A,'',act(null),1); }
+    if(live&&!below)_gsFill(n++,A,'',old.length?act(false):act(null));
     for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.hk,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!(r.hid&&r.hid.has(t))&&!_under(r.tiles,t,Lv)))); }
-    if(live&&old.length&&!below)_gsFill(n++,A,'',act(true),0,rise);
+    if(live&&old.length&&!below)_gsFill(n++,A,'',act(true));
     for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
     renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca); cam.layers.mask=ly; _gs.any=n>0;
@@ -16357,9 +16358,9 @@ function pumpRoll(rawMs){
   let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(state.speed>5?4:6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   let plan=at(e+dir*ahead); if(R&&R.k>=0)while(plan!==e&&(T[plan].age-T[R.k].age)*dir>Math.max(15,state.speed*5)&&(T[plan-dir].age-state.age)*dir>0)plan-=dir; let next=plan; _mo.next=plan; if(!(_sheetKindsResident(plan)&&sheetReady(plan)))for(let a=ahead-1;a>=0;a--){ const k=at(e+dir*a); if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;} }      // or the furthest one whose maps are here
   if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8-state.speed*(_pyr.left<_pyr.need*0.5?3:0.8)){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _mo.free0=now; _refOld(); R=null; }      // the clock has passed it by
-  if(!R||R.k<0||(R.first&&now-R.first>1200&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){           // the last one has dissolved in by then: retired sooner it was there in one frame (3.45.1)
+  if(!R||R.k<0||(R.first&&now-R.first>60&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){           // the last one goes on rising among the older (_refW)
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
-    if(next!==plan&&(T[next].age-state.age)*dir<Math.min(16,state.speed*2.5)&&now-Math.max(_mo.play0||0,_mo.free0||0,R&&R.first?R.first+1200:0)<1500)return;      // ground for an age that will have gone by when it is done is not worth starting; the maps of the one it is planned for are on their way
+    if(next!==plan&&(T[next].age-state.age)*dir<Math.min(16,state.speed*2.5)&&now-Math.max(_mo.play0||0,_mo.free0||0,R&&R.first||0)<1500)return;      // ground for an age that will have gone by when it is done is not worth starting; the maps of the one it is planned for are on their way
     if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
     U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
@@ -16380,17 +16381,17 @@ function pumpRoll(rawMs){
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
   else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); _mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
-  if(!R.up){ R.cover=_refs.some(r=>r.w>0.85); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
+  if(!R.up){ R.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
   if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+1.6)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
 /* Two lists: the tiles whose place no older ground shows, and those it does. The older ground is looked up where this
    crust lay at its age, by the plate under the middle of the view; the answer is kept with the tile (3.41). */
 function _bareFirst(list,age){
   const v=_pyr.view, s=_bound.p>=0&&v?_slotUnder(_bound.p,v.C):-1; if(s<0||!_refs.length)return [list,[]];
-  const G=TectonicCarve, key=[_pyr.ref?_pyr.ref.id:0,_bound.p,s].concat(_refs.filter(r=>r.w>0.85).map(r=>r.id)).join(), bare=[], rest=[]; let Qs=null;
+  const G=TectonicCarve, key=[_pyr.ref?_pyr.ref.id:0,_bound.p,s].concat(_refs.filter(r=>r.w>0.85*(r.up1||1)).map(r=>r.id)).join(), bare=[], rest=[]; let Qs=null;
   for(const t of list){
     if(t.bk!==key){
-      if(!Qs)Qs=_refs.filter(r=>r.w>0.85).map(r=>{const q=new THREE.Quaternion(); return _crustTurn(_bound.p,s,r.age,q)&&_crustTurn(_bound.p,s,age,_q1)?[r,q.multiply(_q1.invert())]:null;}).filter(x=>x);
+      if(!Qs)Qs=_refs.filter(r=>r.w>0.85*(r.up1||1)).map(r=>{const q=new THREE.Quaternion(); return _crustTurn(_bound.p,s,r.age,q)&&_crustTurn(_bound.p,s,age,_q1)?[r,q.multiply(_q1.invert())]:null;}).filter(x=>x);
       let has=false; for(const [r,q] of Qs){ _tv.set(t.x,t.y,t.z).applyQuaternion(q); const nr=G.rows(t.L), y=Math.min(nr-1,Math.floor((Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5)*nr)), nc=G.cols(t.L,y), x=Math.min(nc-1,Math.floor(((Math.atan2(_tv.z,-_tv.x)/(2*Math.PI)+1)%1)*nc)); if(r.tiles.has(t.L+'_'+y+'_'+x)){has=true;break;} }
       t.bk=key; t.bv=has;
     }
