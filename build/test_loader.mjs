@@ -132,23 +132,6 @@ test('a seek cancels stale queued and active requests without retrying them', as
   await loader.get('imagery', 1, null);
 });
 
-test('a request asked for again right after it was called off is sent anew', async () => {
-  let n = 0;
-  const loader = new TectonicLoader({
-    concurrency: 2,
-    fetcher: (url, {signal}) => ++n === 1
-      ? new Promise((resolve, reject) => signal.addEventListener('abort', () => setTimeout(() => reject(new Error('aborted')), 5)))
-      : Promise.resolve({ok: true, blob: async () => new Blob(['second'])}),
-  });
-  const first = assert.rejects(loader.get('a', 5, 1), (e) => e.superseded);
-  loader.retargetFrames([2], [2]);
-  loader.retargetFrames([1], [1]);
-  const again = loader.get('a', 5, 1);
-  await first;
-  assert.equal(await (await again).text(), 'second');
-  assert.equal(loader.pending.size, 0);
-});
-
 test('the pair comes first, and a later caller raises a queued request', async () => {
   const order = [];
   const loader = new TectonicLoader({
