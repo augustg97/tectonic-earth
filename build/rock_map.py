@@ -89,7 +89,7 @@ def state(a):
         lime = sea * ss(13, 19, T) * ss(420, 120, hi); red = low * dry * ss(4, 14, T)
         gain = .11 * sea + .05 * low + .16 * arc * ss(0, 30, z)
         loss = .008 + .055 * (up / 1000) ** 1.3
-        _s[a] = dict(s=s, z=z, A=A, dry=dry, T=T, arc=arc * ss(0, 30, z), sea=sea, low=low, lime=lime, red=red, gain=gain, loss=loss, mean=mean, rough=rough)
+        _s[a] = dict(s=s, z=z, r=r, A=A, dry=dry, T=T, arc=arc * ss(0, 30, z), sea=sea, low=low, lime=lime, red=red, gain=gain, loss=loss, mean=mean, rough=rough)
     return _s[a]
 
 def history(a):

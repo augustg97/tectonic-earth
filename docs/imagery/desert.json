@@ -1,0 +1,156 @@
+{
+ "asset": "desert.webp",
+ "bytes": 1760018,
+ "sha256": "15a8c1ff4aae7b864bcd8fe4db2a817b820ef18d94ea1385ebee138a9288aac3",
+ "credit": "Contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium",
+ "license": "CC BY 4.0",
+ "source": "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/",
+ "km": 600.0,
+ "cell": 1024,
+ "pieces": {
+  "erg": {
+   "row": 0,
+   "col": 0,
+   "lonlat": [
+    7.5,
+    31
+   ],
+   "sand": 0.53,
+   "line": 54,
+   "sure": 0.04,
+   "filled": 0.004
+  },
+  "chech": {
+   "row": 0,
+   "col": 1,
+   "lonlat": [
+    -2.5,
+    26
+   ],
+   "sand": 0.69,
+   "line": 57,
+   "sure": 0.45,
+   "filled": 0.001
+  },
+  "maur": {
+   "row": 0,
+   "col": 2,
+   "lonlat": [
+    -10.5,
+    20.3
+   ],
+   "sand": 0.78,
+   "line": 28,
+   "sure": 0.29,
+   "filled": 0.0
+  },
+  "nafud": {
+   "row": 0,
+   "col": 3,
+   "lonlat": [
+    42,
+    28
+   ],
+   "sand": 0.61,
+   "line": 176,
+   "sure": 0.08,
+   "filled": 0.028
+  },
+  "gss": {
+   "row": 1,
+   "col": 0,
+   "lonlat": [
+    26.5,
+    26.5
+   ],
+   "sand": 0.54,
+   "line": 105,
+   "sure": 0.45,
+   "filled": 0.007
+  },
+  "rubw": {
+   "row": 1,
+   "col": 1,
+   "lonlat": [
+    46.5,
+    18.5
+   ],
+   "sand": 0.67,
+   "line": 42,
+   "sure": 0.36,
+   "filled": 0.015
+  },
+  "rub": {
+   "row": 1,
+   "col": 2,
+   "lonlat": [
+    49.5,
+    19.5
+   ],
+   "sand": 0.68,
+   "line": 39,
+   "sure": 0.47,
+   "filled": 0.0
+  },
+  "issa": {
+   "row": 1,
+   "col": 3,
+   "lonlat": [
+    7.5,
+    27.5
+   ],
+   "sand": 0.57,
+   "line": 44,
+   "sure": 0.15,
+   "filled": 0.0
+  },
+  "murzuq": {
+   "row": 2,
+   "col": 0,
+   "lonlat": [
+    12.5,
+    25.5
+   ],
+   "sand": 0.61,
+   "line": 30,
+   "sure": 0.24,
+   "filled": 0.007
+  },
+  "tenere": {
+   "row": 2,
+   "col": 1,
+   "lonlat": [
+    13,
+    19.5
+   ],
+   "sand": 0.68,
+   "line": 24,
+   "sure": 0.44,
+   "filled": 0.0
+  },
+  "oman": {
+   "row": 2,
+   "col": 2,
+   "lonlat": [
+    54.5,
+    20.5
+   ],
+   "sand": 0.52,
+   "line": 176,
+   "sure": 0.09,
+   "filled": 0.032
+  },
+  "taneb": {
+   "row": 2,
+   "col": 3,
+   "lonlat": [
+    2,
+    23.5
+   ],
+   "sand": 0.78,
+   "line": 146,
+   "sure": 0.06,
+   "filled": 0.0
+  }
+ }
+}

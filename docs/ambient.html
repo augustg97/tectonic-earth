@@ -226,9 +226,9 @@ uniform sampler2D uAtlas;
    real display without a shader edit and a sheet re-bake between each try.
    uBasin switches the plateau-interior envelope (basinEnv) off with ?basin=0. */
 uniform vec4 uAtlasK;
-/* uErgK scales the wind-steered dune lineation (?erg=, 0 off); uPlatK the
+/* uPlatK the
    DEM-driven plateau envelope on the atlas terms (?plat=, 0 off). */
-uniform float uErgK, uPlatK;
+uniform float uPlatK;
 uniform float uArcK;   // scales the belt-type suppression of the fold relief (?arc=, 0 off)
 /* uFoldK scales the WHOLE fold-belt relief -- the ridges in the normal, the
    tone and the height, and the fades of the noise under them -- through
@@ -318,7 +318,7 @@ uniform vec4 uShoreB;   // x the waterline from the baked coast distance (?wline
    much river mud the coast supplies, the pixel's footprint in km, and the
    distance to the waterline in km (from the final height and its own
    screen-space gradient, so it is the drawn waterline's distance at any zoom). */
-float gSeaT=15.0, gSeaRiv=0.0, gSeaRing=0.0, gPxKm=10.0, gShoreKm=1000.0, gShoreG=0.0;
+float gSeaT=15.0, gSeaRiv=0.0, gSeaWet=0.0, gSeaRing=0.0, gPxKm=10.0, gShoreKm=1000.0, gShoreG=0.0;
 /* The share of the ~31 km ring of taps that is truly sea (below the water
    surface, not merely low): whether there is a shore within reach at all. */
 float gSeaTaps=0.0;
@@ -594,9 +594,8 @@ vec3 gFold=vec3(0.0); float gShort=0.0; float gHard=0.5;
 float gFore=0.0;   // metres of flexural deflection, positive = down
 float gAlp=0.0;    // bare-rock fraction above the treeline, set in the land colour block
 /* Sand sea, set in the desert colour block and read by the normal block below
-   it: gErg is the erg mask, gDuneN the dune crests' across-slope already turned
-   into an east/north slope vector (WP-10 B5, the erg half). */
-float gErg=0.0; vec2 gDuneN=vec2(0.0);
+   it: gErg is the erg mask. */
+float gErg=0.0, gErgP=0.0, gErgD=0.0;      // gErgP: how likely sand is here, before any edge is drawn; gErgD: flat dry country, sand or not
 /* Belt type, from the alpha of _t (build_arc.py): 1 where this belt is a
    magmatic arc -- the overriding plate 150-300 km behind a trench with ocean
    crust going down -- 0 for a fold-and-thrust belt. A _t written without
@@ -1029,39 +1028,6 @@ float licN(vec3 p, vec3 t, float F, float S){
          + vnoise3( p             *F)*1.8
          + vnoise3((p + t*(1.2*S))*F)*1.4
          + vnoise3((p + t*(2.4*S))*F)*0.6 ) * 0.169492;
-}
-/* The same smear evaluated on both sides of a, so one set of taps gives the
-   smeared VALUE (the mean of the two sides) and its across-slope (their
-   difference). Gaussian taps 0.85-0.9 cells apart -- closer than a cell, or
-   the taps decorrelate and the sum is a comb, not a smear -- nine of them for
-   the corridor octave (+-3.6 cells) and thirteen for the dunes (+-5.1 cells):
-   a linear dune is a crest tens of kilometres long and a few wide, and the
-   five-tap licN (+-2 cells) reads as hills, not as ruled sand. Both are used
-   only inside the erg mask, which is where the cost is paid. */
-float licPair9(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val){
-  vec3 pa=p+a*h, pb=p-a*h;
-  float sa=vnoise3(pa*F), sb=vnoise3(pb*F);
-  for(int k=1;k<5;k++){
-    float d=float(k)*S, w=exp(-float(k*k)*0.125);
-    sa+=(vnoise3((pa-t*d)*F)+vnoise3((pa+t*d)*F))*w;
-    sb+=(vnoise3((pb-t*d)*F)+vnoise3((pb+t*d)*F))*w;
-  }
-  val=(sa+sb)*0.5*0.2042;      // the weights sum to 4.898
-  return (sa-sb)*0.2042;
-}
-float licOne7(vec3 p, vec3 t, float F, float S){      // the streak alone, no slope: seven reads where the pair takes eighteen (3.44)
-  return (vnoise3(p*F)+(vnoise3((p-t*S)*F)+vnoise3((p+t*S)*F))*0.86+(vnoise3((p-t*2.0*S)*F)+vnoise3((p+t*2.0*S)*F))*0.55+(vnoise3((p-t*3.0*S)*F)+vnoise3((p+t*3.0*S)*F))*0.26)/4.34;
-}
-float licPair13(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val){
-  vec3 pa=p+a*h, pb=p-a*h;
-  float sa=vnoise3(pa*F), sb=vnoise3(pb*F);
-  for(int k=1;k<7;k++){
-    float d=float(k)*S, w=exp(-float(k*k)/18.0);
-    sa+=(vnoise3((pa-t*d)*F)+vnoise3((pa+t*d)*F))*w;
-    sb+=(vnoise3((pb-t*d)*F)+vnoise3((pb+t*d)*F))*w;
-  }
-  val=(sa+sb)*0.5*0.1370;      // the weights sum to 7.298
-  return (sa-sb)*0.1370;
 }
 /* The corrugation itself: the ACROSS-axis difference of an ALONG-axis smear,
    taken from one set of taps rather than by convolving twice and subtracting.
@@ -1553,6 +1519,17 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
     float gap=smoothstep(0.34,0.44,vnoise3(m*560.0+19.0)), w=(0.35+1.1*vnoise3(m*300.0+5.0))*here*gap*bw;
     float b=w-abs(sd+0.35*f+off+1.2*(vnoise3(m*900.0+3.0)-0.5));
     if(w>0.05 && b>s){ gBar=smoothstep(0.0,0.3,b); s=max(s,b); }
+  }
+  /* ISLETS (3.45). A hard coast that the sea has drowned stands as a crowd of islands off the mainland, large ones near it and
+     rocks farther out (western Japan, Dalmatia, the coast of Maine). In stretches, where the rock allows. */
+  if(crO>0.0 && kind>0.42 && s<-0.25 && sd>-25.0){
+    float arch=smoothstep(0.50,0.63,seamNoise(m,31.0,7.0))*smoothstep(0.42,0.72,kind)*crO, far=clamp(-sd/25.0,0.0,1.0), Li=17.0, e=-9.0; vec3 pi=TR*m*(6371.0/17.0)+41.3;
+    if(arch>0.01) for(int i=0;i<3;i++){
+      if(gPxC>Li*0.22) break;
+      vec3 pj=pi+0.9*vec3(vnoise3(pi*1.9+3.0),vnoise3(pi*1.9+23.0),vnoise3(pi*1.9+43.0));          // bent, or each would be an egg
+      e=max(e,(vnoise3(pj)-mix(0.64,0.83,far)-0.22*(1.0-arch))*Li*1.25); pi=TR*pi*2.2+5.1; Li/=2.2;
+    }
+    s=max(s,mix(s,e,smoothstep(-6.0,-1.5,e)));      // only where there is an islet: the distance to the coast stays what it was between them
   }
   return s-sd;
 }
@@ -2501,10 +2478,13 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
     g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
+    if(sE>0.01 && uEpoch.z>0.001){          // an old shelf is one smooth depth: give it deeps, banks and channels to be seen through the water (3.45)
+      vec3 ms=matDir(sd); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(ms*55.0+9.0)+0.18*fbm3(ms*190.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
+      g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-700.0,-250.0,zr)); }
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
-    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.50,0.76,gSeaRing);
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.58,0.88,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
-    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.84*bay*(1.0-0.62*smoothstep(12.0,22.5,gSeaT)*(1.0-gSeaWet))*smoothstep(-120.0,-15.0,zsb));        // dark with what rivers bring: a bay of a dry warm coast stays clear (3.45)
     c=mix(c, g, uFloor.y);         // what gives those colours once the light (1.25), the noon sun and the air have been laid over it
   }
   return c;
@@ -2540,8 +2520,8 @@ vec3 gSmL=vec3(0.0);
 float smallLakes(vec3 m, float T, float Rf, float zp){
   float hum=Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)), cold=smoothstep(9.0,-1.0,T)*smoothstep(-16.0,-9.0,T), dry=1.0-smoothstep(0.20,0.50,hum), flat_=1.0-smoothstep(0.05,0.16,gRugG);
   float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0));
-  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold))+(1.0-flat_)*cold*0.30;
-  if(dens<0.02||gErg>0.3)return 0.0;
+  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold))+(1.0-flat_)*cold*0.30;
+  if(dens<0.02||gErgP>0.04)return 0.0;
   const float C=26.0; vec3 p=m*6371.0/C, b=floor(p-0.5); float best=0.0;
   vec3 wv=(vec3(vnoise3(m*1300.0+3.0),vnoise3(m*1300.0+33.0),vnoise3(m*1300.0+63.0))-0.5)*3.4+(vec3(vnoise3(m*4100.0+3.0),vnoise3(m*4100.0+33.0),vnoise3(m*4100.0+63.0))-0.5)*1.1;
   for(int i=0;i<8;i++){
@@ -2603,7 +2583,10 @@ void main(){
                  mix(texture2D(plateA,(sk+vec2(0.0,1.0))/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,1.0))/vec2(1024.0,512.0)).b, sf.x), sf.y);
     gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
     if(gMatW>0.004){
-      vec4 q2=uPlateQ[clamp(int(texture2D(plateA,wA(uv)).g*255.0+0.5),0,47)];
+      /* which plate lies across the seam changes along a raster line where three meet: that choice is read a little way off, a different way at each place (3.45) */
+      vec3 sj=dirFromUv(uv); vec4 pj=texture2D(plateA,wA(uv)+(vec2(vnoise3(sj*120.0+2.0),vnoise3(sj*120.0+32.0))-0.5)*vec2(0.011,0.022)+(vec2(vnoise3(sj*420.0+2.0),vnoise3(sj*420.0+32.0))-0.5)*vec2(0.004,0.008));
+      int s2=int(pj.r*255.0+0.5)==slot ? int(pj.g*255.0+0.5) : int(texture2D(plateA,wA(uv)).g*255.0+0.5);
+      vec4 q2=uPlateQ[clamp(s2,0,47)];
       vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
       gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
       /* A RAGGED EDGE (3.36). What rides on the plate's own frame alone (the
@@ -2611,7 +2594,7 @@ void main(){
          of a 39 km raster, a staircase across any plain. The line now wanders
          some 60 km either way: past it a pixel takes the neighbour's frame for
          its own, and the blend above stays as it was with the two exchanged. */
-      int s2=int(texture2D(plateA,wA(uv)).g*255.0+0.5); float sg=slot<s2?1.0:-1.0; vec3 sd0=dirFromUv(uv);
+      float sg=slot<s2?1.0:-1.0; vec3 sd0=dirFromUv(uv);
       float wan=(vnoise3(sd0*70.0+5.0)-0.5)*0.36+(vnoise3(sd0*190.0+9.0)-0.5)*0.18+(vnoise3(sd0*600.0+3.0)-0.5)*0.07;
       if(sg*(0.5-gMatW)*sg+sg*wan<0.0){
         vec3 own=matRot(d2); gMatAxis=a2; gMatAng=q2.w; gM2=own; gMatW=1.0-gMatW;
@@ -2764,6 +2747,9 @@ void main(){
     vec3 wsh=(vec3(vnoise3(msh*70.0),vnoise3(msh*70.0+19.3),vnoise3(msh*70.0+41.7))-0.5)*11.0
             +(vec3(vnoise3(msh*210.0+7.0),vnoise3(msh*210.0+27.1),vnoise3(msh*210.0+53.9))-0.5)*5.0
             +(vec3(vnoise3(msh*620.0+3.0),vnoise3(msh*620.0+31.1),vnoise3(msh*620.0+61.9))-0.5)*2.0;
+    /* 3.45: the surveyed shelves of today vary in width by half within a few hundred km. The old ones ran beside their coasts
+       like a hem, so their edge is bent at 250 and 90 km. */
+    wsh+=((vec3(seamNoise(msh,26.0,5.0),seamNoise(msh,26.0,35.0),seamNoise(msh,26.0,65.0))-0.5)*150.0+(vec3(vnoise3(msh*68.0+2.0),vnoise3(msh*68.0+22.0),vnoise3(msh*68.0+52.0))-0.5)*48.0)*clamp((uCoast.y-1.5)/4.5,0.0,1.0);
     wsh*=1.0/6371.0;
     vec2 ush=uvFromDir(normalize(dsh+wsh-dsh*dot(wsh,dsh)));
     vec4 sha=texture2D(waterA,wA(ush)), shb=texture2D(waterB,wB(ush));
@@ -3801,6 +3787,7 @@ void main(){
     gSeaT=T0sl;
     /* River mud, and enclosure: a lagoon or a sound ringed by land does not
        flush, and is green-brown whatever the climate. */
+    gSeaWet=smoothstep(0.16,0.50,Rf);
     gSeaRiv=max(clamp((Rf-0.16)/0.55,0.0,1.0), z<wl ? 0.85*smoothstep(0.62,0.90,landRing) : 0.0);
     gSeaRing=landRing;
   }
@@ -4456,11 +4443,11 @@ void main(){
       /* Where three plates meet only two frames are at hand, and a sand sea ended there on the plate map's own squares (3.43): none lies on a seam. */
       float ergRaw=rkOn>0.5 ? 0.42 : mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
       /* WHERE THE WIND LEFT IT (3.44): rock_map.py takes loose sand from dry low floors, carries it down the wind
-         round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
+         round the high ground, and drops it. How it ends, and what it looks like, is the business of whole pieces
+         of real desert since 3.45 (GRFRAG, desert()): what goes there is only how likely sand is at each place. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
-      if(rkOn>0.5 && rkA.a<0.004) ergBody=deep=0.0; else if(rkOn>0.5 && ergNow<1.0){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0)));
-        sv=licOne7(mdc+vec3(0.7,0.0,0.0)+cross(mdc,sT)*((vnoise3(mdc*260.0+9.0)-0.5)*0.0055+(vnoise3(mdc*900.0+5.0)-0.5)*0.0018), sT, 200.0, 0.9/200.0); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
-        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.30+0.16*(vnoise3(mdc*420.0+3.0)-0.5),0.62,rugS); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count
+      if(rkOn>0.5 && ergNow<1.0){ float sd=rkA.a+(0.62*(fbm3(mdc*38.0+3.0)-0.5)+0.34*(fbm3(mdc*150.0+9.0)-0.5))*smoothstep(0.0,0.16,rkA.a)*(1.0-0.55*smoothstep(0.45,0.9,rkA.a));
+        ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-0.72*smoothstep(0.26,0.82,rugS+0.60*(fbm3(mdc*150.0+63.0)-0.5)+0.45*(fbm3(mdc*620.0+3.0)-0.5)); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count. A hill in the sand thins it in rags and the cut slopes do the rest: the 10 km relief alone cut out a block with straight sides (3.45)
       if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
@@ -4471,83 +4458,18 @@ void main(){
          already asked which ground is low, so past ages only keep sand off the hill itself.) */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp)); sink=mix(sink,1.0-smoothstep(1700.0,2600.0,zp),rkOn*(1.0-ergNow));
       float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;
-      if(rkOn>0.5 && ergNow<1.0 && erg>0.001){ float en=0.45*seamNoise(mdc,95.0,17.0)+0.30*vnoise3(mdc*310.0+71.0)+0.25*vnoise3(mdc*1050.0+29.0)-0.5; erg=mix(smoothstep(0.30,0.62,erg+en*1.5*smoothstep(0.02,0.25,erg)*(1.0-0.75*smoothstep(0.7,1.0,erg))),erg,ergNow); veil=max(erg,veil*0.6); }      // its shore is frayed
-          // the veil: thin sand round the body
+      gErgD=desert*(1.0-smoothstep(0.22,0.50,rugS))*(1.0-0.9*smoothstep(0.55,0.72,rkM.x+0.55*(fbm3(mdc*260.0+5.0)-0.5)+0.30*(vnoise3(mdc*1100.0)-0.5)))*smoothstep(0.30,0.55,seamFbm(mdc,11.0,83.0)+1.2*erg)*(1.0-smoothstep(1500.0,2600.0,zp)); if(gCv>0.0)gErgD*=1.0-gCv*smoothstep(0.10,0.30,length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))));
+      gErgP=erg; erg=smoothstep(0.24,0.56,erg); veil=erg;
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
-      /* DUNE LINEATION FROM THE WIND (WP-10, B5: the erg half). A sand sea is
-         not a wash of colour, it is a corduroy, and that anisotropy is the
-         single most recognisable thing about an erg from orbit. The term this
-         replaces stretched a noise along the world y axis, which is north-south
-         at the equator and nothing in particular at 30 degrees, where the ergs
-         are; it was keyed to no wind at all.
-
-         The direction is the RESULTANT wind line. The climate model's winds are
-         zonal by latitude band (build_surface.fetch: easterlies inside 30
-         degrees and past 60, westerlies between), and a surface wind is turned
-         by the Coriolis force -- right in the north, left in the south -- so
-         the trades blow from the north-east and the westerlies from the
-         south-west: the LINE is the same one, NE-SW, in every band north of the
-         equator, and NW-SE south of it. Linear dunes lie along the resultant
-         sand drift, which is why the Rub al Khali's uruq run NE-SW and the
-         Kalahari's and the Simpson's NW-SE. One angle per hemisphere, from the
-         PRESENT latitude (sand is reworked in thousands of years, a keyframe is
-         millions), so a drifting plate's dunes turn with its latitude; the
-         pattern itself is welded to the crust.
-
-         Two scales, both smeared ALONG the line (README 7.8: on a sphere that is
-         the only elongation there is): a corridor octave of 8 km cells, the
-         dune-field streaking that survives at continental zoom, and a dune
-         octave of 4 km cells, smeared over +-3.6 cells and ridged into sharp
-         crests, faded in by the pixel footprint like the close-ground grain
-         because at 6 km a pixel it can only alias. Crests light and
-         interdune corridors dark, as the reference reads; the crests'
-         across-slope reaches the shading normal below. */
-      /* WHAT A SAND SEA LOOKS LIKE FROM UP HERE (3.36), read off Sentinel-2 at a
-         kilometre a pixel over the Sahara, Arabia, Namibia and the Simpson. The
-         body is smooth: its dunes stand 1 to 3 km apart and move the tone by two
-         parts in a hundred. The streaks are at the margins, where long tails of
-         sand lie down the wind over the darker floor. And the colour grades over
-         hundreds of kilometres, cream in the middle of the young ones, orange
-         where the sand is old or thin over its rim, brick red in old cratons. */
-      float dune=0.0, duneC=0.0, ergC=smoothstep(0.25,0.95,erg);
-      if(erg>0.01 && uErgK>0.0){
-        float wlat=-asin(clamp(sdir.y,-1.0,1.0));     // y runs down from the north pole here: until 3.44 every dune line was the other hemisphere's
-        float wth=radians(45.0)*clamp(wlat/radians(6.0),-1.0,1.0)+mix((vnoise3(mdc*7.0+11.0)-0.5)*1.1,gLand.b*1.5708,rkOn)+(vnoise3(mdc*19.0+31.0)-0.5)*0.4;
-        float lin=smoothstep(0.34,0.70,vnoise3(mdc*11.0+47.0)*0.65+vnoise3(mdc*37.0+7.0)*0.35);
-        vec3 dT=matRot(normalize(Eax*cos(wth)+Nax*sin(wth)));   // the line, in the material frame
-        vec3 dA=normalize(cross(mdc,dT));                       // across it
-        float ergFine=clamp((gFineFade-0.55)*2.2,0.0,1.0)*(1.0-smoothstep(1.3,2.4,gPxKm));
-        /* the tails: 11 km across and some 80 long; close in a second set, 4 by 30 */
-        float vc; float gc=licPair9(mdc, dT, dA, 560.0, 0.9/560.0, 0.35/560.0, vc);
-        float tail=(vc-0.5)*3.4;
-        dune=(vc-0.5)*0.14;
-        float slope=gc*0.02;
-        if(ergFine>0.01){
-          float vt; licPair9(mdc+vec3(0.0,1.7,0.0), dT, dA, 1500.0, 0.9/1500.0, 0.35/1500.0, vt); tail+=(vt-0.5)*2.2*ergFine;
-          /* the dunes, as fine as a pixel can carry down to the real spacing */
-          float df=gPxKm<0.9 ? 3600.0 : gPxKm<1.8 ? 2300.0 : 1300.0;
-          float vd; float gd=licPair13(mdc+vec3(3.1,0.0,0.0), dT, dA, df, 0.85/df, 0.35/df, vd);
-          float off=(vd-0.5)/0.10, crest=1.0-min(abs(off),1.0), gcr=(abs(off)<1.0 ? -sign(off)*gd/0.10 : 0.0);
-          /* between the lines: star dunes and domes, no direction. And the closer
-             the look the more the dunes are the picture: two parts in a hundred
-             at a kilometre a pixel, ten at a quarter of that, crest and floor
-             each with its own colour. */
-          float near=1.0+2.6*smoothstep(1.1,0.30,gPxKm);
-          float star=smoothstep(0.30,0.75,vnoise3(mdc*df*0.62+17.0)*0.7+vnoise3(mdc.zxy*df*1.35+5.0)*0.3)-0.5;
-          float dn=mix(star*0.16,(crest-0.5)*0.20,0.25+0.75*lin)*ergFine*near*mix(0.55,1.15,vnoise3(mdc*90.0+23.0));
-          dune+=dn; duneC=dn*smoothstep(1.1,0.30,gPxKm);
-          slope+=gcr*0.07*ergFine*(0.25+0.75*lin)*(0.6+0.4*near);
-        }
-        erg=smoothstep(0.14,0.80,erg+tail*0.42*(1.0-ergC)*smoothstep(0.02,0.20,erg));
-        gDuneN=vec2(-sin(wth),cos(wth))*slope*uErgK;
-        dune*=uErgK;
-      }
+      /* The dunes (3.45). Until here they were lines drawn by formula along the wind, and close in a sand sea was brushed
+         fur over smooth brown blots. They are in the pieces now, turned along the same wind: a surface wind is turned by the
+         Coriolis force, so the line is NE-SW north of the equator and NW-SE south of it, and sand is reworked in thousands
+         of years, so a drifting plate's dunes turn with its latitude. */
       gErg=erg;
       float iron=smoothstep(0.52,0.66,seamFbm(mdc,2.3,19.0)), rim=clamp(1.5*(seamFbm(mdc,5.2,71.0)-0.42)+0.75*(1.0-deep)*smoothstep(0.34,0.58,seamFbm(mdc,7.0,3.0)),0.0,1.0);
       if(ergNow>0.0) iron=mix(iron,smoothstep(100.0,125.0,uv.x*360.0-180.0)*step(uv.y,0.5),ergNow);
       vec3 ergCol=mix(mix(vec3(0.650,0.572,0.458), vec3(0.735,0.500,0.325), smoothstep(0.0,0.62,rim)), vec3(0.560,0.322,0.208), iron*0.9);
-      ergCol*=mix(vec3(1.0),vec3(1.04,0.99,0.90),clamp(duneC*2.6,-1.0,1.0));     // crests of clean orange sand, floors of grey gravel and salt
-      ergCol*=(1.0+dune*0.20)*(0.97+0.06*fbm3(mdc*46.0+19.0));
+      ergCol*=0.97+0.06*fbm3(mdc*46.0+19.0);
       if(gCv>0.0){ float sm=1.0-0.95*smoothstep(0.0,0.7,erg); gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
       /* PALE BASIN FLOORS (the colour round). A desert from orbit is bright
@@ -5623,14 +5545,6 @@ void main(){
         nx+=dr.y*ampD; ny+=dr.z*ampD;
         col*=1.0+dr.x*0.32*gd*uAtlasK.w*thruIce;
       }
-    }
-    /* DUNE CRESTS IN THE NORMAL (WP-10 B5, the erg half): the across-slope of
-       the wind-steered corduroy the desert block drew as tone, so a dune field
-       is lit as relief and not only painted. Same east/north convention as
-       the atlas slopes above. */
-    if(gErg>0.01 && uErgK>0.0){
-      float ampE=gErg*4.4;
-      nx+=gDuneN.x*ampE; ny+=gDuneN.y*ampE;
     }
     /* CARVE THE DRAINAGE (fidelity round, 2026-07-31). The valley network has
        been in the surface field all along and was used only to tint -- "the
@@ -6827,7 +6741,10 @@ void main(){
       else{ vec2 tn=vec2(gTrG.x/max(cos((uv.y-0.5)*PI),0.05),gTrG.y*2.0); gl_FragColor=vec4(gTrS, gTrW*gTrRel, length(tn)>0.0?atan(tn.y,tn.x):0.0, 0.4*gShelfS); }     // the last: whether the shelf edge is a real slope here, or a floor so gentle that its distance means nothing
       return;
     }
-    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(matDir(sdir)*6371.0,1.0); return;
+    // the last number: how likely sand is and how much this is desert, in whole steps, and the line of the dunes as the crust sees it, in the fraction
+    vec3 mQ=matDir(sdir); float wLt=-asin(clamp(sdir.y,-1.0,1.0)), wa=radians(45.0)*clamp(wLt/radians(9.0),-1.0,1.0)+(vnoise3(mQ*5.0+31.0)-0.5)*0.7, sandK=0.0;
+    { vec3 wT=matRot(normalize(Eax*cos(wa)+Nax*sin(wa))), eQ=normalize(cross(mQ,vec3(0.13,0.97,0.21))), nQ=cross(mQ,eQ); float bQ=1.0-smoothstep(0.14,0.40,hG*uVeg); sandK=floor(clamp(gErgP*bQ,0.0,1.0)*100.0)+128.0*floor(clamp(gErgD*bQ,0.0,1.0)*15.0)+min(fract(atan(dot(wT,nQ),dot(wT,eQ))/(2.0*PI)+2.0),0.999); }
+    gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(mQ*6371.0,sandK); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
@@ -6946,6 +6863,21 @@ void main(){
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
       col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85*(1.0-(1.0-dry)*smoothstep(0.02,0.40,uVeg))); }
+    /* WOODS WITH AN EDGE (3.45). Plant cover comes from rain maps in 20 km cells and faded from forest to grass like
+       an airbrush. Where it is neither one nor the other, the ground decides place by place: trees take the hollows,
+       the sides turned from the sun and the better soil, grass the crests and the sides that bake, and each ends at
+       a line. The shares are the cover's own, so the country's mean tone stays. */
+    { float hF=gDbgE.z*uVeg, F=smoothstep(0.30,0.90,hF), bd=sqrt(4.0*F*(1.0-F));
+      if(bd>0.15){
+        float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=sign(tnF)*smoothstep(0.08,0.34,abs(tnF));      // from some 3 m to 60: each tile carves its own flats, and a metre's difference at their border drew a ruled line
+        float asp=clamp((carveH(uv+vec2(0.0,eA))-carveH(uv-vec2(0.0,eA)))/(eA*20015.0*2.0)/90.0,-1.0,1.0)*clamp((0.5-uv.y)*9.0,-1.0,1.0);      // + where the ground falls toward the pole
+        float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.20*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm)+0.17*(vnoise3(rqC*9700.0+9.0)-0.5)*smoothstep(0.7,0.3,gPxKm)+0.13*(vnoise3(rqC*25000.0+3.0)-0.5)*smoothstep(0.3,0.12,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
+        float eF=0.012+0.010*min(gPxKm,6.0), dF=pF-0.5-(0.5-F)*0.52, wood=0.60*smoothstep(-eF,eF,dF)+0.40*smoothstep(-0.10,0.12,dF), mF=mix(1.13,0.76,F);      // half of it is the line, half the trees thinning out on either side
+        vec3 cW=mix(col*vec3(1.20,1.10,0.98), col*vec3(0.63,0.80,0.67), wood)/mF;
+        col=mix(col, cW, k*bd*0.85*smoothstep(0.05,0.30,uVeg)*(1.0-gSnowC)*smoothstep(-6.0,1.0,T)); }
+      /* before there were plants, films of algae and bacteria darkened the damp hollows */
+      float cr=(1.0-smoothstep(0.02,0.25,uVeg))*(1.0-dry)*smoothstep(3.0,12.0,T);
+      if(cr>0.02) col=mix(col, col*vec3(0.70,0.80,0.62), k*cr*0.75*smoothstep(0.50,0.60,0.5*seamNoise(rqC,70.0,23.0)+0.3*vnoise3(rqC*420.0+6.0)+0.2*vnoise3(rqC*1500.0)+0.10*clamp(-(gCv2.g*255.0-127.5)/30.0,-1.0,1.0))); }
     float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
@@ -6999,21 +6931,25 @@ void main(){
       for(int k=0;k<3;k++){
         float cellK=k==0?88.0:k==1?61.0:35.0; if(cellK*0.2<1.1*gPxKm) continue;
         vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.42:0.80)); if(v.x>2.6) continue;
-        float b=v.y, w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25,0.78,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
-        float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(0.10,0.46,cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
+        /* no two alike (3.45): a die each for age, for the way it is stretched, for a side that fell away, and for a broad low shield */
+        float d1=fract(v.w*57.3), d2=fract(v.w*131.7), d3=fract(v.w*311.1), worn=smoothstep(0.35,0.95,d1), shld=step(0.68,d2)*step(0.5,float(k)<1.5?1.0:0.0), b=v.y;
+        { float ca=cos(b-d2*6.2832), sa=sin(b-d2*6.2832), el=1.0+0.55*d3*d3; v.x*=sqrt(ca*ca/el+sa*sa*el); }
+        float w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25+0.45*worn,0.78-0.26*worn,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
+        float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(mix(0.05,0.15,d3)*(1.0-0.7*worn),mix(0.36,0.52,d1),cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
         /* lava that ran past the foot, in tongues */
         float wT=0.65*vnoise3(vec3(cos(b),sin(b),v.w*31.0)*1.3+9.0)+0.35*vnoise3(vm*(6371.0/v.z)*2.6+4.0), tong=1.0-smoothstep(-aa,aa,v.x-min(mix(0.7,2.2,smoothstep(0.46,0.66,wT)*(0.4+0.6*fract(v.w*7.3))),0.38*cellK/v.z));      // no farther than its own cell, whose neighbours do not draw it
         float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.20+0.45*fresh)*mix(0.25,1.0,bareV));
         /* the cone: steepest near the top, gullied, its sunward side light */
         vec3 vq=vm*(6371.0/v.z); float bg=b+((vnoise3(vq*2.3+21.0)-0.5)*1.5+(vnoise3(vq*6.5+2.0)-0.5)*0.55)*smoothstep(0.05,0.9,x);      // gullies wander and fork on the way down
         float on=1.0-smoothstep(min(0.66,1.0-aa),1.0+aa,x), steep=mix(0.25,1.0,smoothstep(1.0,0.22,x)), gul=((vnoise3(vec3(cos(bg)*6.0,sin(bg)*6.0,v.w*40.0+x*1.6))-0.5)*0.75+(vnoise3(vec3(cos(bg)*17.0,sin(bg)*17.0,v.w*40.0+x*3.0))-0.5)*0.6*smoothstep(0.25,0.7,x))*smoothstep(0.12,0.35,x);
-        float fl=x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep;                                  // inside the crater the far wall catches the sun
-        vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
+        float fl=(x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep)*mix(1.0,0.50,worn)*mix(1.0,0.42,shld);                                  // inside the crater the far wall catches the sun
+        float scar=step(0.62,d3)*smoothstep(0.62,0.93,cos(b-d1*6.2832))*smoothstep(0.95,0.55,x)*(1.0-shld); fl=mix(fl,-0.55*lit-0.25,0.75*scar);      // the side that slid off leaves a hollow open to the plain
+        vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*(1.0-0.65*worn)*mix(1.0,0.6,shld)*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
         rk*=1.0+(0.62*fl+0.30*gul)*on;
         float topKm=v.z*0.21, tS=gDbgT-topKm*(1.0-x)*6.0, sn=smoothstep(-1.5,-9.0,tS+gul*4.5+(w-0.5)*7.0+(vnoise3(vm*2400.0+11.0)-0.5)*6.0)*step(rim*0.7,x)*on;     // it stands a fifth as high as it is wide, and the air cools with it
         rk=mix(rk, vec3(0.860,0.880,0.910)*(0.74+0.30*clamp(fl+gul*1.3,-1.0,1.0)), sn*0.88);
         if(cald>0.5&&x<rim*0.80&&fract(v.w*23.0)>0.4) rk=mix(rk, vec3(0.085,0.200,0.265), (1.0-smoothstep(rim*0.55-aa,rim*0.62+aa,x))*0.9);      // a lake in the caldera
-        rk*=1.0-0.42*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
+        rk*=1.0-0.42*(1.0-0.6*max(worn,shld))*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
         col=mix(col, rk, show);
       }
     }
@@ -7659,19 +7595,6 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
-   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
-   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
-   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
-   After the next bake this file and uOld go. */
-vec3 newLook(vec4 s){
-  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
-  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
-  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
-  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
-}
-
-uniform vec2 uOld;       // which of the two sheets was baked before 3.42
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -7781,10 +7704,8 @@ void main(){
   vec4 cA=vec4(0.0), cB=vec4(0.0);
   if(uFull.x>0.004) cA=sheetTap(sheetA,ua,mag,uSheetPx);
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
-  if(uOld.x>0.5) cA.rgb=newLook(cA);
-  if(uOld.y>0.5) cB.rgb=newLook(cB);
-  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cA=mix(s,cA,uFull.x); }
-  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cB=mix(s,cB,uFull.y); }
+  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); cA=mix(s,cA,uFull.x); }
+  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); cB=mix(s,cB,uFull.y); }
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -7802,10 +7723,10 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); if(uOld.x>0.5)loA.rgb=newLook(loA); if(uOld.y>0.5)loB.rgb=newLook(loB); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); s.rgb=newLook(s); loA=mix(s,loA,uFull.x); }
-    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); s.rgb=newLook(s); loB=mix(s,loB,uFull.y); }
+    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
@@ -8622,6 +8543,25 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   }
   return acc/sum;
 }
+/* WHOLE DESERTS (3.45). uSand holds twelve pieces of real desert, each 600 km wide (build/desert_atlas.py): dunes with the
+   bare corridors round the rocks, sand feathering out down the wind, plateaus cut by sandy valleys, orange country grading to
+   cream over a hundred km. They are strewn about 240 km apart, each turned until its dunes run along the wind of this place.
+   Several overlie every point, and the one whose sand agrees best with how likely sand is here (P) shows: so the pieces meet
+   along their own shores, and the rocks of one do not end in the open sand of the next. a: how much of it is sand. */
+uniform sampler2D uSand;
+const float DA[12]=float[12](1.05,1.00,0.47,3.06,1.84,0.75,0.68,0.77,0.52,0.42,3.09,2.56);
+vec4 desertTiles(vec3 mk, float P, float wa, float lod){
+  const float S=240.0; vec3 wob=vec3(vnoise3(mk/60.0+3.0),vnoise3(mk/60.0+17.0),vnoise3(mk/60.0+31.0))-0.5; wob+=0.5*(vec3(vnoise3(mk/17.0+5.0),vnoise3(mk/17.0+23.0),vnoise3(mk/17.0+37.0))-0.5);
+  vec3 p=mk/S+500.0, pw=p+wob*0.30, b=floor(pw), up=normalize(mk), e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e); vec4 acc=vec4(0.0); float sum=1e-28, want=mix(0.05,1.08,P);
+  for(int i=0;i<27;i++){
+    vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr; float g=1.0-dot(dv,dv)/1.40; if(g<=0.0)continue;
+    float k=min(floor(hash3(id+71.7)*12.0),11.0), a=DA[int(k)]-wa+(hash3(id+93.1)-0.5)*0.5+(hash3(id+101.9)<0.5?0.0:3.14159265), sa=sin(a), ca=cos(a); vec3 d=(p-ctr)*S/600.0;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5; u=1.0-abs(1.0-mod(u,2.0)); float m=0.002*exp2(lod); u=clamp(u,m,1.0-m);
+    vec4 t=texture2DLodEXT(uSand,vec2(mod(k,4.0)+u.x,2.0-floor(k/4.0)+u.y)/vec2(4.0,3.0),lod); float o=t.a-want; g*=g*exp(-2.5*o*o); g*=g; g*=g; g*=g; g=max(g,1e-27); acc+=t*g; sum+=g;
+  }
+  return acc/sum;
+}
 /* REAL ICE (3.39). The same way of laying: points about 60 km apart, each with a
    piece turned its own way. A piece carries its own cracks and floes at their true
    size, so where two meet one simply ends, along a ragged line. row counts from
@@ -8731,7 +8671,10 @@ void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
-  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG); }
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
+    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
+      vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
+      q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); } }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
@@ -9423,18 +9366,6 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
-   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
-   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
-   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
-   After the next bake this file and uOld go. */
-vec3 newLook(vec4 s){
-  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
-  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
-  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
-  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
-}
-
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
 vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
@@ -9514,7 +9445,6 @@ void main(){
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
   }
-  col=newLook(vec4(col,al));
   float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the
@@ -9874,8 +9804,8 @@ const SPEED=+(q.get('speed')||2), SPIN=q.has('spin')?+q.get('spin'):(REDUCED?0:0
 const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
-const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20270101-0020';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const SHEET_V='20270101-345', FIELD_V='20270101-345', IMAGERY_V='20270101-345';
+const DATA_V='20270101-0147';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */

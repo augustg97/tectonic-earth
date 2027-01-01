@@ -89,6 +89,25 @@ vec3 groundTiles(vec3 mk, vec3 c, float T, float h, float lod){
   }
   return acc/sum;
 }
+/* WHOLE DESERTS (3.45). uSand holds twelve pieces of real desert, each 600 km wide (build/desert_atlas.py): dunes with the
+   bare corridors round the rocks, sand feathering out down the wind, plateaus cut by sandy valleys, orange country grading to
+   cream over a hundred km. They are strewn about 240 km apart, each turned until its dunes run along the wind of this place.
+   Several overlie every point, and the one whose sand agrees best with how likely sand is here (P) shows: so the pieces meet
+   along their own shores, and the rocks of one do not end in the open sand of the next. a: how much of it is sand. */
+uniform sampler2D uSand;
+const float DA[12]=float[12](1.05,1.00,0.47,3.06,1.84,0.75,0.68,0.77,0.52,0.42,3.09,2.56);
+vec4 desertTiles(vec3 mk, float P, float wa, float lod){
+  const float S=240.0; vec3 wob=vec3(vnoise3(mk/60.0+3.0),vnoise3(mk/60.0+17.0),vnoise3(mk/60.0+31.0))-0.5; wob+=0.5*(vec3(vnoise3(mk/17.0+5.0),vnoise3(mk/17.0+23.0),vnoise3(mk/17.0+37.0))-0.5);
+  vec3 p=mk/S+500.0, pw=p+wob*0.30, b=floor(pw), up=normalize(mk), e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e); vec4 acc=vec4(0.0); float sum=1e-28, want=mix(0.05,1.08,P);
+  for(int i=0;i<27;i++){
+    vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
+    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr; float g=1.0-dot(dv,dv)/1.40; if(g<=0.0)continue;
+    float k=min(floor(hash3(id+71.7)*12.0),11.0), a=DA[int(k)]-wa+(hash3(id+93.1)-0.5)*0.5+(hash3(id+101.9)<0.5?0.0:3.14159265), sa=sin(a), ca=cos(a); vec3 d=(p-ctr)*S/600.0;
+    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5; u=1.0-abs(1.0-mod(u,2.0)); float m=0.002*exp2(lod); u=clamp(u,m,1.0-m);
+    vec4 t=texture2DLodEXT(uSand,vec2(mod(k,4.0)+u.x,2.0-floor(k/4.0)+u.y)/vec2(4.0,3.0),lod); float o=t.a-want; g*=g*exp(-2.5*o*o); g*=g; g*=g; g*=g; g=max(g,1e-27); acc+=t*g; sum+=g;
+  }
+  return acc/sum;
+}
 /* REAL ICE (3.39). The same way of laying: points about 60 km apart, each with a
    piece turned its own way. A piece carries its own cracks and floes at their true
    size, so where two meet one simply ends, along a ragged line. row counts from
@@ -198,7 +217,10 @@ void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
-  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG); }
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
+    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
+      vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
+      q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); } }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }

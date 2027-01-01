@@ -698,7 +698,9 @@ const W = () => document.getElementById('app').contentWindow;
        as an RGBA PNG, north up, alpha = ocean mask. build/bake_sheets.py drives
        this and encodes the result into web/sheets/. Residency first: the app
        decodes a keyframe's fields only near the age it is showing, so jump
-       there, then let bake() report pending until every kind has landed. */
+       there, then let bake() report pending until every kind has landed. Since 3.45 a sheet
+       is laid from finished ground (sheetFromGround in app.js); ?flat=1 bakes the
+       old way, straight from the terrain shader. */
     const [i0, i1] = q.get('bake').split('-').map(Number);
     const W = +(q.get('sheet') || 4096);
     for (let i = i0; i <= i1; i++) {
@@ -708,7 +710,7 @@ const W = () => document.getElementById('app').contentWindow;
          itself kicks the decodes it is missing and reports pending until they
          land; nothing else is needed to make them land. */
       let r = null;
-      for (let t = 0; t < 600; t++) { r = A.sheets.bake(i); if (r.ready || r.error) break; await sleep(250); }
+      for (let t = 0; t < 1200; t++) { r = q.get('flat') ? A.sheets.bake(i) : await A.sheets.ground(i); if (r.ready || r.error) break; await sleep(250); }
       if (!(r && r.ready)) { console.log('bake', i, 'FAILED', JSON.stringify(r)); continue; }
       const p = A.sheets.png(i);
       if (p.error) { console.log('bake', i, 'ERROR', p.error); continue; }

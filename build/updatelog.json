@@ -2,6 +2,37 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.45",
+   "date": "1 January 2027",
+   "title": "One planet, at every distance",
+   "summary": "The globe keeps its full look while you move through time, and its deserts, woods and coasts are closer to real ones.",
+   "sections": [
+    {
+     "name": "Loading",
+     "items": [
+      "All 251 world maps are made from the finished ground, so the globe has the same colors and land before and after the close detail arrives.",
+      "When you step to another age, the ground you were looking at stays sharp until the new ground is complete. Then one dissolves into the other.",
+      "Close views are ready about three times as fast."
+     ]
+    },
+    {
+     "name": "Deserts",
+     "items": [
+      "Sand seas are laid from twelve whole deserts seen from space, with their dunes turned to the wind of the age.",
+      "Dry and wet regions of the last 420 million years now follow the salt and coal found in rocks of each age."
+     ]
+    },
+    {
+     "name": "Plants and coasts",
+     "items": [
+      "Forests end at real edges, with clearings and outlying woods.",
+      "Drowned rocky coasts have crowds of small islands, and old shelves vary in width as today's do.",
+      "No two volcanoes are alike."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.44",
    "date": "31 December 2026",
    "title": "Rocks, deserts and volcanoes",

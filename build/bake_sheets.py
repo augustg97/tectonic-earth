@@ -9,8 +9,13 @@ and the ambient build never run the terrain shader at all.
 
     python3 bake_sheets.py                    # all keyframes, 4096 wide, into ../web/sheets
     python3 bake_sheets.py --range 90-110     # a slice
-    python3 bake_sheets.py --width 2048       # the lean set (the ambient build's), into ../web/sheets2048
+    python3 bake_sheets.py --lean             # the same, and the lean set (the ambient build's) into ../web/sheets2048
     python3 bake_sheets.py --quality 80       # AVIF quality (default 82)
+
+Since 3.45 a sheet is laid from finished ground (sheetFromGround in app.js):
+all 328 tiles of the first level, with their valleys, real ground and sea
+floor, so that the globe looks the same before the close ground loads and
+after. It needs workers and about a second a sheet on an M5 Ultra.
 
 It drives the real app headless through _verify.html?bake= (the same driver
 the screenshot harness uses), waits for every requested sheet to land in
@@ -55,6 +60,24 @@ def _port_up(port):
         s.close()
 
 
+def _encode(job):
+    from PIL import Image
+    try:
+        import pillow_avif  # noqa: F401
+    except ImportError:
+        pass
+    src, out, lean, quality, keep = job
+    im = Image.open(src).convert("RGBA")
+    im.save(out, "AVIF", quality=quality, speed=6)
+    if lean:
+        # each channel alone: a resize of RGBA would weight the colour by the land flag in alpha
+        os.makedirs(os.path.dirname(lean), exist_ok=True)
+        Image.merge("RGBA", [c.resize((2048, 1024), Image.BOX) for c in im.split()]).save(lean, "AVIF", quality=quality, speed=6)
+    if not keep:
+        os.remove(src)
+    return os.path.getsize(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--width", type=int, default=4096)
@@ -62,6 +85,9 @@ def main():
     ap.add_argument("--quality", type=int, default=82)
     ap.add_argument("--out", default=None, help="output directory (default: web/sheets at 4096, web/sheets<width> otherwise)")
     ap.add_argument("--keep-png", action="store_true")
+    ap.add_argument("--lean", action="store_true", help="also cut web/sheets2048 from the same pictures")
+    ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 4) // 4), help="encoders at once")
+    ap.add_argument("--flat", action="store_true", help="straight from the terrain shader, as before 3.45")
     ap.add_argument("--software", action="store_true", help="allow SwiftShader (very slow)")
     a = ap.parse_args()
 
@@ -95,6 +121,8 @@ def main():
         if a.software:
             flags += ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
         url = "http://127.0.0.1:%d/_verify.html?bake=%d-%d&sheet=%d" % (SERVE_PORT, i0, i1, a.width)
+        if a.flat:
+            url += "&flat=1"
         # BAKE_APP=_bakeapp.html points the driver at a frozen copy of the page,
         # so a long bake does not pick up edits to app.js mid-run (a chunk that
         # loads a half-edited page bakes nothing and says so late).
@@ -122,11 +150,12 @@ def main():
 
     # Encode. AVIF with alpha: the ocean mask survives, and a shaded world is
     # photographic content, which is where AV1 earns its keep (README 7.13).
-    from PIL import Image
+    from PIL import features
     try:
         import pillow_avif  # noqa: F401
     except ImportError:
-        raise SystemExit("bake_sheets: pip install pillow-avif-plugin")
+        if not features.check("avif"):
+            raise SystemExit("bake_sheets: pip install pillow-avif-plugin")
     # THE SET'S FOLDER FOLLOWS ITS WIDTH (3.20). There was one output folder,
     # so `--width 2048` wrote the lean set over the 4096 one it had just been
     # run after, and left web/sheets2048 holding the previous release's
@@ -138,20 +167,18 @@ def main():
     m = json.load(open(mpath)) if os.path.exists(mpath) else {"w": a.width, "h": a.width // 2, "files": {}}
     if m.get("w") != a.width:
         m = {"w": a.width, "h": a.width // 2, "files": {}}
-    total = 0
+    total, jobs = 0, []
     for i in range(i0, i1 + 1):
         src = os.path.join(VERIFY, "sheet_%03d.png" % i)
-        if not os.path.exists(src):
-            continue
-        age = manifest[i]["age"]
-        name = manifest[i]["e"].replace("_e.avif", "_s.avif").replace("_e.webp", "_s.avif")
-        im = Image.open(src).convert("RGBA")
-        im.save(os.path.join(OUT, name), "AVIF", quality=a.quality, speed=6)
-        total += os.path.getsize(os.path.join(OUT, name))
-        m["files"][str(age)] = name
-        if not a.keep_png:
-            os.remove(src)
-        print("\r  encoded %s (%d/%d)" % (name, i - i0 + 1, i1 - i0 + 1), end="", flush=True)
+        if os.path.exists(src):
+            name = manifest[i]["e"].replace("_e.avif", "_s.avif").replace("_e.webp", "_s.avif")
+            jobs.append((src, os.path.join(OUT, name), os.path.join(WEB, "sheets2048", name) if a.lean else None, a.quality, a.keep_png))
+            m["files"][str(manifest[i]["age"])] = name
+    from multiprocessing import Pool
+    with Pool(a.jobs) as pool:
+        for k, size in enumerate(pool.imap_unordered(_encode, jobs)):
+            total += size
+            print("\r  encoded %d / %d" % (k + 1, len(jobs)), end="", flush=True)
     print()
     json.dump(m, open(mpath, "w"), separators=(",", ":"))
     print("bake_sheets: %d sheets in manifest, %.1f MB this run -> %s" % (len(m["files"]), total / 1e6, OUT))

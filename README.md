@@ -1049,6 +1049,24 @@ Third of five releases from the list toward Google Earth (items 5, 7 and 11).
 
 **Speed.** The first version took 15 to 35 % longer a frame in playback than 3.43. Most of it was noise reads for ground that had no cone, crater or sand, so each group now ends early and shares its noise. At 5800x3000 on the Mac Studio the median frame is 27 to 44 ms against 25 to 61 ms in 3.43 (300, 60, 450 and 180 Ma).
 
+### 5.41 One planet before and after loading (3.45, 2027-01-01)
+
+Fourth of five releases from the list toward Google Earth (items 8, 10 and 12), with August's two notes on 3.44: ground that pops in when the age changes, and deserts that still looked wrong.
+
+**The world sheets are laid from finished ground.** A sheet was the terrain shader run once over a flat picture: no cut valleys, none of the real ground or sea floor. So the globe in motion, and the globe before its close ground had loaded, was a grey and blurred relative of the finished one. `sheetFromGround()` in `app.js` makes all 328 tiles of the first level for a keyframe, as for a view, and lays them side by side. `bake_sheets.py` drives it, a second a sheet on the Mac Studio, and `--lean` cuts the 2048 set from the same pictures. `_newlook.glsl` and `uOld` are gone.
+
+**The view first.** After a step in age the tiles of the view were made after the coarsest level of the whole planet, and behind them each batch of ninety parents waited its own 0.9 s for sea-floor sheets. Now the view goes first, the floor sheets for all of it are sent for at once, twice as many cuts are out on a strong machine, a read counts for what it costs the card (a sixth of a drawing), and finished tiles reach the stack by a blit (1 to 2 ms a batch where a copy took 5). At 5800x3000 on the Mac Studio a step at zoom 1.25 (747 tiles) is whole in 1.7 to 2.8 s, and took 7 to 9 s in the same test before.
+
+**All at once** (`_pyrHolds()`, `_pyrRaise()`). Tiles were shown one by one as they came, so for seconds the picture was a patchwork of two ages. Where older ground (up to some 35 Myr off) covers the view, it now stands, carried along its crust, until the last needed tile is there, and then the two dissolve. Where there is none, the view sharpens a level at a time, each when all of it has come. What a pan brings in from outside is shown at once. A step left before it was whole leaves nothing behind. A coast drawn before its floor sheet came is cut and drawn once more when the view has all it needs.
+
+**Rain moved toward the record.** `record_rain.py` shifts the rain toward 1,893 dated salt beds and 5,354 coals (Cao et al. 2018, after Boucot et al. 2013), 1,500 km wide at half strength, then 480 km wide. Tested on beds left out of the fit, salt on dry ground rises from 51 to 62 % (66 to 10 Ma), 44 to 67 % (145 to 66), 35 to 66 % (252 to 145), 34 to 54 % (300 to 252) and 15 to 35 % (420 to 300), and less coal lies on dry ground in every window. Rivers, rocks and plants of those ages follow.
+
+**Whole deserts** (GRFRAG, `desertTiles()`). Dune lines drawn by formula along the wind looked like brushed fur close in. `desert_atlas.py` reads twelve pieces of real desert, 600 km wide, and FRAG now says only how likely sand is at a place. The pieces are strewn 240 km apart, turned so that their dunes follow the wind of the age, and the piece whose own sand lies where sand is likely wins. So dunes come with the rock, gravel and pans that lie between them in life.
+
+**Woods with an edge.** Plant cover comes from rain maps in 20 km cells and faded from forest to grass like a mist. A noise now decides place by place, so a wood ends at clearings and outliers, and before land plants wet ground carries thin films of microbes.
+
+**Coasts.** A hard coast that the sea has drowned has a crowd of islets before it. Old shelves vary in width as today's do. Where three plates meet, the choice of the far plate is read a little way off, which took the last square steps out of the sea floor. No two volcanoes are alike: each has its own age, stretch and collapsed side.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1167,7 +1185,7 @@ First of five releases from the thirteen-item list toward Google Earth (items 1,
 
 **Lakes.** Colour follows climate and setting, with two numbers of the lake's own: clear navy, jade from rock flour near ice, tan with silt, turquoise, algae, black, and salt pans with a white rim. `smallLakes()` adds one possible lake for each 26 km of crust where the climate and ground allow it (scoured cold plains, mountain hollows, dry pans, a few round craters); they show in close views.
 
-**The sheets are recoloured on the way.** The world sheets still hold the look of 3.39. `_newlook.glsl` turns their colours into the new ones (a quadratic fit over sheet and tile pairs, 11 of 255 left over at sea, 17 on land) in `LFRAG` and `AFRAG`. **When the sheets are baked again in the new look, remove `_newlook.glsl` and `uOld`,** or everything is converted twice.
+*(Until 3.45, which baked the sheets anew and removed this.)* **The sheets are recoloured on the way.** The world sheets still hold the look of 3.39. `_newlook.glsl` turns their colours into the new ones (a quadratic fit over sheet and tile pairs, 11 of 255 left over at sea, 17 on land) in `LFRAG` and `AFRAG`. **When the sheets are baked again in the new look, remove `_newlook.glsl` and `uOld`,** or everything is converted twice.
 
 **Cost, on a Mac Studio at 2900x1500.** A pan across the Atlantic took 19 to 24 ms in the middle frame with 3.41.1 and 21 to 26 ms now; 95 % of frames were under 26 to 33 ms then and under 31 to 35 ms now.
 
@@ -2209,6 +2227,25 @@ The stack holds six maps in one texture, and the second keyframe's reads are wri
 
 Rift cliffs were drawn along lines of equal distance to the rift. At a rift's end and between two rifts those lines bend back and close, and at 20 Ma East Africa carried black rings and squiggles. The distance grows at its full rate only beside a rift, so the length of its gradient (`gl`) now fades the cliffs out elsewhere.
 
+### 7.144 The stand-in must be made the way the real thing is
+
+The world sheets were baked by one path (the shader over a flat picture) and the close ground drawn by another (cut, then laid with real ground). Each release improved the second, and the gap between them grew until loading looked like a change of planet. What stands in for a picture has to come out of the same pipeline.
+
+### 7.145 A queue that waits in shares waits many times
+
+Ninety parents at a time may hold ground for their children, and a tile with a coast waited 0.9 s for the sea floor before it was drawn. Each ninety started its wait when its turn came. Ask for everything a view needs when the view is known, and let the clock run once.
+
+### 7.146 A limit in the map's own cells is a stencil
+
+Relief from the 10 km map, used as a hard gate for sand, cut a block with straight sides out of a sand sea (180 Ma, 17 W 37 S). The gate thins the sand in rags now, and the carved slopes decide the rest. The same holds for any threshold on a coarse map: give it a noise about as wide as its cells.
+
+### 7.147 A list cut to length after its members are marked
+
+`_pyrSpare()` marked every tile it looked at as wanted and then cut the list to the room there was. A tile past the cut was
+never made, and still kept its page, since wanted tiles are not let go. After some zooms (1.20 to 1.16 over 12 E 40 N) no
+page was free and the globe never came to rest; with a small stack the view itself could stay unfinished. A tile is marked
+only when it is on the list. Found by reading the code from outside (Astra, 3.45); pictures never showed it.
+
 ## 8. Sources
 
 | role | source |
@@ -2228,6 +2265,8 @@ Rift cliffs were drawn along lines of equal distance to the rift. At a rift's en
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
 | Sea floor, today's crust | GEBCO Compilation Group (2024), GEBCO 2024 Grid, doi:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f; public domain; read from the open copy on source.coop; slopes in `web/imagery/floor_*.webp` and `web/floor/` |
 | Ground colour | ESA WorldCover Sentinel-2 composite 2021, 179 places averaged over squares of 28 km, in `build/ground_color.npz`; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0. The display curve was matched to Google Earth pictures by eye and by 17 samples; no such picture is shipped |
+| Real deserts | ESA WorldCover Sentinel-2 composite 2021, twelve places of 600 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/desert.json` |
+| Salt and coal beds | Cao, W. et al. (2018), *Geological Magazine*, after Boucot, A. J. et al. (2013); places and ages read by `rock_map.py` and `record_rain.py`, table not included |
 | Rock of today | Hartmann, J. & Moosdorf, N. (2012), Global Lithological Map (GLiM) v1.0, half-degree grid, doi:10.1594/PANGAEA.788537, supplement to *G³* 13, Q12004; CC BY 3.0; smoothed and carried back in `web/fields/*_g.webp` |
 | Salt, coal and glacial beds | Cao, W. et al. (2018), *Geological Magazine*, supplement on earthbyte.org, after Boucot et al. (2013). The salt beds place the pans; all three check the climate. The table states no licence and is not passed on |
 | Real ice | Sentinel-2 L2A scenes 2022-2023 from the open sentinel-cogs bucket on AWS, sixteen pieces; contains modified Copernicus Sentinel data [2022-2023]; scenes in `web/imagery/ice.json` |
