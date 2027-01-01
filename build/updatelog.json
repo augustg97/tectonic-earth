@@ -2,6 +2,43 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.44",
+   "date": "31 December 2026",
+   "title": "Rocks, deserts and volcanoes",
+   "summary": "The ground now shows what it is made of, sand lies where the wind left it, and volcanic country looks volcanic.",
+   "sections": [
+    {
+     "name": "Rocks",
+     "items": [
+      "Dark lava plains, cream limestone and red beds follow each piece of crust through time. The Siberian Traps are black at 250 million years ago because they had just erupted.",
+      "Today's rocks come from a real world map."
+     ]
+    },
+    {
+     "name": "Deserts",
+     "items": [
+      "Sand seas follow the winds around high ground and run from cream to orange, with frayed edges.",
+      "White salt pans mark places where salt of that age has been found. Pale gravel fans lie at the foot of dry mountains."
+     ]
+    },
+    {
+     "name": "Volcanoes and craters",
+     "items": [
+      "Cones, calderas and lava flows stand behind trenches and along rifts, and the tallest carry snow.",
+      "Continents that part break in long rows of cliffs.",
+      "The largest impact craters stay visible until they wear away."
+     ]
+    },
+    {
+     "name": "Fixes",
+     "items": [
+      "Mountain relief no longer shifts between two ages.",
+      "The globe recovers better after the graphics card is interrupted or a file fails to load."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.43",
    "date": "31 December 2026",
    "title": "Mountains with a grain, rivers with a country",

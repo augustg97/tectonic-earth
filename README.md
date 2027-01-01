@@ -1031,6 +1031,24 @@ The world sheets are baked without carving, and storms are not in them, so none 
 
 **Measured** in the Mac's browser pane at 5800 x 3000: a zoom from 2.6 to 1.35 and back with clouds, middle frame 24 ms, 95th percentile 33 to 39 ms, worst of a repeated run 60 (3.40: 111 before the clouds changed). A view of 900 tiles is whole about 4 s after a move in time and shows ground of some age all the while.
 
+### 5.40 Rocks, deserts and volcanoes (3.44, 2026-12-31)
+
+Third of five releases from the list toward Google Earth (items 5, 7 and 11).
+
+**What the ground is made of.** Until now a basalt plain or a red basin lay where a noise fell. `build/rock_map.py` walks each piece of crust back through the older keyframes: a warm shallow sea leaves limestone, low dry land leaves red beds, a flood basalt leaves lava, an arc leaves ash, and high ground loses its top bed first. The result is the twelfth field, `_g`, for all 251 ages (17 MB): lava, limestone, red beds and sand at 1024x512, salt, live volcanoes, the wind's turn and the distance to a rift at 512x256. It rides in the stack texture (`STK_H` 2816, band `g`), so no sampler was added.
+
+**The mapped rock of today lies over it.** GLiM at half a degree (Hartmann & Moosdorf 2012) decides at 0 Ma and fades with age, a third left at 40 Myr, because the bed on top then was another one. Tested against that map, the rule alone is a weak guide to single places: it puts 4.6 times as much lava where lava is mapped as elsewhere, and 2 times as much limestone, but only one in five cells it calls lava is lava. Its totals are right (7.9 % of the land against 6.9 % for all volcanic rock; limestone was twice too common and was halved).
+
+**Salt where it was found.** 1,630 dated gypsum and salt beds of the last 410 Myr (Cao et al. 2018, after Boucot et al. 2013) mark the pans of their own ages, where the model has the ground dry. The same table is a check on the climate: recorded coal lies on ground the model calls dry in 13 % of cases (27 % of the land is dry), glacial beds on ground below 5 C in 63 %. Salt beds lie on dry ground in only 31 % (25 % of the land), 47 % since 66 Ma and 13 % before 300 Ma. So the model's old deserts are not in the right places; see MODEL-GAPS.
+
+**Sand goes where the wind takes it.** Loose sand is taken from dry low floors, carried down the wind bent round high ground, and dropped where the ground rises. The seas' edges fray along the wind. Each hemisphere had been given the other's dune direction (7.140). Dry basins get white pans and threads, and a pale gravel apron with braided washes lies at the foot of dry mountains.
+
+**Volcanic country** (FRAG, "VOLCANOES, RIFTS AND CRATERS"). Cones stand in fields behind trenches, over plumes and along rifts, some with a caldera, a lake, a lava tongue or a snow cap. A continent that parts has cliff behind cliff facing the rift. The eight widest craters of an age show at their crust's place for as long as `sl` in hotspots.json says. All of it is off today, where the real ground has its own, and comes in between 1.5 and 6 Ma.
+
+**Faults found by outside review.** Two other models read the code of 3.42 and of this release. Fixed: failed sea-floor sheets kept their place and their tiles never asked again; a lost graphics context left the work counter up and the stacked maps empty; the relief deficit of the second keyframe was read from two other maps' rows (wrong since 3.38); ice hid the floor test; eruptions were counted twice where the time step grows; and rock colour leaked where the map has none, more so from far off. The rock map of 1000 Ma was empty, because its walk had no older age to start from; that state now stands for 100 Myr. Lava tongues were cut off at the edge of their grid cell.
+
+**Speed.** The first version took 15 to 35 % longer a frame in playback than 3.43. Most of it was noise reads for ground that had no cone, crater or sand, so each group now ends early and shares its noise. At 5800x3000 on the Mac Studio the median frame is 27 to 44 ms against 25 to 61 ms in 3.43 (300, 60, 450 and 180 Ma).
+
 ## 6. Build and deploy
 
 ```bash
@@ -2175,6 +2193,22 @@ Bands across a direction field are only straight if the field is. In Nevada the 
 
 `mvRead()` compares the four points round a place. Neighbours on the diagonal are 1.4 times as far apart to begin with, and a coarser map (weak machines use half the size) starts out past any fixed limit. A limit in kilometres turned stretched ground into a grid of cells. Test derivatives over more than one cell of the map they come from, or the cells show.
 
+### 7.140 In the ground shader's frame y runs south
+
+`dirFromUv()` gives directions whose y points to the SOUTH pole, so `Eax` points west and `Nax` south, and true latitude is `-asin(sdir.y)`. A pattern without a direction does not show it. Wind, dunes and light do: each hemisphere had the other's dune lines until 3.44.
+
+### 7.141 A comment on a one-line block swallows what follows it
+
+Much of FRAG is long lines. A `//` put after the first statement of a line switches off the rest of it, the shader still compiles, and `check_shader.py` is content. The craters lost their shading that way. Put the comment at the end or start a new line.
+
+### 7.142 Two keyframes, two sets of rows
+
+The stack holds six maps in one texture, and the second keyframe's reads are written out by hand in places. One had the wrong factor (0.5 for 0.25) from 3.38 to 3.43, and showed only as relief that changed toward the end of an interval. Read a band through its own function for both.
+
+### 7.143 Lines of equal distance close into rings
+
+Rift cliffs were drawn along lines of equal distance to the rift. At a rift's end and between two rifts those lines bend back and close, and at 20 Ma East Africa carried black rings and squiggles. The distance grows at its full rate only beside a rift, so the length of its gradient (`gl`) now fades the cliffs out elsewhere.
+
 ## 8. Sources
 
 | role | source |
@@ -2194,6 +2228,8 @@ Bands across a direction field are only straight if the field is. In Nevada the 
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
 | Sea floor, today's crust | GEBCO Compilation Group (2024), GEBCO 2024 Grid, doi:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f; public domain; read from the open copy on source.coop; slopes in `web/imagery/floor_*.webp` and `web/floor/` |
 | Ground colour | ESA WorldCover Sentinel-2 composite 2021, 179 places averaged over squares of 28 km, in `build/ground_color.npz`; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0. The display curve was matched to Google Earth pictures by eye and by 17 samples; no such picture is shipped |
+| Rock of today | Hartmann, J. & Moosdorf, N. (2012), Global Lithological Map (GLiM) v1.0, half-degree grid, doi:10.1594/PANGAEA.788537, supplement to *G³* 13, Q12004; CC BY 3.0; smoothed and carried back in `web/fields/*_g.webp` |
+| Salt, coal and glacial beds | Cao, W. et al. (2018), *Geological Magazine*, supplement on earthbyte.org, after Boucot et al. (2013). The salt beds place the pans; all three check the climate. The table states no licence and is not passed on |
 | Real ice | Sentinel-2 L2A scenes 2022-2023 from the open sentinel-cogs bucket on AWS, sixteen pieces; contains modified Copernicus Sentinel data [2022-2023]; scenes in `web/imagery/ice.json` |
 | Real ridge spacing and slope | Copernicus DEM GLO-90, six ranges, used only to fit and check the carving; © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA |
 | Storm size | Chavas, Lin, Dong & Lin (2016), *J. Climate* 29; Lu & Chavas (2022), arXiv 2108.08496; Stansfield & Reed (2021), *JGR Atmospheres* 126; Wang, Chavas & Schenkel (2025), *PNAS*; day length: Mitchell & Kirscher (2023), *Nature Geoscience* 16 |

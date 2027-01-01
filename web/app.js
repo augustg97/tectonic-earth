@@ -31,7 +31,7 @@ const state={
   gtilt:0, head:0, spin:1, mapLon:0
 };
 let DATA={};   // timeline, boundaries, plates, hotspots, labels
-let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], ICI=[], TCI=[], BMI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
+let ELI=[], RNI=[], MOI=[], WLI=[], SFI=[], OCI=[], VLI=[], PLI=[], ICI=[], TCI=[], BMI=[], GMI=[], FRI=[], FQI=[], FXI=[];   // elevation / rainfall / motion / lake-depth / surface-process / ocean-structure / displacement fields
 let WOLD=null, WOLD_TEX=null;         // present-day lakes minus the Holocene ones
 const MOTDATA=new Map();      // keyframe -> decoded motion pixels (CPU side)
 /* UNIFIED IMAGE+TEXTURE RESIDENCY (crash fix, 2026-07-30 evening).
@@ -81,7 +81,7 @@ const TEX_BUDGET=(MACHINE.mem<8?360:950)*1048576;
    FIELD_KINDS order put m/w/d/o ahead of v/p, so at playback speed the
    decode budget was spent before the motion model ever got a slot --
    measured 33-48% of playback frames with uWarp or uMat dark. */
-const KIND_PRIORITY=['e','r','v','p','i','w','d','o','m','t','b','f','q','x'];
+const KIND_PRIORITY=['e','r','v','p','i','w','d','o','m','t','b','g','f','q','x'];
 const _bmPending=new Map();   // kind+i -> in-flight decode promise
 /* Textures bound to the material in the last couple of frames are PINNED
    against eviction. Without this, a fast slider scrub floods the cache with
@@ -221,7 +221,7 @@ function ensureBitmap(kind,i,force){
 }
 function fieldImage(kind,i){
   if(_BITMAPS){const e=TEXCACHE.get(kind+i);return(e&&e.bm)||null;}
-  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
+  return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='g'?GMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
 }
 function getTex(kind,i){
   const key=kind+i;
@@ -231,7 +231,7 @@ function getTex(kind,i){
     if(!e||!e.bm)return null;             // not decoded into the window yet
     src=e.bm;
   }else{
-    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
+    src=(kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='g'?GMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i];
     if(!src)return null;
     if(!e){e={bm:null,t:null,u:0,b:(src.width*src.height*8)||2097152};
       TEXCACHE.set(key,e);_texBytes+=e.b;}
@@ -271,13 +271,13 @@ function getTex(kind,i){
    documented at the FRAG uniforms (stkFore, stkTect, foldTaps): _f rows 0-511
    full width; _t rows 512-767 twice side by side, so the right-hand copy wraps
    at the dateline; _q at (0,768), _x at (512,768). A stack is a TEXCACHE entry
-   ('s'+i, 8 MB, no bitmap), so the budget and eviction treat it like a field;
+   ('s'+i, 11 MB, no bitmap), so the budget and eviction treat it like a field;
    `have` records the bands filled so far, and bindStacks() sends a band that
    one keyframe of the pair lacks to the other, which is the per-field fallback
    the separate samplers had. Terrain shader: 20 units -> 16; check_shader.py
    counts them. */
-const STK_W=1024, STK_H=2048, STK_BYTES=STK_W*STK_H*4;
-const STK_BANDS={f:[[0,0]], b:[[0,512]], t:[[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024]]};   // _i, the ice map (3.28): 1024x1024, sea below land, full width (3.38)
+const STK_W=1024, STK_H=2816, STK_BYTES=STK_W*STK_H*4;
+const STK_BANDS={f:[[0,0]], b:[[0,512]], t:[[512,512]], q:[[0,768]], x:[[512,768]], i:[[0,1024]], g:[[0,2048]]};   // _g, what the ground is made of (3.44): 1024x768; _i, the ice map (3.28): 1024x1024, sea below land, full width (3.38)
 let _stkZero=null; const _stkPos=new THREE.Vector2();
 function stackEntry(i){
   const key='s'+i; let e=TEXCACHE.get(key);
@@ -316,10 +316,20 @@ function stackFill(i,get){
    missing from one keyframe reads from the other: _t and _f from i, else j;
    the _q/_x A-taps from i, else j; their B-taps from j, else i -- "one
    missing: a still", as the separate samplers had it. */
-function bindStacks(u,SA,SB){
+/* The craters that show at an age (3.44): the eight widest on land then, each at today's address of its crust, which is what matDir()
+   gives. `sl` in hotspots.json is how long, in Myr, one stayed to be seen. */
+function cratersAt(u,age){
+  if(!u.uCrat||!DATA.hotspots||u.uCrat.at===age)return; u.uCrat.at=age; const o=[];      // each material keeps its own list
+  for(const h of DATA.hotspots){ if(h.k!=='impact'||!(age<=h.age)||age<h.age-(h.sl||0)*1.02||age<2||(h.tr&&h.tr[0][0]!==0)||(!h.tr&&h.age>5))continue;
+    const lo=(h.tr?h.tr[0][1]:h.lon)*DEG, la=(h.tr?h.tr[0][2]:h.lat)*DEG; o.push([h.d/2,lo,la,Math.pow(Math.max(0,1-(h.age-age)/Math.max(h.sl*1.02,1)),0.6)*Math.min(1,(h.age-age)/0.3+0.2)]); }
+  o.sort((a,b)=>b[0]-a[0]); for(let i=0;i<8;i++){ const c=o[i], v=u.uCrat.value[i]; if(c)v.set(Math.cos(c[2])*Math.cos(c[1]),-Math.sin(c[2]),Math.cos(c[2])*Math.sin(c[1]),c[0]); else v.set(0,0,0,0); u.uCratF.value[i]=c?c[3]:0; }
+}
+function bindStacks(u,SA,SB,age){
+  cratersAt(u,age===undefined?state.age:age);
   u.stkA.value=SA.t; u.stkB.value=SB.t;
   const hA=SA.have, hB=SB.have, has=(k)=>hA.has(k)||hB.has(k);
   u.uTect.value=has('t')?1.0:0.0;
+  if(u.uStkRock)u.uStkRock.value.set(hA.has('g')?1:0, hB.has('g')?1:0);
   if(u.uStkMem)u.uStkMem.value=hA.has('b')?0:hB.has('b')?1:-1;   // what the crust remembers (3.43)
   u.uFore.value=has('f')?1.0:0.0;
   u.uFoldOn.value=has('q')?1.0:0.0;
@@ -386,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20261231-2313';
+const DATA_V='20270101-0020';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -475,7 +485,7 @@ async function loadAll(){
    So the only genuinely new requirement is that the frames around the CURRENT
    age be there, which is what ensureFrames and the prefetch pump below do. */
 const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
-                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['f',()=>FRI],
+                   ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['g',()=>GMI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
 const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
@@ -1063,7 +1073,7 @@ function initGL(){
     plateA:{value:null},uMat:{value:0},
     uTect:{value:0},uFore:{value:0},uFoldOn:{value:0},uDrainOn:{value:0},
     // the small-field stack: _t, _f, _q, _x of a keyframe in ONE texture (stackFill)
-    stkA:{value:null},stkB:{value:null},uStkSel:{value:new THREE.Vector4(0,0,0,0)},uStkSelB:{value:new THREE.Vector2(0,0)},uStkMem:{value:-1},
+    stkA:{value:null},stkB:{value:null},uStkSel:{value:new THREE.Vector4(0,0,0,0)},uStkSelB:{value:new THREE.Vector2(0,0)},uStkMem:{value:-1},uStkRock:{value:new THREE.Vector2(0,0)},uCrat:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))},uCratF:{value:[0,0,0,0,0,0,0,0]},
     uPlateQ:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,1,0))},
     mixf:{value:0},uTemp:{value:-0.55},uVeg:{value:1},uGrass:{value:1},uIceT:{value:-30},
     uSeaT:{value:-14},uSchem:{value:0},uDetail:{value:1},
@@ -1212,9 +1222,12 @@ function initGL(){
   cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
     /* nor have these: uploaded once and let go. Left in place they came back as nothing, which reads as the steepest slope there is (3.42). */
-    _floorTex=null; _fine=null; for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
+    _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
   });
-  cv.addEventListener('webglcontextrestored',()=>{ if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  /* A stack is put together on the card and has nothing to be filled from again but its parts (3.44). */
+  const stacksLost=()=>{ for(const [k,e] of [...TEXCACHE])if(e.have){ e.t.dispose(); _texBytes-=e.b; TEXCACHE.delete(k); } };
+  cv.addEventListener('webglcontextlost',stacksLost);
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -3675,7 +3688,7 @@ function bindStill(i){
   if(ps&&pr){u.plateA.value=ps;_bound.p=i;const Q=u.uPlateQ.value;
     for(let k=0;k<Q.length;k++){const q=pr[k]||[0,0,1,0];Q[k].set(q[0],-q[2],q[1],q[3]);}
     u.uMat.value=1.0;} else u.uMat.value=0.0;
-  const S=stackFill(i,T); bindStacks(u,S,S);      // _t _f _q _x: one texture, a still
+  const S=stackFill(i,T); bindStacks(u,S,S,DATA.timeline[i].age);      // _t _f _q _x: one texture, a still
   u.mixf.value=u.uIceM.value=0.0;
   bindClimate({i:i,j:i,t:0},DATA.timeline[i].age,0.0);
 }
@@ -3855,7 +3868,7 @@ function groundKey(){
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas,L.sheetA,L.sheetB].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,_picKey(),
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
-          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,
+          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,u.uStkRock.value.x,u.uStkRock.value.y,
           u.mixf.value,u.uDisp.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uSchem.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
@@ -3941,7 +3954,7 @@ function pyrKey(){
              u.dispA,u.plateA,u.stkA,u.stkB,u.uAtlas].map(x=>x.value?x.value.id:-1).join(',');
   return [state.age,state.shade,tex,(_groundTex?1:0)+(_iceBend?2:0)+(_floorTex?4:0),_mv.have[0]+2*_mv.have[1],
           u.uWarp.value,u.uMat.value,u.uTect.value,u.uFore.value,u.uFoldOn.value,u.uDrainOn.value,
-          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,
+          u.uStkSel.value.x,u.uStkSel.value.y,u.uStkSel.value.z,u.uStkSel.value.w,u.uStkSelB.value.x,u.uStkSelB.value.y,u.uStkMem.value,u.uStkRock.value.x,u.uStkRock.value.y,
           u.mixf.value,u.uAtlasOn.value,u.uTemp.value,u.uVeg.value,u.uIceT.value,u.uSeaT.value,
           u.uSnowball.value,u.uSeaTint.value,u.uDry.value,u.uGrass.value,u.uDetail.value,u.uEpoch.value.x].join('|');
 }
@@ -4023,6 +4036,7 @@ function _pyrDrop(t){ _ghostDrop(t); if(t.img){_stack.free.push(t.img); t.img=0;
 function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_parDrop(t);} r.tiles.clear(); if(r.low)_lows.push(r.low); if(r.T)_mv.pool.push(r.T.rt); if(r.fwd)_mv.pool.push(r.fwd); r.low=r.T=r.fwd=null; }
 /* Everything goes: the graphics card has lost it. */
 function pyrLost(){
+  _pyr.flight=Math.max(0,_pyr.flight-_pyr.reads.length);      // those will never come back, and counted for good they stopped the cutting (3.44)
   _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
   for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true; for(const m of MINIS.values())m.tex=null;
 }
@@ -4112,6 +4126,7 @@ function _batchRun(){
       if(g.px){g.i=C.length;C.push(g);} } q.g=g; }
   /* never a land tile without its ground: it waits for the next frame (3.42.2) */
   if(CARVE_ON)for(let i=D.length-1;i>=0;i--){ const q=D[i]; if(q.g.i<0&&!q.plain&&!q.t.sea&&!q.g.t.sea){ if(q.page!==q.t.img)_stack.free.push(q.page); D.splice(i,1); _pyr.bare=(_pyr.bare||0)+1; } }
+  u.uFloor.value.w=_floorTex?1:0;
   if(_groundTex&&C.length){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
@@ -4218,7 +4233,7 @@ function _deepRoom(){
 /* Move one tile along. Returns the pixels it had drawn, 0 if it has to wait, -1 when it is finished. */
 function _pyrStep(q){
   const t=_pyrTile(q); t.used=++_pyr.clock;
-  if(t.img&&!t.plain){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
+  if(t.img&&!t.plain){ if(!(t.rough&&t.sea&&_fineRest()&&!_floorWait(t)&&!_fineBad(t)))return -1; return _pyrDraw(t); }      // the sea's finer floor has come: once more with it (3.42.1)
   if(_pyr.slow&&!t.sea&&CARVE_ON&&!_pyr.failed){ if(!t.img)return _pyrDraw(t,true); if(!_pyr.finer)return -1; }
   if(_pyr.failed&&CARVE_ON&&!t.sea)return t.img?-1:_pyrDraw(t,true);      // no workers: ground without its cut valleys, in its own colours (3.42.2)
   if(!CARVE_ON||t.sea)return _pyrDraw(t);
@@ -4315,7 +4330,7 @@ function _cardProbe(){
 }
 function _pyrDraw(t,plain){           // asks for it: _batchRun() draws it with the frame's others
   if(_bq.cells+1>BATCH){_bq.full=true;return 0;}
-  t.rough=!!_floorTex&&_floorWait(t.on||t); if(t.rough&&!t.sea&&!plain&&!_pyr.slow&&_fineRest()&&performance.now()-((t.on||t).fw||0)<900)return 0;
+  t.rough=!!_floorTex&&(_floorWait(t.on||t)||_fineBad(t.on||t)); if(t.rough&&!t.sea&&!plain&&!_pyr.slow&&_fineRest()&&performance.now()-((t.on||t).fw||0)<900)return 0;
   const page=_page()||(t.img&&t.plain?t.img:0); if(!page){_bq.full=true;return 0;}      // no page left: in its own place
   const T=TectonicCarve; _bq.cells++; if(plain)t.on=null; _bq.draw.push({t,page,plain:!!plain,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
@@ -4894,20 +4909,21 @@ function _fineInit(){
 const _fq=new THREE.Quaternion(), _fv=new THREE.Vector3();
 const _groundAge=()=>_pyr.ref?_pyr.ref.age:state.age;                // in playback the ground is made for a keyframe ahead of the clock (3.42.1)
 function _fineOf(t){
-  if(t.L<2)return null; const A=_groundAge(), f=frameAt(A), key=A; if(t.fk===key)return t.fs; const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map();
+  if(t.L<2)return null; const A=_groundAge(), f=frameAt(A), key=A; if(Math.abs(A)>220)return null; if(t.fk===key)return t.fS;     // none of today's floor is left that far off: no sheets to fetch (3.44)
+   const T=TectonicCarve, nc=T.cols(t.L,t.r), R=T.rows(t.L), S=new Map();
   for(let j=0;j<3;j++)for(let i=0;i<3;i++){
     const lo=(t.c+i/2)/nc*2*Math.PI, la=((t.r+j/2)/R-0.5)*Math.PI*0.9999; _fv.set(-Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo));
     if(Math.abs(A)>0.5){ const s=_slotUnder(f.i,_fv); if(s<0||!_crustTurn(f.i,s,A,_fq))continue; _fv.applyQuaternion(_fq.conjugate()); }
     const u=(Math.atan2(_fv.z,-_fv.x)/(2*Math.PI)+1)%1, v=Math.asin(Math.max(-1,Math.min(1,_fv.y)))/Math.PI+0.5, c=Math.min(15,Math.floor(u*16)), r=Math.min(7,Math.floor((1-v)*8)); S.set(r+'_'+c,{id:r+'_'+c,r,c});
   }
-  t.fk=key; return t.fs=[...S.values()].slice(0,8);
+  t.fk=key; return t.fS=[...S.values()].slice(0,8);
 }
 function _fineReady(t){
   const S=_fineOf(t); if(!S||!S.length)return true; const F=_fineInit(), now=performance.now(); if(!t.fw)t.fw=now; let all=true; if(!F.got)return false;
-  for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id);
+  for(const s of S){ if(!F.got.has(s.id))continue; let e=F.on.get(s.id); if(e&&e.bad&&now-e.when>30000){F.on.delete(s.id);e=null;}
     if(!e){ if(!F.free.length){ let o=null; for(const [id,x] of F.on)if(x.ok&&(!o||x.used<F.on.get(o).used))o=id; if(!o||now-F.on.get(o).used<400){all=false;continue;} F.free.push(F.on.get(o).at); F.on.delete(o); }
       e={ok:false,bad:false,at:F.free.pop(),used:now}; F.on.set(s.id,e); const cut=(b,x)=>createImageBitmap(b,x,0,FINE_W,FINE_W,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'}), me=e;
-      F.fly++; fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;}).finally(()=>{F.fly--;}); }
+      F.fly++; fetch('floor/'+s.id+'.webp?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob();}).then(b=>Promise.all([cut(b,0),cut(b,FINE_W)])).then(bm=>{F.up.push([me,bm]);}).catch(()=>{me.bad=true;me.when=performance.now();F.free.push(me.at);}).finally(()=>{F.fly--;}); }      // a sheet that failed gives its place back and is asked for again after a while (3.44)
     e.used=now; if(!e.ok&&!e.bad)all=false; }
   return all;
 }
@@ -4920,6 +4936,7 @@ function _floorWait(t){                       // true: sheets this tile should h
   if(!_fineRest()){ const S=_fineOf(t); if(!S||!S.length)return false; if(!_fine)return true; const now=performance.now(); let w=false; for(const s of S){ const e=_fine.on.get(s.id); if(e){e.used=now; if(!e.ok&&!e.bad)w=true;} else if(!_fine.got||_fine.got.has(s.id))w=true; } return w; }
   return !_fineReady(t);
 }
+function _fineBad(t){ const S=_fine&&_fineOf(t); return !!S&&S.some(s=>{const e=_fine.on.get(s.id);return !!e&&e.bad;}); }      // one of its sheets failed: the tile stays rough, and is drawn again once a later try succeeds (3.44)
 /* One sheet a frame onto the card. */
 function _finePump(){
   const F=_fine; if(!F||!F.up.length)return; const [e,bm]=F.up.shift(), gl=renderer.getContext(), st=renderer.state; st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,F.h);

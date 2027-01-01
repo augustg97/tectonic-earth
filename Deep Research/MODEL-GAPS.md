@@ -8536,3 +8536,9 @@ At some keyframes the source fills a shelf-and-land outline with a flat lens ins
 - **Layered rock is a guess by history:** country that lay long under a shallow sea in the last 600 Myr, in patches of noise whose seed was picked so that today's Colorado Plateau, Karoo and Siberian plateau have it. No rock map went into it; 3.44 is to bring one.
 - **Where fold directions disagree** (the Great Basin above all) the grain is left out. The real one has a clear grain of its own there, from stretching, and that is not modelled.
 
+## Rocks, deserts and volcanoes (3.44): what is claimed and what is drawn
+
+- **Claimed:** today's rock types, at half a degree, from a real map; the big lava provinces, their dates and rough sizes; which ground lay under warm shallow sea; and that salt formed where a bed of that age has been found.
+- **A rule, and a weak one place by place:** the rock of every past age. Tested against today's map it has the right totals, but only one in five cells it calls lava is lava. No map of the surface rock of a vanished land exists.
+- **Known to be off: where the deserts lay before about 300 Ma.** Only 13 % of the recorded salt beds of 420 to 300 Ma lie on ground the model has dry, 28 to 36 % between 300 and 66 Ma, 47 % since. Coal fits much better. Moving the rain toward these records would change the plant cover too, so it belongs with the plants of 3.45.
+- **Drawn in the style of the real thing:** every single cone, caldera, lava tongue, rift cliff, dune and wash. Volcanoes stand where the model has an arc, a plume or a rift, and none is a named one. Craters are real ones at their real places; how long each stayed to be seen is an estimate.
