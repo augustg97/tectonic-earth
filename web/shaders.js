@@ -261,7 +261,7 @@ uniform vec4 uShoreB;   // x the waterline from the baked coast distance (?wline
    much river mud the coast supplies, the pixel's footprint in km, and the
    distance to the waterline in km (from the final height and its own
    screen-space gradient, so it is the drawn waterline's distance at any zoom). */
-float gSeaT=15.0, gSeaRiv=0.0, gSeaRing=0.0, gPxKm=10.0, gShoreKm=1000.0, gShoreG=0.0;
+float gSeaT=15.0, gSeaRiv=0.0, gSeaWet=0.0, gSeaRing=0.0, gPxKm=10.0, gShoreKm=1000.0, gShoreG=0.0;
 /* The share of the ~31 km ring of taps that is truly sea (below the water
    surface, not merely low): whether there is a shore within reach at all. */
 float gSeaTaps=0.0;
@@ -2425,9 +2425,9 @@ vec3 oceanColour(float z, vec3 sd, float latd){
       vec3 ms=matDir(sd); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(ms*55.0+9.0)+0.18*fbm3(ms*190.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
       g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-700.0,-250.0,zr)); }
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
-    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.50,0.76,gSeaRing);
+    float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.58,0.88,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
-    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.88*bay*smoothstep(-120.0,-15.0,zsb));
+    g=mix(g, mix(vec3(0.088,0.163,0.126),vec3(0.058,0.135,0.133),uSeaTint), 0.84*bay*(1.0-0.62*smoothstep(12.0,22.5,gSeaT)*(1.0-gSeaWet))*smoothstep(-120.0,-15.0,zsb));        // dark with what rivers bring: a bay of a dry warm coast stays clear (3.45)
     c=mix(c, g, uFloor.y);         // what gives those colours once the light (1.25), the noon sun and the air have been laid over it
   }
   return c;
@@ -3730,6 +3730,7 @@ void main(){
     gSeaT=T0sl;
     /* River mud, and enclosure: a lagoon or a sound ringed by land does not
        flush, and is green-brown whatever the climate. */
+    gSeaWet=smoothstep(0.16,0.50,Rf);
     gSeaRiv=max(clamp((Rf-0.16)/0.55,0.0,1.0), z<wl ? 0.85*smoothstep(0.62,0.90,landRing) : 0.0);
     gSeaRing=landRing;
   }
