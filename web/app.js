@@ -419,7 +419,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-1912';
+const DATA_V='20270101-1804';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -436,7 +436,7 @@ const IMAGERY_V='20270101-345';
    page, as always. The manifests stay in git and are always read locally.
    ?fieldbase= and ?sheetbase= override either for a test. */
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
-const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE'), SHEET_BIG_BASE=_base('sheetbigbase','SHEET_BIG_BASE');
+const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE');
 const SLOT_URL=_base('slotbase','SLOT_BASE')+'slots.bin';
 const MINI_BASE=_base('minibase','MINI_BASE')||'sheets1024/';
 async function loadAll(){
@@ -456,12 +456,10 @@ async function loadAll(){
      runs on, which a constrained device takes instead (a 4096 sheet is
      76 MB of bitmap and mipmapped texture). */
   (async()=>{
-    /* A third set since 3.51: 8192 wide, from a map repository of its own (SHEET_BIG_BASE), for cards that can hold it packed. */
-    const dirs=(MACHINE.mem<8)?['sheets2048/','sheets/']:(SHEET_BIG_BASE||_sq.has('big'))&&_sq.get('big')!=='0'&&!MACHINE.small?['sheets8192/','sheets/']:['sheets/'];
+    const dirs=(MACHINE.mem<8)?['sheets2048/','sheets/']:['sheets/'];
     for(const dir of dirs){
       try{const r=await fetch(dir+'manifest.json?v='+SHEET_V); if(!r.ok)continue;
         const m=await r.json(); if(!(m&&m.files))continue;
-        if(m.w>4096&&!_packer())continue;
         SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; break;
       }catch(e){}
     }
@@ -3642,7 +3640,7 @@ function _shippedSheet(i){
      site that ships its sheets never bakes one. */
   if((_sheetRetryAt.get(i)||0)>performance.now())return true;
   _shippedPending.add(i);
-  LOADER.get(((SHEET_MANIFEST.w>4096?SHEET_BIG_BASE:SHEET_BASE)||SHEET_DIR)+file+'?v='+SHEET_V,25,i)
+  LOADER.get((SHEET_BASE||SHEET_DIR)+file+'?v='+SHEET_V,25,i)
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{
       /* THE STRIP UPLOAD (round 2, 2026-09-07). A 4096 sheet is 32 MB of
@@ -3655,10 +3653,6 @@ function _shippedSheet(i){
          playback waits for it as for any late sheet. The decoded bitmap is
          closed once copied, so a shipped sheet resident costs its texture
          alone (44 MB) instead of texture plus bitmap. */
-      const pk=bm.width>4096?_packer():null;
-      if(pk){ const gl=renderer.getContext(), h=pk.begin(bm.width,bm.height,Math.min(4,renderer.capabilities.getMaxAnisotropy())); renderer.resetState();
-        const t=new THREE.Texture(); t.version=0; const q=renderer.properties.get(t); q.__webglTexture=h; q.__webglInit=true;
-        _sheetDrop(i); SHEETS.set(i,{rt:null,tex:t,packed:h,w:bm.width,ready:false,u:++_sheetClock,src:bm,launched:0,done:0,inflight:0,strips:16}); _shippedPending.delete(i); return; }
       const t=new THREE.DataTexture(null,bm.width,bm.height,THREE.RGBAFormat,THREE.UnsignedByteType);
       t.flipY=false; t.premultiplyAlpha=false; t.colorSpace=THREE.NoColorSpace;
       t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true;
@@ -3677,18 +3671,9 @@ function _shippedSheet(i){
       else _sheetRetryAt.set(i,performance.now()+3000);});
   return true;
 }
-/* A card that says it can pack and then cannot: the pictures of 4096 from here on. */
-async function _smallSheets(){ try{ const m=await (await fetch('sheets/manifest.json?v='+SHEET_V)).json(); if(m&&m.files){SHEET_MANIFEST=m;SHEET_DIR='sheets/';_shippedMissing.clear();} }catch(e){} }
-/* The packer of large pictures (web/bc7.js), made once for a context; null where the card cannot. */
-let _pack, _packGl=null;
-function _packer(){
-  if(!renderer||typeof TectonicPack==='undefined'||_sq.get('big')==='0')return null; const gl=renderer.getContext(); if(gl.isContextLost())return null;
-  if(_pack===undefined||_packGl!==gl){ _packGl=gl; _pack=TectonicPack.make(gl); } return _pack&&_pack.ok?_pack:null;
-}
 function _sheetDrop(i){
   const s=SHEETS.get(i); if(!s)return;
   if(s.src&&s.src.close)s.src.close();
-  if(s.packed){ const q=renderer.properties.get(s.tex); q.__webglTexture=undefined; renderer.properties.remove(s.tex); if(!renderer.getContext().isContextLost())renderer.getContext().deleteTexture(s.packed); SHEETS.delete(i); return; }
   if(s.rt)_rtPool.push(s.rt); else if(s.tex){if(s.tex.image&&s.tex.image.close)s.tex.image.close();s.tex.dispose();}
   SHEETS.delete(i);
 }
@@ -3720,8 +3705,6 @@ function pumpSheetStrips(rawMs,urgent){
           s.inflight--;
           if(SHEETS.get(i)!==s||renderer.getContext().isContextLost()){strip.close();return;}          // dropped while the strip was cut; or the card is away, and its return empties them all
           const last=(s.done===s.strips-1);
-          if(s.packed){ const pk=_packer(), ok=pk&&pk.strip(s.packed,strip,y0); renderer.resetState(); strip.close(); if(!ok){ SHEET_MANIFEST=null; _sheetDrop(i); _smallSheets(); return; }
-            s.done++; if(last){s.src.close();s.src=null;s.ready=true;s.u=++_sheetClock;} return; }
           s.tex.generateMipmaps=last;
           const gl=renderer.getContext(); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
           renderer.copyTextureToTexture(_stkPos.set(0,y0),{image:strip},s.tex);
