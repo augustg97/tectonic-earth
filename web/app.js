@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0300';
+const DATA_V='20270101-0301';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4898,7 +4898,7 @@ function pumpRoll(rawMs){
   _finePump(); _pyrPace(rawMs); _pyrHarvest(rawMs);
   let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(state.speed>5?4:6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   const plan=at(e+dir*ahead); let next=plan; _mo.next=plan; if(!(_sheetKindsResident(plan)&&sheetReady(plan)))for(let a=ahead-1;a>=0;a--){ const k=at(e+dir*a); if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;} }      // or the furthest one whose maps are here
-  if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8-state.speed*0.8){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _mo.free0=now; _refOld(); R=null; }      // the clock has passed it by
+  if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8-state.speed*(_pyr.left<_pyr.need*0.5?3:0.8)){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _mo.free0=now; _refOld(); R=null; }      // the clock has passed it by
   if(!R||R.k<0||(R.first&&now-R.first>1200&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){           // the last one has dissolved in by then: retired sooner it was there in one frame (3.45.1)
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
     if(next!==plan&&(T[next].age-state.age)*dir<Math.min(16,state.speed*2.5)&&now-Math.max(_mo.play0||0,_mo.free0||0,R&&R.first?R.first+1200:0)<1500)return;      // ground for an age that will have gone by when it is done is not worth starting; the maps of the one it is planned for are on their way
@@ -4913,7 +4913,7 @@ function pumpRoll(rawMs){
     if(s>=0&&_crustTurn(_bound.p,s,T[R.k].age,_hq)&&_crustTurn(_bound.p,s,state.age,_q1)){ _hq.multiply(_q1.invert()); for(const x of [w.C,w.E,w.N,w.P])x.applyQuaternion(_hq); }
     const m=0.08, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; w.x0-=gx; w.x1+=gx; w.y0-=gy; w.y1+=gy;
     /* as fine as there is time and room for: two of these are in the stack at once */
-    const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?(state.speed>5?260:420):90,(_mo.rate||100)*(state.speed>5?4:8)))); let L=pyrLevel(v.px), need=_pyrNeed(w,L,null,9999); while(L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} if(need.length>cap)need.length=cap;
+    const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?260:90,(_mo.rate||100)*(state.speed>5?4:5)))); let L=pyrLevel(v.px), need=_pyrNeed(w,L,null,9999); while(L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} if(need.length>cap)need.length=cap;
     const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
     /* and first of all what no older ground shows: where the view has been turned to */
     const [bare,rest]=_bareFirst(need,T[R.k].age);
