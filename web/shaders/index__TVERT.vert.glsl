@@ -2,8 +2,8 @@
    place its crust has now: one instance a tile, on a grid of 16 x 16. aRect is its window on the map, aK the share of
    its four corners, aLay its page in the stack. Ground of another age goes where uMov and fwd (index__FWFRAG) say. */
 attribute vec4 aRect, aK; attribute float aLay;
-uniform sampler2D fwd, trc, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp, uPair; uniform vec3 uCamP;
-varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp;
+uniform sampler2D fwd, trc, elevA, elevB, dispA; uniform float uMov, mixf, uDisp, uWarp, uPair, uLoose; uniform vec3 uCamP;
+varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
 /*@motion*/
 vec3 fwdAt(vec2 q){
   vec2 n=vec2(textureSize(fwd,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
@@ -15,20 +15,23 @@ float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 /* HOW FAR A PIECE HAS KEPT ITS SHAPE (3.43). Ground that was drawn out or sheared since its picture was taken shows as combed
    streaks and is taken away. Each pixel used to judge that from its two neighbours, and the map of where the crust was has a
    point every 40 km: where a plate was being crushed the verdict changed inside every cell of it, and the land came apart in a
-   grid of dots while time ran. The corners of the tile's mesh judge it now, over 110 km, and it runs smoothly between them. */
-float keptAt(vec3 x){
+   grid of dots while time ran. The corners of the tile's mesh judge it now, over 110 km, and it runs smoothly between them.
+   The second verdict is the milder one (3.45.1): a range being squeezed keeps that ground at the very bottom of the pile, for the
+   seconds in which nothing else has detail there. */
+vec2 keptAt(vec3 x){
   vec3 E=mvE(x)*0.009, N=mvN(x)*0.009, a[4];
   /* each of the four goes its own way back to the keyframe: with the middle's way for all, the crushing of the whole interval counted from its first moment, and the land went soft in one frame as time crossed a keyframe (3.45.1) */
   for(int i=0;i<4;i++){ vec2 un=mvUv(normalize(x+(i<2?E:N)*((i&1)==0?1.0:-1.0))); if(uWarp>0.5&&uPair>0.004) un+=mvOff(un,mvWay(dispA,un).xy*uPair); vec4 r=mvRead(trc,un); a[i]=normalize(r.xyz+vec3(0.0,1e-9,0.0)); }
   vec3 e=(a[0]-a[1])/0.018, n=(a[2]-a[3])/0.018; float a1=dot(e,e), a2=dot(e,n), a3=dot(n,n), dt=sqrt(max(a1*a3-a2*a2,0.0));
-  return (1.0-smoothstep(1.10,1.55,(a1+a3)/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.6,2.6,max(dt,1.0/max(dt,1e-3))));
+  float sh=(a1+a3)/max(2.0*dt,1e-6), ar=max(dt,1.0/max(dt,1e-3));
+  return vec2((1.0-smoothstep(1.10,1.55,sh))*(1.0-smoothstep(1.6,2.6,ar)),(1.0-smoothstep(1.55,2.6,sh))*(1.0-smoothstep(2.4,4.5,ar)));
 }
 void main(){
   vec2 q=vec2(aRect.x+uv.x*aRect.z,clamp(aRect.y+uv.y*aRect.w,0.0,1.0));
   if(uMov>0.5){                                   // the whole tile is round the back
     vec4 m=texture2D(fwd,vec2(fract(aRect.x+0.5*aRect.z),clamp(aRect.y+0.5*aRect.w,0.0,1.0))); if(m.w>0.5&&dot(m.xyz,uCamP)<0.6){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
   }
-  vQ=uv; vRect=aRect; vK=aK; vLay=aLay; vP=uMov>0.5?fwdAt(q):mvDir(q); vKp=uMov>0.5?keptAt(vP):1.0;
+  vQ=uv; vRect=aRect; vK=aK; vLay=aLay; vP=uMov>0.5?fwdAt(q):mvDir(q); vec2 kp=uMov>0.5?keptAt(vP):vec2(1.0); vKp=kp.x; vLo=kp.y;
   vec3 p=vP;
   if(uDisp>0.0){                                  // raised as the globe itself is (index__VERT)
     vec2 un=uMov>0.5?mvUv(vP):q, ua=un, ub=un; if(uWarp>0.5){ vec4 v=mvWay(dispA,un); ua+=mvOff(un,v.xy); ub+=mvOff(un,v.zw); }

@@ -6,8 +6,8 @@ precision highp float; precision highp sampler2DArray;
 layout(location=0) out vec4 oC; layout(location=1) out vec4 oL;
 uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
-uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag; uniform vec3 uCamP;
-varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp;
+uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag, uLoose; uniform vec3 uCamP;
+varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
 /*@motion*/
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 /* Ground that has been drawn out or sheared since its picture was taken would show it as combed streaks: how far the
@@ -20,11 +20,12 @@ float kept(vec3 a, vec3 p){
   return (1.0-smoothstep(1.6,3.0,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(3.0,6.0,max(dt,1.0/max(dt,1e-3))));
 }
 void main(){
+  if(uLoose>0.5&&uLoose<1.5&&vKp>0.999) discard;                // the same ground lies over this place at full strength
   vec2 q=vQ, ru=vRect.xy+q*vRect.zw; float w=uW, here=-1.0, ok=1.0;
   if(uMov>0.5){
     vec3 x=normalize(vP); vec2 un=mvUv(x), ua=un, ub=un; float gm=mixf;
     if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
-    vec4 at=mvRead(trc,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); w*=vKp*kept(ap,x);
+    vec4 at=mvRead(trc,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); w*=(uLoose>0.5?vLo:vKp)*kept(ap,x);
     ru=mvUv(ap); float du=ru.x-vRect.x-0.5*vRect.z; du-=floor(du+0.5); q=vec2(du/vRect.z+0.5,(ru.y-vRect.y)/vRect.w);
     ok=step(0.5,at.w)*step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
     if(uStrict>0.0){ float h=shoreMix(decElev(texture2D(elevA,ua).r),decElev(texture2D(elevB,ub).r),gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }

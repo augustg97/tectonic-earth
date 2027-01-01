@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0342';
+const DATA_V='20270101-0346';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4473,7 +4473,7 @@ function pumpPyramid(rawMs){
    evenly, a level at a time, each when all of it has come. What a pan brings in from outside the older ground is shown at
    once, and so is everything once the view has been whole. */
 function _pyrHolds(t,A){
-  if(!A||A.up)return false; if(A.cover)return _latOf(t).bv===true; return A.k<0&&t.L>(A.lvS||0);
+  if(!A||A.up)return false; if(A.k>=0)return false; if(A.cover)return _latOf(t).bv===true; return t.L>(A.lvS||0);      // ground made in playback shows at once, under the older (3.45.1)
 }
 function _pyrRaise(A,now){
   if(!A||A.k>=0||A.up)return; A.cover=_refs.some(r=>r.w>0.85); let lv=A.lvS||0, up=_pyr.left===0;
@@ -4521,7 +4521,8 @@ function _refNew(o){ _pyr.tiles=new Map(); _pyr.sig=''; _pyr.want=[]; _pyr.left=
 function _refOld(){
   const A=_pyr.ref; if(!A)return; _pyr.ref=null; _pyr.jobs.clear(); _deep.length=0;
   const part=!A.up&&(A.k<0||A.cover);                            // left before its view was whole: what was held back stays unseen, or step after step laid loose squares over the ground that stood (3.45)
-  for(const t of [...A.tiles.values()]){ _ghostDrop(t); _pxDrop(t); _parDrop(t); if(t.img&&part&&(!(t.a>0)||A.cover&&_latOf(t).bv!==false))_pyrDrop(t); if(!t.img)A.tiles.delete(t.id); }
+  A.below=part&&A.k>=0;                                         // and ground of playback that was not whole stays where it was, under the others
+  for(const t of [...A.tiles.values()]){ _ghostDrop(t); _pxDrop(t); _parDrop(t); if(t.img&&part&&(!(t.a>0)||A.k<0&&A.cover&&_latOf(t).bv!==false))_pyrDrop(t); if(!t.img)A.tiles.delete(t.id); }
   if(!A.tiles.size||!CARRY_ON||!A.low){_refFree(A);}
   else{
     const T=TectonicCarve;                            // a corner counts where the tiles that meet there are all present
@@ -4564,22 +4565,22 @@ function _gsInit(){
   _gs.depth=new THREE.Mesh(globe.geometry,new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,colorWrite:false,uniforms:{elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uMapProj:U.uMapProj,uWarp:U.uWarp},vertexShader:VERT,
     fragmentShader:'layout(location=0) out highp vec4 a;layout(location=1) out highp vec4 b;void main(){a=b=vec4(0.0);}'}));
   _gs.depth.frustumCulled=false; _gs.depth.matrixAutoUpdate=false; _gs.depth.renderOrder=-1; _gs.scene.add(_gs.depth);
-  for(let i=0;i<7;i++){
+  for(let i=0;i<9;i++){
     const G=new THREE.InstancedBufferGeometry(), P=new THREE.PlaneGeometry(1,1,16,16), A=(n,k)=>{const a=new THREE.InstancedBufferAttribute(new Float32Array(_stack.cap*k),k); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(n,a); return a;};
     G.setIndex(P.index); G.setAttribute('position',P.attributes.position); G.setAttribute('uv',P.attributes.uv); const a=[A('aRect',4),A('aK',4),A('aLay',1)]; G.instanceCount=0;
     const m=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthWrite:false,transparent:true,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendEquation:THREE.AddEquation,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.OneFactor,blendDstAlpha:THREE.OneMinusSrcAlphaFactor,
-      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uMag:{value:1},uCamP:{value:_gs.cam}}});
+      extensions:{derivatives:true},vertexShader:SHADERS.TVERT,fragmentShader:SHADERS.TFRAG,uniforms:{tiles:{value:_stack.tex},low:{value:null},lowN:{value:null},trc:{value:null},fwd:{value:null},elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uDisp:U.uDisp,uWarp:U.uWarp,uPair:U.uPair,uMov:{value:0},uStrict:{value:0},uW:{value:1},uMag:{value:1},uLoose:{value:0},uCamP:{value:_gs.cam}}});
     const M=new THREE.Mesh(G,m); M.frustumCulled=false; M.matrixAutoUpdate=false; M.renderOrder=i; _gs.scene.add(M); _gs.g.push({M,G,a,m,key:''});
   }
 }
 /* One group of tiles, ready to be drawn. pick(t) says how a tile counts: 0 not at all. */
-function _gsFill(i,ref,key,tiles){
+function _gsFill(i,ref,key,tiles,loose=0,share=1){
   const g=_gs.g[i], u=g.m.uniforms; g.M.visible=true;
   if(key===''||g.key!==key){ g.key=key; const T=TectonicCarve, [R,K,Y]=g.a; let n=0;
     for(const t of tiles()){ const w=t.w||(t.w=T.tileWin(t.L,t.r,t.c)); R.array.set([w.u,w.v,w.du,w.dv],n*4); K.array.set(t.k,n*4); Y.array[n]=t.img-1; n++; }
     g.G.instanceCount=n; for(const a of g.a){a.clearUpdateRanges();a.addUpdateRange(0,n*a.itemSize);a.needsUpdate=true;} }
   if(!g.G.instanceCount){g.M.visible=false;return;}
-  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w; u.uMag.value=_gs.mag; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
+  const mv=ref.mov; u.uMov.value=mv?1:0; u.uW.value=ref.w*share; u.uLoose.value=loose; u.uMag.value=_gs.mag; u.uStrict.value=mv?ref.st:0; u.low.value=ref.low.texture; u.lowN.value=mv?_gs.now.low.texture:null; u.trc.value=mv?ref.T.rt.texture:null; u.fwd.value=mv?ref.fwd.texture:null;
 }
 /* A tile under four finer ones that all show is not drawn. */
 function _under(tiles,t,top){
@@ -4636,8 +4637,8 @@ function _oldRefs(Lv,top){
        a whole region lost its detail in one frame when the ground ahead was done). */
     const H=N.filter(n=>Math.abs(n.age-now)<1.2||(r.age-now)*(n.age-now)>0&&Math.abs(n.age-now)<Math.abs(r.age-now));
     const key=r.n+':'+Lv+':'+H.map(n=>n.id).join(); if(r.hk!==key){ r.hk=key; r.hid=_tileOver(r,H,Lv); if(H.length&&!r.hid)r.hk=''; r.left=0; for(const t of r.tiles.values())if(t.img&&t.L<=Lv&&!(r.hid&&r.hid.has(t)))r.left++; }
-    if(!r.left||!_refPlace(r))continue; out.unshift(r); if(r.w>0.97)N.push(r); }
-  return out;
+    if(!r.left||!_refPlace(r))continue; out.unshift(r); if(r.w>0.97&&!r.below)N.push(r); }
+  return out.sort((a,b)=>(b.below?1:0)-(a.below?1:0));
 }
 /* Where a ref's crust is now, and how much its ground still counts. False: nothing to draw. */
 function _refPlace(r){
@@ -4675,10 +4676,13 @@ function pyrWindow(){
   const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1)||!(t.a>0)&&_pyrHolds(t,A);
   let more=false; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
   if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
+  /* FROM BELOW (3.45.1). Ground in the making used to wait unseen until it was whole. It lies under the older ground now from
+     its first tile on, so it shows only where the older has nothing left to say, and when it is whole it rises over it in a second. */
+  const below=live&&A.k>=0&&!A.up&&A.cover, rise=!live||A.k<0?1:below?0:A.rise?_sm(0,1100,now-A.rise):1; if(live&&rise<1&&!below)more=true;
   const whole=live&&A.done&&!more&&!_pyr.left, old=_refs.length&&!(whole&&!A.mov)?_oldRefs(Lv,whole?A:null):[];
   /* anything new? */
   const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
-  const step=_pyr.dirty&&now-(_pyr.laidAt||0)>14||old.some(r=>r.mov&&r.it<12)||(live&&A.mov&&A.it<12), pk=e.join()+'|'+old.map(r=>r.id+':'+r.n+':'+r.w.toFixed(3)+':'+r.mk).join()+'|'+(A&&live?A.id+':'+A.mk+':'+A.w:'')+'|'+U.mixf.value+'|'+(old.length||A&&A.mov?_picKey():'');
+  const step=_pyr.dirty&&now-(_pyr.laidAt||0)>14||old.some(r=>r.mov&&r.it<12)||(live&&A.mov&&A.it<12), pk=e.join()+'|'+old.map(r=>r.id+':'+r.n+':'+r.w.toFixed(3)+':'+r.mk).join()+'|'+(A&&live?A.id+':'+A.mk+':'+A.w+':'+rise:'')+'|'+U.mixf.value+'|'+(old.length||A&&A.mov?_picKey():'');
   if(step||pk!==_gs.key){
     if(step)_pyr.n++; if(_pyr.dirty)_pyr.laidAt=now; _pyr.dirty=more; _gs.key=pk; const st=++_pyr.laid; _pyr.drawnAt=st;
     if(!_gs.rt||_gs.rt.width!==W||_gs.rt.height!==H){ if(_gs.rt)_gs.rt.dispose(); _gs.rt=_gsTarget(W,H); }
@@ -4689,9 +4693,12 @@ function pyrWindow(){
        it is as fine as the view asks for in ITS place: none of its four children is wanted. */
     const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const q=_pyr.stamp, nn=(i,j)=>latAt(t.L+1,t.r*2+i,t.c*2+j).nd!==q; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&nn(0,0)&&nn(0,1)&&nn(1,0)&&nn(1,1); };
     const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&(t.a>0.003||t.gh)&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st; if(t.gh)o.push({L:t.L-0.5,r:t.r,c:t.c,w:t.gh.w||t.w,k:t.gh.k,img:t.gh.img}); o.push(t);} return sorted(o); };
-    if(live)_gsFill(n++,A,'',old.length?act(false):act(null));
+    const lo=old.length?old[old.length-1]:null, far=r=>r.mov&&Math.abs(r.age-state.age)>2;
+    if(lo&&far(lo))_gsFill(n++,lo,'l'+lo.id+':'+lo.hk,()=>sorted([...lo.tiles.values()].filter(t=>t.L<=Lv&&!(lo.hid&&lo.hid.has(t))&&!_under(lo.tiles,t,Lv))),1);
+    if(live&&A.k>=0){ if(rise<1)_gsFill(n++,A,'',act(null),2); else if(far(A))_gsFill(n++,A,'',act(null),1); }
+    if(live&&!below)_gsFill(n++,A,'',old.length?act(false):act(null),0,rise);
     for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.hk,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!(r.hid&&r.hid.has(t))&&!_under(r.tiles,t,Lv)))); }
-    if(live&&old.length)_gsFill(n++,A,'',act(true));
+    if(live&&old.length&&!below)_gsFill(n++,A,'',act(true),0,rise);
     for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
     renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca); cam.layers.mask=ly; _gs.any=n>0;
@@ -4946,7 +4953,7 @@ function pumpRoll(rawMs){
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
   else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); _mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
-  if(!R.up){ R.cover=_refs.some(r=>r.w>0.85); if(_pyr.left===0||!R.cover){ R.up=true; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
+  if(!R.up){ R.cover=_refs.some(r=>r.w>0.85); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
   if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+1.6)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
 /* Two lists: the tiles whose place no older ground shows, and those it does. The older ground is looked up where this
