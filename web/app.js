@@ -419,7 +419,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-2357';
+const DATA_V='20270101-2116';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -672,7 +672,6 @@ function wantedFrames(f){
   else{ahead=behind=lean?LEAN_RADIUS:3;}
   // dir<0 counts the age DOWN, which is forward in time and downward in index
   const dir=state.playing?(state.dir<0?-1:+1):0;
-  if(dir&&_mo.next>=0&&(_mo.next-f.i)*(dir<0?-1:1)>0&&Math.abs(_mo.next-f.i)<10)out.push(_mo.next);      // the age the close ground is being made for, before the ones between
   if(dir){for(let a=1;a<=ahead;a++)out.push(dir<0?f.i-a:f.j+a);
           for(let a=1;a<=behind;a++)out.push(dir<0?f.j+a:f.i-a);}
   else for(let a=1;a<=ahead;a++){out.push(f.i-a);out.push(f.j+a);}
@@ -3876,8 +3875,8 @@ function _sheetWanted(f){
      scrub either way lands warm. */
   if(state.playing){
     const k=Math.min(4,Math.max(1,Math.ceil(state.speed*2/5)));
-    w.push(state.dir<0?f.i-1:f.j+1); if(_mo.next>=0&&Math.abs(_mo.next-f.i)<8)w.push(_mo.next);      // and the age the close ground is being made for (3.45.1), before those between: it waited for this picture in nine frames of ten (3.52)
-    for(let a=2;a<=k;a++)w.push(state.dir<0?f.i-a:f.j+a);
+    for(let a=1;a<=k;a++)w.push(state.dir<0?f.i-a:f.j+a);
+    if(_mo.next>=0&&Math.abs(_mo.next-f.i)<8)w.push(_mo.next);      // and the age the close ground is being made for (3.45.1)
   }else{w.push(f.i-1,f.j+1);}
   return [...new Set(w.filter(i=>i>=0&&i<n))];
 }
@@ -5168,25 +5167,6 @@ const _hq=new THREE.Quaternion();
    the view at rest. A picture of the ground holds for 25 Myr, so a new one comes every ten or more, as fine as at rest, whole
    or not at all (3.45.1). */
 const ROLL_MYR=10;
-/* THE DEEP SEA IN PASSING (3.52). Three quarters of the finest tiles made in playback beside India held nothing but deep
-   floor, and at ten million years a second the land's own came late for them. So above five a tile with no point above 1,200 m
-   under the sea is made one level coarser first, and its fine ones after all the rest, if there is time before the next ground;
-   until then the older ground's floor stays on show. Slower than that there is time for all of it, and where hardly a tile
-   holds land there is nothing the sea could hold up: both are made as they were. deepsea.bin (build_deepsea.py) says what is
-   deep and where there is land, from the highest point of each cell: means lost Reunion. ?deep=0 is without. */
-const ROLL_DEEP=_sq.get('deep')!=='0', ROLL_LAND=0.13, DEEP_W=256, DEEP_H=128, _deepOf=new Map(); let _deepBits=null, _deepAsked=false;
-async function loadDeep(){                     // half a megabyte, when time first runs that fast
-  if(_deepAsked)return; _deepAsked=true; if(typeof DecompressionStream==='undefined')return;
-  try{ const r=await fetch(SLOT_URL.replace('slots.bin','deepsea.bin')+'?v='+DATA_V); if(!r.ok)return; const n=DEEP_W*DEEP_H/4, b=new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-    if(b.length!==n*DATA.timeline.length)return; for(let i=n;i<b.length;i++)b[i]^=b[i-n]; _deepBits=b; }catch(e){}
-}
-function _cellsAre(k,L,r,c,land){            // the whole tile deep sea, or land somewhere in it
-  const b=_deepBits; if(!b||k<0)return false; let M=_deepOf.get(k); if(!M){ M=new Map(); _deepOf.set(k,M); if(_deepOf.size>8)_deepOf.delete(_deepOf.keys().next().value); }
-  const id=(land?-1:1)*(L*1e8+r*2e4+c), h=M.get(id); if(h!==undefined)return h; const G=TectonicCarve, R=G.rows(L), C=G.cols(L,r), W=DEEP_W, H=DEEP_H, at=(k*2+(land?1:0))*W*H/8; let ok=!land;
-  const y0=Math.floor(r/R*H+1e-6), y1=Math.min(H,Math.ceil((r+1)/R*H-1e-6)), x0=Math.floor(c/C*W+1e-6), x1=Math.min(W,Math.ceil((c+1)/C*W-1e-6));
-  for(let y=y0;y<y1&&ok===!land;y++)for(let x=x0;x<x1;x++)if((b[at+(y*W+x>>3)]>>(x&7)&1)==(land?1:0)){ok=!ok;break;}
-  M.set(id,ok); return ok;
-}
 /* WHAT CRUST WILL PASS UNDER THE VIEW (3.45.1). Ground made for an age is looked at for some fifteen million years after it,
    and in that time India goes a whole screen north: made for what lay under the view when it was begun, it ran out half way
    and the picture went soft from 43 Ma on. So points across the view are asked which crust will be there, and the tiles that
@@ -5201,7 +5181,7 @@ function _rollNeed(v,k,L,dir){
   if(c.key!==key){
     if(c.k!==k){ const px=_slotPxs.get(k), seen=new Set(); for(let i=0;i<px.length;i+=28)seen.add(px[i]); c.k=k; c.slots=[...seen]; c.own=c.slots.map(s=>{const q=new THREE.Quaternion();return _crustTurn(k,s,K,q)?q:null;}); }
     c.key=key; c.Q=ROLL_ON4.map(d=>{ const a=Math.max(bot,Math.min(top,d<0?soon:K+dir*d)); return c.slots.map((s,i)=>c.own[i]&&_crustTurn(k,s,a,_q1)?c.own[i].clone().multiply(_q1.invert()):null); }); }
-  const step=0.45*Math.PI/G.rows(L), nx=Math.min(40,Math.max(4,Math.ceil((v.x1-v.x0)/step))), ny=Math.min(30,Math.max(4,Math.ceil((v.y1-v.y0)/step))), d0=Math.max(0.05,v.P.distanceTo(v.C)), pts=[], out=[], has=new Set(), left=new Map(); off=ROLL_DEEP&&state.speed>5; if(off)loadDeep(); let fine=0, dry=0;      // left: deep tiles put off; fine: the other finest ones; dry: those with land
+  const step=0.45*Math.PI/G.rows(L), nx=Math.min(40,Math.max(4,Math.ceil((v.x1-v.x0)/step))), ny=Math.min(30,Math.max(4,Math.ceil((v.y1-v.y0)/step))), d0=Math.max(0.05,v.P.distanceTo(v.C)), pts=[], out=[], has=new Set();
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){ const x=v.x0+(v.x1-v.x0)*i/nx, y=v.y0+(v.y1-v.y0)*j/ny, r=x*x+y*y; if(r>0.96)continue;
     const p=v.C.clone().multiplyScalar(Math.sqrt(1-r)).addScaledVector(v.E,x).addScaledVector(v.N,y); _tv.subVectors(v.P,p); const d=_tv.length(), up=p.dot(_tv)/d; if(up<-0.05)continue;
     pts.push([p,Math.min(L,pyrLevel(v.px*PYR_EASE*d/d0/Math.sqrt(Math.min(1,Math.max(0.12,up))))),r]); }
@@ -5209,10 +5189,10 @@ function _rollNeed(v,k,L,dir){
   for(const Q of c.Q){ const lists=Array.from({length:L+1},()=>[]);
     for(const [p,l0,r0] of pts)for(let m=-1;m<N;m++){ const n=m<0?was:m; if(m===was||!Q[n])continue; _tv.copy(p).applyQuaternion(Q[n]); if(_slotUnder(k,_tv)!==c.slots[n])continue;
       was=n; const yy=Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5, xx=(Math.atan2(_tv.z,-_tv.x)/(2*Math.PI)+1)%1;
-      for(let l=l0;l>0;l--){ const nr=G.rows(l), r=Math.min(nr-1,Math.floor(yy*nr)), nc=G.cols(l,r), q=Math.min(nc-1,Math.floor(xx*nc)), id=l*1e8+r*2e4+q; if(has.has(id))break; if(off&&l===l0&&l>2&&_cellsAre(k,l,r,q)){ left.set(id,[r0,latAt(l,r,q)]); continue; } has.add(id); if(off&&l===l0){fine++; if(_cellsAre(k,l,r,q,true))dry++;} lists[l].push([r0,latAt(l,r,q)]); }
+      for(let l=l0;l>0;l--){ const nr=G.rows(l), r=Math.min(nr-1,Math.floor(yy*nr)), nc=G.cols(l,r), q=Math.min(nc-1,Math.floor(xx*nc)), id=l*1e8+r*2e4+q; if(has.has(id))break; has.add(id); lists[l].push([r0,latAt(l,r,q)]); }
       break; }
     for(const q of lists)out.push(...q.sort((a,b)=>a[0]-b[0]).map(x=>x[1])); if(out.soon===undefined)out.soon=out.length; }
-  const sea=[...left.values()].sort((a,b)=>a[0]-b[0]).map(x=>x[1]); out.left=sea; if(sea.length&&dry<ROLL_LAND*(fine+sea.length)){ out.push(...sea); out.left=[]; } return out;
+  return out;
 }
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
@@ -5239,12 +5219,11 @@ function pumpRoll(rawMs){
     const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?260:90,(_mo.rate||100)*(state.speed>5?4:5)))); let L=pyrLevel(v.px*PYR_EASE); const lv=L, set=R.Lv===lv; if(set)L=Math.min(L,R.Lc);
     /* asked again only when the view or the clock has gone on a little: the asking is a millisecond */
     const qk=[L,lv,Math.round(state.age),R.id].join()+[v.C.x,v.C.y,v.C.z,v.x0,v.y1].map(x=>Math.round(x*400)).join(), ask=()=>_rollNeed(v,R.k,L,dir)||_pyrNeed(w,L,null,9999); let need;
-    if(R.nk===qk&&R.nl)need=R.nl; else { need=ask(); /* the deep tiles put off count here, or the level they freed would be spent on a finer one */ while(!set&&L>1&&need.length+(need.left?need.left.length:0)>cap*1.15){L--;need=ask();} if(need.length>cap)need.length=cap; R.nk=qk; R.nl=need; } R.Lv=lv; R.Lc=L;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
+    if(R.nk===qk&&R.nl)need=R.nl; else { need=ask(); while(!set&&L>1&&need.length>cap*1.15){L--;need=ask();} if(need.length>cap)need.length=cap; R.nk=qk; R.nl=need; } R.Lv=lv; R.Lc=L;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
     const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
     /* and first of all what no older ground shows: where the view has been turned to */
     const all=_bareFirst(need,T[R.k].age), ns=need.soon??need.length, head=new Set(need.slice(0,ns)), bare=all[0].filter(t=>head.has(t)), rest=all[1].filter(t=>head.has(t)).concat(need.slice(ns));
-    R.bare=bare.length; const sea=(need.left||[]).slice(0,Math.max(0,cap-need.length)); for(const t of sea)t.sp=st;
-    R.want=bare.concat(rest,sea,_pyrSpare(w,L,Math.max(0,cap-need.length-sea.length)));
+    R.bare=bare.length; R.want=bare.concat(rest,_pyrSpare(w,L,Math.max(0,cap-need.length)));
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
   else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(R.want); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate||_pyr.flight>=_afloat()-1)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
@@ -6441,7 +6420,7 @@ function buildLegend(){
                 return {dirty:_pyr.dirty,busy:_pyr.busy,left:_pyr.left,level:[_pyr.level,_gs.L],ref:A&&{k:A.k,up:A.up,up1:A.up1,cover:A.cover,done:A.done,low:!!A.low,lvS:A.lvS},refs:_refs.map(r=>({age:r.age,rise:r.rise,w:r.w,n:r.tiles.size})),since:Math.round(performance.now()-(loop._sigAt||0)),laid:_pyr.laid,drawn:_pyr.drawn,tiles:o}; },
               pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--){ const g=pyrLattice(l), R=g.at.length, r=Math.min(R-1,Math.floor((Math.asin(p.y)/Math.PI+0.5)*R)), c=Math.floor((Math.atan2(p.z,-p.x)/(2*Math.PI)+1)*g.nc[r])%g.nc[r], T=_pyr.tiles.get(l+'_'+r+'_'+c); if(T&&T.img)b=l; } if(b===L)fine++; if(b)any++; }
                 return {gpucut:{on:!!_cg.G,n:_cg.n,built:_cg.ms,why:_cg.why},gpuread:{on:_wg.on,off:_wg.off,sure:_wg.sure,n:_wg.n,bad:_wg.bad},prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
-                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,count:_poolN,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null,deep:!!_deepBits};},
+                        cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,count:_poolN,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
               gl:{mat,scene,globe,atmo,clouds,renderer,cam,
