@@ -6813,8 +6813,8 @@ void main(){
         float fl=x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep;                                  // inside the crater the far wall catches the sun
         vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
         rk*=1.0+(0.62*fl+0.30*gul)*on;
-        float topKm=v.z*0.21, tS=gDbgT-topKm*(1.0-x)*6.0, sn=smoothstep(-2.0,-7.5,tS+gul*16.0)*step(rim*0.7,x)*on;     // it stands a fifth as high as it is wide, and the air cools with it
-        rk=mix(rk, vec3(0.900,0.915,0.935)*(0.86+0.22*clamp(fl+gul,-1.0,1.0)), sn*0.94);
+        float topKm=v.z*0.21, tS=gDbgT-topKm*(1.0-x)*6.0, sn=smoothstep(-1.5,-9.0,tS+gul*4.5+(w-0.5)*7.0+(vnoise3(vm*2400.0+11.0)-0.5)*6.0)*step(rim*0.7,x)*on;     // it stands a fifth as high as it is wide, and the air cools with it
+        rk=mix(rk, vec3(0.860,0.880,0.910)*(0.74+0.30*clamp(fl+gul*1.3,-1.0,1.0)), sn*0.88);
         if(cald>0.5&&x<rim*0.80&&fract(v.w*23.0)>0.4) rk=mix(rk, vec3(0.085,0.200,0.265), (1.0-smoothstep(rim*0.55-aa,rim*0.62+aa,x))*0.9);      // a lake in the caldera
         rk*=1.0-0.42*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
         col=mix(col, rk, show);
