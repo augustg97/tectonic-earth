@@ -853,8 +853,8 @@ float licPair9(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val)
   val=(sa+sb)*0.5*0.2042;      // the weights sum to 4.898
   return (sa-sb)*0.2042;
 }
-float licOne5(vec3 p, vec3 t, float F, float S){      // the streak alone, no slope: five reads where the pair takes eighteen (3.44)
-  return (vnoise3(p*F)+(vnoise3((p-t*S)*F)+vnoise3((p+t*S)*F))*0.80+(vnoise3((p-t*2.0*S)*F)+vnoise3((p+t*2.0*S)*F))*0.42)/3.44;
+float licOne7(vec3 p, vec3 t, float F, float S){      // the streak alone, no slope: seven reads where the pair takes eighteen (3.44)
+  return (vnoise3(p*F)+(vnoise3((p-t*S)*F)+vnoise3((p+t*S)*F))*0.86+(vnoise3((p-t*2.0*S)*F)+vnoise3((p+t*2.0*S)*F))*0.55+(vnoise3((p-t*3.0*S)*F)+vnoise3((p+t*3.0*S)*F))*0.26)/4.34;
 }
 float licPair13(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val){
   vec3 pa=p+a*h, pb=p-a*h;
@@ -4263,8 +4263,8 @@ void main(){
          round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
       if(rkOn>0.5 && rkA.a<0.004) ergBody=deep=0.0; else if(rkOn>0.5 && ergNow<1.0){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0)));
-        sv=licOne5(mdc+vec3(0.7,0.0,0.0), sT, 200.0, 1.3/200.0); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
-        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.13+0.10*(vnoise3(mdc*420.0+3.0)-0.5),0.40,rugS); }
+        sv=licOne7(mdc+vec3(0.7,0.0,0.0)+cross(mdc,sT)*((vnoise3(mdc*260.0+9.0)-0.5)*0.0055+(vnoise3(mdc*900.0+5.0)-0.5)*0.0018), sT, 200.0, 0.9/200.0); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
+        ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.30+0.16*(vnoise3(mdc*420.0+3.0)-0.5),0.62,rugS); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count
       if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
