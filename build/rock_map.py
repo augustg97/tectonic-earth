@@ -97,12 +97,12 @@ def history(a):
     S = state(a); t = S["s"].copy(); m = np.einsum("hwij,hwj->hwi", S["A"][S["s"]], B.P0)
     wob = .66 + .68 * B.vn(m * 14 + 40, 901) + .44 * (B.vn(m * 37 + 40, 907) - .5)
     V = np.ones((H, W)); gone = np.zeros((H, W)); out = np.zeros((3, H, W)); b = a; pend = [L for L in lips() if L[1] >= a - 2.5]
-    while b < min(1000, a + 720):
+    while b <= 1000 and b < a + 720:
         dt = b - a; step = 5 if dt < 80 else 10 if dt < 200 else 20
-        if dt % step == 0:
+        if dt % step == 0 or b == 1000:
             Q = state(b); q = np.einsum("hwji,hwj->hwi", Q["A"][t.clip(0)], m)
             y = ((.5 - np.arcsin(q[..., 2].clip(-1, 1)) / np.pi) * H).astype(int).clip(0, H - 1); x = ((np.arctan2(q[..., 1], q[..., 0]) / (2 * np.pi) + .5) * W).astype(int) % W
-            ok = (t >= 0) & (Q["s"][y, x] == t); k = step / 5
+            ok = (t >= 0) & (Q["s"][y, x] == t); k = step / 5 * (20 if b == 1000 else 1)      # before the oldest map its own state is taken to have lasted 100 Myr
             erupt = np.zeros((H, W))
             for L in list(pend):
                 if b - step / 2 <= L[1] < b + step / 2:

@@ -708,7 +708,7 @@ uniform float uCratF[8];   // how fresh each is
 vec4 coneIn(vec3 m, vec3 mE, vec3 mN, float cellK, float seed, float act){
   vec3 q=m*(6371.0/cellK)+seed*7.31, c=floor(q); float h1=hash3(c+seed), h2=hash3(c+seed+31.7), h3=hash3(c+seed+77.1), h4=hash3(c+seed+11.9);
   if(h1>act) return vec4(9.0);
-  vec3 dv=(q-c-0.5-(vec3(h2,h3,h4)-0.5)*0.34)*cellK; float rd=dot(dv,m); dv-=m*rd; float rc=cellK*mix(0.11,0.24,h2*h2)*smoothstep(0.0,0.12,act-h1);
+  vec3 dv=(q-c-0.5-(vec3(h2,h3,h4)-0.5)*0.22)*cellK; float rd=dot(dv,m); dv-=m*rd; float rc=cellK*mix(0.10,0.20,h2*h2)*smoothstep(0.0,0.12,act-h1);
   if(abs(rd)>cellK*0.24||rc<0.6) return vec4(9.0);
   return vec4(length(dv)/rc, atan(dot(dv,mN),dot(dv,mE)), rc, h4);
 }
@@ -4129,10 +4129,10 @@ void main(){
       vec4 a=uStkRock.x>0.5?rockTap(stkA,wA(ru)):rockTap(stkB,wB(ru)), l=uStkRock.x>0.5?landTap(stkA,wA(ru)):landTap(stkB,wB(ru));
       if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003){ a=mix(a,rockTap(stkB,wB(ru)),mixf); l=mix(l,landTap(stkB,wB(ru)),mixf); }
       rkA=a; gLand=l; gLavaK=smoothstep(0.45,0.85,a.r);
-      float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*(gPxKm<10.0?vnoise3(mdc*620.0+7.0):0.5), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*(gPxKm<10.0?vnoise3(mdc*540.0+37.0):0.5), aaR=0.03+0.012*gPxKm;
+      if(max(a.r,max(a.g,a.b))>0.004){ float n0=0.55*vnoise3(mdc*52.0+61.0)+0.30*vnoise3(mdc*170.0+19.0)+0.15*(gPxKm<10.0?vnoise3(mdc*620.0+7.0):0.5), n1=0.55*vnoise3(mdc*44.0+11.0)+0.30*vnoise3(mdc*150.0+83.0)+0.15*(gPxKm<10.0?vnoise3(mdc*540.0+37.0):0.5), aaR=0.03+0.012*gPxKm;
       rkM.x=smoothstep(-aaR,aaR,a.r-0.10-0.75*(1.0-n0)*step(0.001,a.r))*smoothstep(0.0,0.06,a.r);                                 // lava: a sheet with a front
       rkM.y=smoothstep(-aaR,aaR,a.g-0.05-0.95*(1.0-n1)*step(0.001,a.g))*smoothstep(0.0,0.06,a.g)*(1.0-rkM.x);
-      rkM.z=smoothstep(-aaR*2.0,aaR*2.0,a.b-0.04-0.95*n1*step(0.001,a.b))*smoothstep(0.0,0.06,a.b)*(1.0-rkM.x);
+      rkM.z=smoothstep(-aaR*2.0,aaR*2.0,a.b-0.04-0.95*n1*step(0.001,a.b))*smoothstep(0.0,0.06,a.b)*(1.0-rkM.x); }
     }
     if(uVeg<0.999){
       vec3 wq3=vec3(seamNoise(mdc,9.0,3.0),seamNoise(mdc,9.0,13.0),seamNoise(mdc,9.0,23.0))-0.5;
@@ -4197,7 +4197,7 @@ void main(){
     /* ...and its colours, wherever the ground shows: all of it before plants, in dry
        country since. Read off Sentinel-2 over the Harrat Khaybar, the Hadhramaut, the
        Kimberley and the Painted Desert. Under grass a rock still tints the soil. */
-    if(rkOn>0.5){
+    if(rkOn>0.5 && max(rkM.x,max(rkM.y,rkM.z))>0.004){
       float rkB=clamp(max(bareG,1.0-uVeg*smoothstep(0.08,0.55,h)),0.0,1.0), rkF=rkM.x*smoothstep(0.22,0.44,gLand.g)*smoothstep(0.75,0.95,rkA.r),     // new flood lava buries its forest
         rkS=1.0-0.55*smoothstep(0.55,1.0,h), rkV=max(mix(0.40*rkS,1.0,rkB),0.93*rkF), rkR=mix(0.26*rkS,1.0,rkB), rkC=mix(0.14*rkS,1.0,rkB), g1=vnoise3(mdc*330.0+27.0), g2=vnoise3(mdc*1300.0+5.0), g3=0.6*g1+0.4*g2, wetR=smoothstep(0.35,1.0,h);
       /* limestone: cream and grey-cream country, whiter where it is freshly cut */
@@ -4257,10 +4257,11 @@ void main(){
       float ergRaw=mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
       /* WHERE THE WIND LEFT IT (3.44): rock_map.py takes loose sand from dry low floors, carries it down the wind
          round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
-      if(rkOn>0.5){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0))), sA=normalize(cross(mdc,sT));
+      float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
+      if(rkOn>0.5 && rkA.a<0.004) ergBody=deep=0.0; else if(rkOn>0.5 && ergNow<1.0){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0))), sA=normalize(cross(mdc,sT));
         licPair9(mdc+vec3(0.7,0.0,0.0), sT, sA, 200.0, 0.9/200.0, 0.35/200.0, sv); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
         ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.13+0.10*(vnoise3(mdc*420.0+3.0)-0.5),0.40,rugS); }
-      float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x)); if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
+      if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
          surroundings and gathers below them, so it fades out where this point
@@ -4270,7 +4271,7 @@ void main(){
          already asked which ground is low, so past ages only keep sand off the hill itself.) */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp)); sink=mix(sink,1.0-smoothstep(1700.0,2600.0,zp),rkOn*(1.0-ergNow));
       float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;
-      if(rkOn>0.5){ float en=0.45*seamNoise(mdc,95.0,17.0)+0.30*vnoise3(mdc*310.0+71.0)+0.25*vnoise3(mdc*1050.0+29.0)-0.5; erg=mix(smoothstep(0.30,0.62,erg+en*1.5*smoothstep(0.02,0.25,erg)*(1.0-0.75*smoothstep(0.7,1.0,erg))),erg,ergNow); veil=max(erg,veil*0.6); }      // its shore is frayed
+      if(rkOn>0.5 && ergNow<1.0 && erg>0.001){ float en=0.45*seamNoise(mdc,95.0,17.0)+0.30*vnoise3(mdc*310.0+71.0)+0.25*vnoise3(mdc*1050.0+29.0)-0.5; erg=mix(smoothstep(0.30,0.62,erg+en*1.5*smoothstep(0.02,0.25,erg)*(1.0-0.75*smoothstep(0.7,1.0,erg))),erg,ergNow); veil=max(erg,veil*0.6); }      // its shore is frayed
           // the veil: thin sand round the body
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
       /* DUNE LINEATION FROM THE WIND (WP-10, B5: the erg half). A sand sea is
@@ -6792,15 +6793,15 @@ void main(){
   if(z>=wl && uSchem<0.5 && landIce<0.9 && gPxKm<14.0){
     float gone=smoothstep(1.5,6.0,abs(uEpoch.x))*(1.0-landIce), va=gLand.g*gone*(1.0-0.75*gLavaK)*mix(0.45,1.25,smoothstep(0.36,0.62,vnoise3(matDir(sdir)*34.0+77.0))),      // in fields; a flood basalt pours from cracks and builds few
       riA=gLand.a*gone; vec3 vm=matDir(sdir), vE=normalize(matDir(normalize(sdir-Eax*0.001))-vm), vN=normalize(cross(vm,vE)); if(dot(vN,matDir(normalize(sdir-Nax*0.001))-vm)<0.0) vN=-vN;     // Eax and Nax point west and south in this frame, whose y runs down from the north pole
-    vec2 sun=normalize(vec2(-Lh.x,Lh.y)); float bareV=1.0-uVeg*smoothstep(0.10,0.55,gDbgE.z);
+    vec2 sun=vec2(-Lh.x,Lh.y); sun/=max(length(sun),1e-4); float bareV=1.0-uVeg*smoothstep(0.10,0.55,gDbgE.z);
     if(va>0.06){
       for(int k=0;k<3;k++){
-        float cellK=k==0?74.0:k==1?52.0:30.0; if(cellK*0.2<1.1*gPxKm) continue;
+        float cellK=k==0?88.0:k==1?61.0:35.0; if(cellK*0.2<1.1*gPxKm) continue;
         vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.42:0.80)); if(v.x>2.6) continue;
         float b=v.y, w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25,0.78,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
         float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(0.10,0.46,cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
         /* lava that ran past the foot, in tongues */
-        float wT=0.65*vnoise3(vec3(cos(b),sin(b),v.w*31.0)*1.3+9.0)+0.35*vnoise3(vm*(6371.0/v.z)*2.6+4.0), tong=1.0-smoothstep(-aa,aa,v.x-mix(0.7,2.2,smoothstep(0.46,0.66,wT)*(0.4+0.6*fract(v.w*7.3))));
+        float wT=0.65*vnoise3(vec3(cos(b),sin(b),v.w*31.0)*1.3+9.0)+0.35*vnoise3(vm*(6371.0/v.z)*2.6+4.0), tong=1.0-smoothstep(-aa,aa,v.x-min(mix(0.7,2.2,smoothstep(0.46,0.66,wT)*(0.4+0.6*fract(v.w*7.3))),0.38*cellK/v.z));      // no farther than its own cell, whose neighbours do not draw it
         float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.20+0.45*fresh)*mix(0.25,1.0,bareV));
         /* the cone: steepest near the top, gullied, its sunward side light */
         float on=1.0-smoothstep(1.0-aa,1.0+aa,x), steep=mix(0.35,1.0,smoothstep(1.0,0.25,x)), gul=(vnoise3(vec3(cos(b)*7.0,sin(b)*7.0,v.w*40.0+x*0.8))-0.5)*smoothstep(0.12,0.35,x);
