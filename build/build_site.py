@@ -172,10 +172,6 @@ _cs = subprocess.run([sys.executable, os.path.join(_here, "check_shader.py")], c
 if _cs.returncode != 0:
     raise SystemExit("build_site: check_shader.py failed:\n" + _cs.stdout[-2000:])
 def inline_page(html):
-    # the version under the title (3.46) is the newest release of the update log
-    ver = json.load(open(os.path.join(WEB, "updatelog.json")))["releases"][0]["version"]
-    assert html.count("<!--version-->") == 1, "version"
-    html = html.replace("<!--version-->", "Version " + ver)
     css = open(os.path.join(WEB, "style.css")).read()
     tag = '<link rel="stylesheet" href="style.css">'
     assert html.count(tag) == 1, "style link"
