@@ -2421,7 +2421,10 @@ void main(){
                  mix(texture2D(plateA,(sk+vec2(0.0,1.0))/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,1.0))/vec2(1024.0,512.0)).b, sf.x), sf.y);
     gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
     if(gMatW>0.004){
-      vec4 q2=uPlateQ[clamp(int(texture2D(plateA,wA(uv)).g*255.0+0.5),0,47)];
+      /* which plate lies across the seam changes along a raster line where three meet: that choice is read a little way off, a different way at each place (3.45) */
+      vec3 sj=dirFromUv(uv); vec4 pj=texture2D(plateA,wA(uv)+(vec2(vnoise3(sj*120.0+2.0),vnoise3(sj*120.0+32.0))-0.5)*vec2(0.011,0.022)+(vec2(vnoise3(sj*420.0+2.0),vnoise3(sj*420.0+32.0))-0.5)*vec2(0.004,0.008));
+      int s2=int(pj.r*255.0+0.5)==slot ? int(pj.g*255.0+0.5) : int(texture2D(plateA,wA(uv)).g*255.0+0.5);
+      vec4 q2=uPlateQ[clamp(s2,0,47)];
       vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
       gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
       /* A RAGGED EDGE (3.36). What rides on the plate's own frame alone (the
@@ -2429,7 +2432,7 @@ void main(){
          of a 39 km raster, a staircase across any plain. The line now wanders
          some 60 km either way: past it a pixel takes the neighbour's frame for
          its own, and the blend above stays as it was with the two exchanged. */
-      int s2=int(texture2D(plateA,wA(uv)).g*255.0+0.5); float sg=slot<s2?1.0:-1.0; vec3 sd0=dirFromUv(uv);
+      float sg=slot<s2?1.0:-1.0; vec3 sd0=dirFromUv(uv);
       float wan=(vnoise3(sd0*70.0+5.0)-0.5)*0.36+(vnoise3(sd0*190.0+9.0)-0.5)*0.18+(vnoise3(sd0*600.0+3.0)-0.5)*0.07;
       if(sg*(0.5-gMatW)*sg+sg*wan<0.0){
         vec3 own=matRot(d2); gMatAxis=a2; gMatAng=q2.w; gM2=own; gMatW=1.0-gMatW;
