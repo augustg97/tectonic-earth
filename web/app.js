@@ -419,8 +419,8 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-1804';
-const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
+const DATA_V='20270101-2100';
+const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
    change; the preview must be regenerated whenever the shipped sheets are
@@ -436,7 +436,7 @@ const IMAGERY_V='20270101-345';
    page, as always. The manifests stay in git and are always read locally.
    ?fieldbase= and ?sheetbase= override either for a test. */
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
-const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE');
+const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE'), SHEET_BIG_BASE=_base('sheetbigbase','SHEET_BIG_BASE');
 const SLOT_URL=_base('slotbase','SLOT_BASE')+'slots.bin';
 const MINI_BASE=_base('minibase','MINI_BASE')||'sheets1024/';
 async function loadAll(){
@@ -456,11 +456,13 @@ async function loadAll(){
      runs on, which a constrained device takes instead (a 4096 sheet is
      76 MB of bitmap and mipmapped texture). */
   (async()=>{
-    const dirs=(MACHINE.mem<8)?['sheets2048/','sheets/']:['sheets/'];
+    /* A third set since 3.51: 8192 wide, from a map repository of its own (SHEET_BIG_BASE), for cards that can hold it packed. */
+    const dirs=(MACHINE.mem<8)?['sheets2048/','sheets/']:(SHEET_BIG_BASE||_sq.has('big'))&&_sq.get('big')!=='0'&&!MACHINE.small?['sheets8192/','sheets/']:['sheets/'];
     for(const dir of dirs){
       try{const r=await fetch(dir+'manifest.json?v='+SHEET_V); if(!r.ok)continue;
         const m=await r.json(); if(!(m&&m.files))continue;
-        SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; break;
+        if(m.w>4096&&!_packer())continue;
+        SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; if(m.w>4096)fetch('sheets/manifest.json?v='+SHEET_V).then(r=>r.json()).then(q=>{if(q&&q.files)SHEET_SMALL=q;}).catch(()=>{}); break;
       }catch(e){}
     }
     loadMinis(); loadSlots(); loadIceFront();
@@ -619,7 +621,7 @@ window.__MEM=()=>{
   let n=0,bytes=0,legacy=0;
   for(const[k,v]of TEXCACHE){if(v.bm&&!v.bm.gone){n++;bytes+=v.bm.width*v.bm.height*4;}}
   for(const[,get]of FIELD_KINDS){for(const im of get()){if(im&&im.width)legacy++;}}
-  let sheetBytes=0; for(const s of SHEETS.values())if(s.tex&&s.w)sheetBytes+=s.w*s.w/2*4*(s.rt?1:(s.src?2.33:1.33));   // a shipped sheet: its mipmapped texture, plus the bitmap while its strips are still copying; a baked one: the target
+  let sheetBytes=0; for(const s of SHEETS.values())if(s.tex&&s.w)sheetBytes+=s.w*s.w/2*(s.packed?(s.src?5.33:1.33):4*(s.rt?1:(s.src?2.33:1.33)));   // a shipped sheet: its mipmapped texture, plus the bitmap while its strips are still copying; a baked one: the target
   return {tried:_fieldTried.size,bitmaps:n,pinnedMB:Math.round(bytes/1048576),
           legacyImgs:legacy,cacheMB:Math.round(_texBytes/1048576),extraMB:Math.round(_extraBytes/1048576),sheetsMB:Math.round(sheetBytes/1048576),
           entries:TEXCACHE.size,pendingDecodes:_bmPending.size,
@@ -1294,7 +1296,7 @@ function initGL(){
   cv.addEventListener('webglcontextrestored',()=>{ clearTimeout(_gone); if(_goneShown)$('#load').classList.add('done'); });
   // a lost context takes the cache with it; it is rebuilt on demand
   cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
-    for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
+    _sheetInDrop(); for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
     /* nor have these: uploaded once and let go. Left in place they came back as nothing, which reads as the steepest slope there is (3.42). */
     _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
   });
@@ -1305,7 +1307,7 @@ function initGL(){
     for(const m of M)if(m)for(const k in m.uniforms){const v=m.uniforms[k].value; if(v&&v.isTexture&&v.image&&v.image.width===0)m.uniforms[k].value=null;}
     for(const k in _bound)_bound[k]=-1; _lastBoundE=-1; };
   cv.addEventListener('webglcontextlost',stacksLost);
-  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); for(const i of [...SHEETS.keys()])_sheetDrop(i); _bakeJob=null; if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); _sheetInDrop(); for(const i of [...SHEETS.keys()])_sheetDrop(i); _bakeJob=null; if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -3624,12 +3626,25 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270101-346';
+const SHEET_V='20270101-351';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
+/* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
+   last strip is packed, so one is decoded at a time (_bigTurn). Where the line is too slow for the speed of playback
+   the 4096 set is drawn, and at rest the large one comes in beside it (_sheetIn) and takes its place when whole. An
+   age whose large picture cannot be had keeps the smaller (_bigOff). */
+let SHEET_SMALL=null, _bigMs=(navigator.connection&&navigator.connection.downlink<10)?2000:0, _bigBusy=false; const _bigWait=[], _bigOff=new Set(), _sheetIn=new Map();
+const _isBig=()=>!!(SHEET_MANIFEST&&SHEET_MANIFEST.w>4096);
+function _bigLate(i){ if(!_bigMs)return false; if(!state.playing)return _bigMs>900&&!sheetReady(i);      // a jump on a slow line: the smaller one first
+  const k=Math.min(4,Math.max(1,Math.ceil(state.speed*2/5))); return _bigMs>700*k*5/Math.max(0.1,state.speed); }
+async function _bigTurn(i){ while(_bigBusy)await new Promise(r=>_bigWait.push(r)); if(!_sheetWanted(curFrame()).includes(i)){const r=_bigWait.shift(); if(r)r(); throw {superseded:true};} _bigBusy=true; }
+function _bigDone(s){ if(!s.turn)return; s.turn=false; _bigFree(); }
+function _bigFree(){ _bigBusy=false; const r=_bigWait.shift(); if(r)r(); }
+const _sheetLive=(i,s)=>SHEETS.get(i)===s||_sheetIn.get(i)===s;
 function _shippedSheet(i){
   if(_sq.has('noshipped')||!SHEET_MANIFEST||!SHEET_MANIFEST.files||_shippedMissing.has(i))return false;
-  const file=SHEET_MANIFEST.files[String(DATA.timeline[i].age)];
+  const big=_isBig()&&!(SHEET_SMALL&&(_bigOff.has(i)||_bigLate(i))), M=_isBig()&&!big?SHEET_SMALL:SHEET_MANIFEST, dir=M===SHEET_SMALL?'sheets/':SHEET_DIR;
+  const file=M.files[String(DATA.timeline[i].age)];
   if(!file){_shippedMissing.add(i);return false;}
   if(_shippedPending.has(i))return true;
   const s0=SHEETS.get(i); if(s0&&s0.src)return true;   // arriving, strip by strip
@@ -3639,8 +3654,9 @@ function _shippedSheet(i){
      terrain render a frame, 1.8 s frames in the round-2 playback test. A
      site that ships its sheets never bakes one. */
   if((_sheetRetryAt.get(i)||0)>performance.now())return true;
-  _shippedPending.add(i);
-  LOADER.get((SHEET_BASE||SHEET_DIR)+file+'?v='+SHEET_V,25,i)
+  _shippedPending.add(i); const t0=performance.now(); let turn=false;
+  LOADER.get(((big?SHEET_BIG_BASE:SHEET_BASE)||dir)+file+'?v='+SHEET_V,25,i)
+    .then(async b=>{ if(big){ const dt=performance.now()-t0+350; _bigMs=_bigMs?_bigMs*0.6+dt*0.4:dt; await _bigTurn(i); turn=true; } return b; })
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{
       /* THE STRIP UPLOAD (round 2, 2026-09-07). A 4096 sheet is 32 MB of
@@ -3653,6 +3669,12 @@ function _shippedSheet(i){
          playback waits for it as for any late sheet. The decoded bitmap is
          closed once copied, so a shipped sheet resident costs its texture
          alone (44 MB) instead of texture plus bitmap. */
+      const pk=bm.width>4096?_packer():null;
+      if(pk){ const gl=renderer.getContext(), h=pk.begin(bm.width,bm.height,Math.min(4,renderer.capabilities.getMaxAnisotropy())); renderer.resetState();
+        const t=new THREE.Texture(); t.version=0; const q=renderer.properties.get(t); q.__webglTexture=h; q.__webglInit=true;
+        const n={rt:null,tex:t,packed:h,w:bm.width,ready:false,u:++_sheetClock,src:bm,launched:0,done:0,inflight:0,strips:16,turn}; turn=false;
+        const old=SHEETS.get(i); if(old&&old.ready){ const o=_sheetIn.get(i); if(o)_sheetFree(o); _sheetIn.set(i,n); } else { _sheetDrop(i); SHEETS.set(i,n); } _shippedPending.delete(i); return; }
+      if(turn){turn=false;_bigFree();}
       const t=new THREE.DataTexture(null,bm.width,bm.height,THREE.RGBAFormat,THREE.UnsignedByteType);
       t.flipY=false; t.premultiplyAlpha=false; t.colorSpace=THREE.NoColorSpace;
       t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true;
@@ -3663,19 +3685,29 @@ function _shippedSheet(i){
       _sheetDrop(i); SHEETS.set(i,{rt:null,tex:t,w:bm.width,ready:false,u:++_sheetClock,src:bm,launched:0,done:0,inflight:0,strips:16});
       _shippedPending.delete(i);
     })
-    .catch(err=>{_shippedPending.delete(i);
+    .catch(err=>{_shippedPending.delete(i); if(turn){turn=false;_bigFree();}
       // Missing (404) is for good; a superseded request is nothing; anything
       // else is tried again in a while rather than baked over for ever.
       if(err&&err.superseded)return;
+      if(big&&SHEET_SMALL){_bigOff.add(i);return;}
       if(!TectonicLoader.retryable(err))_shippedMissing.add(i);
       else _sheetRetryAt.set(i,performance.now()+3000);});
   return true;
 }
-function _sheetDrop(i){
-  const s=SHEETS.get(i); if(!s)return;
-  if(s.src&&s.src.close)s.src.close();
+/* A card that says it can pack and then cannot: the pictures of 4096 from here on. */
+async function _smallSheets(){ try{ const m=await (await fetch('sheets/manifest.json?v='+SHEET_V)).json(); if(m&&m.files){SHEET_MANIFEST=m;SHEET_DIR='sheets/';_shippedMissing.clear();} }catch(e){} }
+/* The packer of large pictures (web/bc7.js), made once for a context; null where the card cannot. */
+let _pack, _packGl=null;
+function _packer(){
+  if(!renderer||typeof TectonicPack==='undefined'||_sq.get('big')==='0')return null; const gl=renderer.getContext(); if(gl.isContextLost())return null;
+  if(_pack===undefined||_packGl!==gl){ _packGl=gl; _pack=TectonicPack.make(gl); } return _pack&&_pack.ok?_pack:null;
+}
+function _sheetDrop(i){ const s=SHEETS.get(i); if(!s)return; SHEETS.delete(i); _sheetFree(s); }
+function _sheetInDrop(keep){ for(const [i,s] of [..._sheetIn])if(!(keep&&keep.includes(i))){_sheetIn.delete(i);_sheetFree(s);} }
+function _sheetFree(s){
+  if(s.src&&s.src.close){s.src.close();s.src=null;} _bigDone(s);
+  if(s.packed){ const q=renderer.properties.get(s.tex); q.__webglTexture=undefined; renderer.properties.remove(s.tex); if(!renderer.getContext().isContextLost())renderer.getContext().deleteTexture(s.packed); return; }
   if(s.rt)_rtPool.push(s.rt); else if(s.tex){if(s.tex.image&&s.tex.image.close)s.tex.image.close();s.tex.dispose();}
-  SHEETS.delete(i);
 }
 /* Strips of one arriving shipped sheet: crop each off the decoded bitmap
    (off the main thread), copy it into the allocated texture. HOW MANY A
@@ -3695,7 +3727,7 @@ function pumpSheetStrips(rawMs,urgent){
      terrain path at 350 ms a frame needs the sheet in two frames, and one
      strip a frame there was five seconds of crawl. */
   const per=urgent?Math.max(2,Math.min(8,Math.round((rawMs||16)/16))):2;
-  for(const [i,s] of SHEETS){
+  for(const [i,s] of [...SHEETS,..._sheetIn]){
     if(!s.src)continue;
     while(s.inflight<per&&s.launched<s.strips){
       const row=s.launched++, H=s.src.height, y0=Math.floor(row*H/s.strips), y1=Math.floor((row+1)*H/s.strips);
@@ -3703,15 +3735,17 @@ function pumpSheetStrips(rawMs,urgent){
       createImageBitmap(s.src,0,y0,s.src.width,y1-y0,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
         .then(strip=>{
           s.inflight--;
-          if(SHEETS.get(i)!==s||renderer.getContext().isContextLost()){strip.close();return;}          // dropped while the strip was cut; or the card is away, and its return empties them all
+          if(!_sheetLive(i,s)||renderer.getContext().isContextLost()){strip.close();return;}          // dropped while the strip was cut; or the card is away, and its return empties them all
           const last=(s.done===s.strips-1);
+          if(s.packed){ const pk=_packer(), ok=pk&&pk.strip(s.packed,strip,y0); renderer.resetState(); strip.close(); if(!ok){ SHEET_MANIFEST=null; _sheetInDrop(); if(SHEETS.get(i)===s)_sheetDrop(i); _smallSheets(); return; }
+            s.done++; if(last){s.src.close();s.src=null;_bigDone(s);s.ready=true;s.u=++_sheetClock; if(_sheetIn.get(i)===s){_sheetIn.delete(i);_sheetDrop(i);SHEETS.set(i,s);}} return; }
           s.tex.generateMipmaps=last;
           const gl=renderer.getContext(); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
           renderer.copyTextureToTexture(_stkPos.set(0,y0),{image:strip},s.tex);
           strip.close(); s.done++;
           if(last){s.src.close();s.src=null;s.ready=true;s.u=++_sheetClock;}
         })
-        .catch(()=>{s.inflight--;if(SHEETS.get(i)===s){_sheetDrop(i);_sheetRetryAt.set(i,performance.now()+3000);}});
+        .catch(()=>{s.inflight--;if(_sheetIn.get(i)===s){_sheetIn.delete(i);_sheetFree(s);_bigOff.add(i);} else if(SHEETS.get(i)===s){_sheetDrop(i);_sheetRetryAt.set(i,performance.now()+3000);}});
     }
     return;   // one sheet at a time
   }
@@ -3856,7 +3890,7 @@ function pumpBakes(f,rawMs){
   pumpSheetStrips(rawMs,urgent);
   if(_bakeJob){_bakeStrips();return;}
   if(_scrubbing&&_mo.pic)return;                      // a drag passes these by
-  const want=_sheetWanted(f);
+  const want=_sheetWanted(f); if(_sheetIn.size)_sheetInDrop(want);
   /* Shipped sheets used to accumulate for every keyframe visited -- 11 MB of
      GPU texture each, 2.7 GB for one pass of the timeline -- because only the
      bake slots were bounded. Hold SHEET_KEEP of either kind, dropping the
@@ -3868,7 +3902,7 @@ function pumpBakes(f,rawMs){
     _sheetDrop(vi);
   }
   for(const i of want){
-    if(sheetReady(i))continue;
+    if(sheetReady(i)){ if(!state.playing&&SHEET_SMALL&&_isBig()&&(i===f.i||i===f.j)&&!_sheetIn.size&&!_bigOff.has(i)&&!SHEETS.get(i).rt&&SHEETS.get(i).w<=4096)_shippedSheet(i); continue; }
     if(_shippedSheet(i))continue;       // a shipped sheet is on its way
     if(!_sheetKindsResident(i))continue;
     const s=_sheetSlot(i,want); if(!s)return;   // everything held is wanted; next frame

@@ -1117,7 +1117,7 @@ What is left in the slowest frames is waiting for the graphics process, often be
 
 **Ice laid along its flow.** The pieces of real ice in `index__GRFRAG` are turned to the direction the ice moves (`iceLay()`), and bare blue ice has flow lines. Turned at random they read as scribble. Melt ponds are no longer square.
 
-**The Nile has a green delta** at the latest ages. The close tiles draw it; `build/paint_delta.py` put it into today's world sheets, so nothing changes color when the tiles land. The next bake of the sheets makes that script needless.
+**The Nile has a green delta** at the latest ages. The close tiles draw it, and since the bake of 3.51 the world sheets hold it too.
 
 ### 5.44 Water and woods, drawn out (3.47, 2027-01-01)
 
@@ -1171,6 +1171,21 @@ Never two large maps to the card in one frame (`UP_BIG`). `APP.pyrStuck()` says 
 Measured on the Mac Studio at 5800 x 3000 against the old way: sharpness at rest the same at zoom 2.4 and 9 to 25% higher at 1.9, 1.8 and 1.45 (0 and 300 Ma); the largest change between two frames of a zoom 2.3 against 3.4; 60 frames a second both ways; at rest 2 to 6 s after a new view, the ground not laid again after that.
 
 `?ease=0` is the old way, for comparing.
+
+### 5.48 Twice the detail from afar, and coasts without corners (3.51, 2027-01-01)
+
+**World pictures of 8192 x 4096.** The globe from far off, and the ground under every tile still on its way, is the world sheet of the age: 4096 wide until now, 10 km a texel at the equator. The new set is 8192 wide, which is all that the first level of ground holds (5 km). Three things stood in the way.
+
+- *Memory.* Plain RGBA with its smaller copies would take 179 MB a picture, six at a time. `web/bc7.js` packs the picture on the card as it arrives: a strip of 256 rows a frame goes into a plain texture, a shader works out the 16 bytes of each 4 x 4 block (BC7 mode 6), a pixel buffer carries them into the compressed texture. 45 MB, as the 4096 set takes today; 1.6 ms of the page's time a strip; mean error 0.5 of 255 (47 to 50 dB). `node build/bc7_test.js` checks it in software drawing. Where the card has no `EXT_texture_compression_bptc`, or under 8 GB of memory, the 4096 and 2048 sets serve as before. `?big=0` turns it off.
+- *The size of the site.* GitHub Pages allows 1 GB and the site has 0.8. The large pictures live in a repository of their own, [tectonic-earth-maps](https://github.com/augustg97/tectonic-earth-maps), on the same host. This repository keeps their manifest (`web/sheets8192/manifest.json`); `build_site.py --sheet-big-base URL` names the place (`window.SHEET_BIG_BASE`).
+- *Slow lines.* A large picture is 2.5 MB. Where the last ones took longer to arrive than playback at its present speed can wait, the 4096 set is drawn (`_bigLate`), and so it is first after a jump when a large one takes more than 0.9 s; at rest the large one is packed beside it and takes its place when whole. An age whose large picture fails keeps the smaller. One picture is decoded at a time: open, it holds 134 MB.
+- *The bake.* `python3 bake_sheets.py --width 8192 --lean --quality 78`, which cuts the smaller sets from the same pictures, from finished tiles of the first level, as since 3.45.
+
+**Coasts without corners** (`build/natural_coast.py`, `web/natural_coast.json`). On the old maps islands of 100 to 400 km are boxes (228 Ma at 20 E 6 N, 100 Ma at 48 W 21 N), bays end in right angles, and the plains of 30 to 90 Ma carry a print screen, cells a few metres lower every third or fourth, that drew as rows of dimples and, where the low cells lay under the sea, as rows of ponds (Australia, 50 Ma). The shader bends a coast by what is finer than 60 km, so none of it could be hidden there. The screen takes the median of the plain it lies in. From 20 to 285 Ma the shelf and the low ground are then shifted as a whole by crust-bound noise of 190, 90 and 45 km, 15 km in all (older and future maps have had this from `ground.py` and `future_ground.py`): both shores of a narrow island move together, so a bar 130 km long bends where a change of its outline could only nibble, and the ruled edges of banks bend with it. Then the distance to the coast is smoothed over 30 km and bent by crust-bound noise of 210, 95 and 45 km, both held to a share of the land's or the strait's own half-width, and every landmass under 0.6 million km2 is moved out or in until it has the area it had. Where land went under, its flat bed would end in a step along the old shore, a ruled sandbank (50 Ma, west Australia), so the bed and the floor beside it are made one slope. At no age does the land's share of the globe change by more than 0.26 points; up to 0.9% of the globe becomes land and 0.7% sea, all of it along the coasts. Today and the last 15 million years stay (today is surveyed; the strength grows from 15 to 35 Ma), and so do coasts above 900 m and the poles.
+
+Order: after every other step that writes an `_e`; then `rederive_fields.py --ages ...`, `river_field.py`, and from `build_webdata` `build_labels()` and `build_life()`, since names step aside onto land or water and the life cards follow the names (`audit_all.py --quick` says so: "label home", "outside own range"). The marks of the earlier steps (`ground.json`, `map_seams.json` and the rest) are handed on. `drift_fit.py` need not run again: the share of land drawn twice between two keyframes came out 0.1 to 0.6 points lower than before at the four ages tried.
+
+**Coast cells in the wrong colour.** The fourth plane of a tile's atlas holds the colour of the real ground on land and the slopes of the sea floor at sea. Read smoothly between the two it is neither, and the land cells along a coast came out blue or purple (0 Ma) or olive (older): about 11,000 to 16,000 cells of a view's first level. The plane's alpha says now which it is (`gCvA` in `index__FRAG`), and a cell between the two takes neither.
 
 ## 6. Build and deploy
 
@@ -2411,6 +2426,14 @@ It has lost its compiler, so all of the page's own code is interpreted. Work mov
 ### 7.161 A wait does not go away when its cause does
 
 With reads off the page's back the uploads wait for the same full card. What a change gains is the frame time, never the wait it removed.
+
+### 7.162 One name, two meanings
+
+`_pyr.noRoom` meant "the card refused the stack of pages". 3.49 used the same name for "every page is taken just now", reset in every frame. It did no harm by luck. Search the file for a name before giving it.
+
+### 7.163 Two things in one plane need a mark that survives smoothing
+
+Colours here and slopes there, in one texture read with a linear filter, give nonsense along the border, one cell wide: too thin to see in a picture, plain in a list of cells by colour. Put which-is-which into a channel of its own and trust only its ends.
 
 ## 8. Sources
 
