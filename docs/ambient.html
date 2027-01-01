@@ -1554,6 +1554,17 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
     float b=w-abs(sd+0.35*f+off+1.2*(vnoise3(m*900.0+3.0)-0.5));
     if(w>0.05 && b>s){ gBar=smoothstep(0.0,0.3,b); s=max(s,b); }
   }
+  /* ISLETS (3.45). A hard coast that the sea has drowned stands as a crowd of islands off the mainland, large ones near it and
+     rocks farther out (western Japan, Dalmatia, the coast of Maine). In stretches, where the rock allows. */
+  if(crO>0.0 && kind>0.42 && s<-0.25 && sd>-25.0){
+    float arch=smoothstep(0.50,0.63,seamNoise(m,31.0,7.0))*smoothstep(0.42,0.72,kind)*crO, far=clamp(-sd/25.0,0.0,1.0), Li=17.0, e=-9.0; vec3 pi=TR*m*(6371.0/17.0)+41.3;
+    if(arch>0.01) for(int i=0;i<3;i++){
+      if(gPxC>Li*0.22) break;
+      vec3 pj=pi+0.9*vec3(vnoise3(pi*1.9+3.0),vnoise3(pi*1.9+23.0),vnoise3(pi*1.9+43.0));          // bent, or each would be an egg
+      e=max(e,(vnoise3(pj)-mix(0.64,0.83,far)-0.22*(1.0-arch))*Li*1.25); pi=TR*pi*2.2+5.1; Li/=2.2;
+    }
+    s=max(s,e);
+  }
   return s-sd;
 }
 /* THE MOUTHS (3.36). Where a river comes out, the shore is its work: a rocky
@@ -2501,6 +2512,9 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
     g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
+    if(sE>0.01 && uEpoch.z>0.001){          // an old shelf is one smooth depth: give it deeps, banks and channels to be seen through the water (3.45)
+      vec3 ms=matDir(sd); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(ms*55.0+9.0)+0.18*fbm3(ms*190.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
+      g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-700.0,-250.0,zr)); }
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
     float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.50,0.76,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
@@ -2764,6 +2778,9 @@ void main(){
     vec3 wsh=(vec3(vnoise3(msh*70.0),vnoise3(msh*70.0+19.3),vnoise3(msh*70.0+41.7))-0.5)*11.0
             +(vec3(vnoise3(msh*210.0+7.0),vnoise3(msh*210.0+27.1),vnoise3(msh*210.0+53.9))-0.5)*5.0
             +(vec3(vnoise3(msh*620.0+3.0),vnoise3(msh*620.0+31.1),vnoise3(msh*620.0+61.9))-0.5)*2.0;
+    /* 3.45: the surveyed shelves of today vary in width by half within a few hundred km. The old ones ran beside their coasts
+       like a hem, so their edge is bent at 250 and 90 km. */
+    wsh+=((vec3(seamNoise(msh,26.0,5.0),seamNoise(msh,26.0,35.0),seamNoise(msh,26.0,65.0))-0.5)*150.0+(vec3(vnoise3(msh*68.0+2.0),vnoise3(msh*68.0+22.0),vnoise3(msh*68.0+52.0))-0.5)*48.0)*clamp((uCoast.y-1.5)/4.5,0.0,1.0);
     wsh*=1.0/6371.0;
     vec2 ush=uvFromDir(normalize(dsh+wsh-dsh*dot(wsh,dsh)));
     vec4 sha=texture2D(waterA,wA(ush)), shb=texture2D(waterB,wB(ush));
@@ -6946,6 +6963,21 @@ void main(){
       col=mix(col, col*mix(vec3(0.95,0.93,0.92),vec3(1.05,1.02,0.96),step(tn,0.0)), k*abs(tn)*am*(1.0-wf)*0.8);
       float pr=0.55*seamNoise(rq,30.0,61.0)+0.30*seamNoise(rq,88.0,9.0)+0.15*seamNoise(rq,260.0,2.0)+0.05*tn;
       col*=mix(vec3(1.0), mix(vec3(0.80,0.78,0.78),vec3(1.0),smoothstep(0.36,0.42,pr))*mix(vec3(1.0),vec3(1.09,1.08,1.04),smoothstep(0.585,0.635,pr)), k*(1.0-wf)*0.85*(1.0-(1.0-dry)*smoothstep(0.02,0.40,uVeg))); }
+    /* WOODS WITH AN EDGE (3.45). Plant cover comes from rain maps in 20 km cells and faded from forest to grass like
+       an airbrush. Where it is neither one nor the other, the ground decides place by place: trees take the hollows,
+       the sides turned from the sun and the better soil, grass the crests and the sides that bake, and each ends at
+       a line. The shares are the cover's own, so the country's mean tone stays. */
+    { float hF=gDbgE.z*uVeg, F=smoothstep(0.30,0.90,hF), bd=sqrt(4.0*F*(1.0-F));
+      if(bd>0.15){
+        float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=tnF/(0.10+abs(tnF));
+        float asp=clamp((carveH(uv+vec2(0.0,eA))-carveH(uv-vec2(0.0,eA)))/(eA*20015.0*2.0)/90.0,-1.0,1.0)*clamp((0.5-uv.y)*9.0,-1.0,1.0);      // + where the ground falls toward the pole
+        float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.14*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
+        float eF=0.012+0.010*min(gPxKm,6.0), wood=smoothstep(-eF,eF,pF-0.5-(0.5-F)*0.52), mF=mix(1.16,0.72,F);
+        vec3 cW=mix(col*vec3(1.24,1.13,0.98), col*vec3(0.62,0.80,0.66), wood)/mF;
+        col=mix(col, cW, k*bd*0.85*smoothstep(0.05,0.30,uVeg)*(1.0-gSnowC)*smoothstep(-6.0,1.0,T)); }
+      /* before there were plants, films of algae and bacteria darkened the damp hollows */
+      float cr=(1.0-smoothstep(0.02,0.25,uVeg))*(1.0-dry)*smoothstep(3.0,12.0,T);
+      if(cr>0.02) col=mix(col, col*vec3(0.70,0.80,0.62), k*cr*0.75*smoothstep(0.50,0.60,0.5*seamNoise(rqC,70.0,23.0)+0.3*vnoise3(rqC*420.0+6.0)+0.2*vnoise3(rqC*1500.0)+0.10*clamp(-(gCv2.g*255.0-127.5)/30.0,-1.0,1.0))); }
     float fkT=smoothstep(3.0,1.0,gPxKm);     // close in the light carries the ridges, and the tone steps back
     float ch=smoothstep(1.5,3.0,qa)*(1.0-smoothstep(0.10,0.30,sl)*0.6);
     float lum=dot(col,vec3(0.30,0.59,0.11));
@@ -6999,21 +7031,25 @@ void main(){
       for(int k=0;k<3;k++){
         float cellK=k==0?88.0:k==1?61.0:35.0; if(cellK*0.2<1.1*gPxKm) continue;
         vec4 v=coneIn(vm,vE,vN,cellK,float(k)*13.0+3.0,va*(k==2?0.42:0.80)); if(v.x>2.6) continue;
-        float b=v.y, w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25,0.78,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
-        float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(0.10,0.46,cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
+        /* no two alike (3.45): a die each for age, for the way it is stretched, for a side that fell away, and for a broad low shield */
+        float d1=fract(v.w*57.3), d2=fract(v.w*131.7), d3=fract(v.w*311.1), worn=smoothstep(0.35,0.95,d1), shld=step(0.68,d2)*step(0.5,float(k)<1.5?1.0:0.0), b=v.y;
+        { float ca=cos(b-d2*6.2832), sa=sin(b-d2*6.2832), el=1.0+0.55*d3*d3; v.x*=sqrt(ca*ca/el+sa*sa*el); }
+        float w=0.5*vnoise3(vec3(cos(b),sin(b),v.w*9.0)*2.6+5.0)+0.5*vnoise3(vec3(cos(b)*v.x,sin(b)*v.x,v.w*17.0)*3.4), x=v.x*mix(1.25+0.45*worn,0.78-0.26*worn,w), aa=clamp(gPxKm/v.z,0.02,0.6), lit=dot(vec2(cos(b),sin(b)),sun);
+        float cald=step(0.80,v.w)*step(4.0,v.z), rim=mix(mix(0.05,0.15,d3)*(1.0-0.7*worn),mix(0.36,0.52,d1),cald), show=1.0-smoothstep(0.22,0.55,1.1*gPxKm/v.z);
         /* lava that ran past the foot, in tongues */
         float wT=0.65*vnoise3(vec3(cos(b),sin(b),v.w*31.0)*1.3+9.0)+0.35*vnoise3(vm*(6371.0/v.z)*2.6+4.0), tong=1.0-smoothstep(-aa,aa,v.x-min(mix(0.7,2.2,smoothstep(0.46,0.66,wT)*(0.4+0.6*fract(v.w*7.3))),0.38*cellK/v.z));      // no farther than its own cell, whose neighbours do not draw it
         float fresh=smoothstep(0.25,0.75,fract(v.w*13.7)); col=mix(col, vec3(0.190,0.172,0.165)*clamp(shade,0.8,1.15), tong*show*(0.20+0.45*fresh)*mix(0.25,1.0,bareV));
         /* the cone: steepest near the top, gullied, its sunward side light */
         vec3 vq=vm*(6371.0/v.z); float bg=b+((vnoise3(vq*2.3+21.0)-0.5)*1.5+(vnoise3(vq*6.5+2.0)-0.5)*0.55)*smoothstep(0.05,0.9,x);      // gullies wander and fork on the way down
         float on=1.0-smoothstep(min(0.66,1.0-aa),1.0+aa,x), steep=mix(0.25,1.0,smoothstep(1.0,0.22,x)), gul=((vnoise3(vec3(cos(bg)*6.0,sin(bg)*6.0,v.w*40.0+x*1.6))-0.5)*0.75+(vnoise3(vec3(cos(bg)*17.0,sin(bg)*17.0,v.w*40.0+x*3.0))-0.5)*0.6*smoothstep(0.25,0.7,x))*smoothstep(0.12,0.35,x);
-        float fl=x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep;                                  // inside the crater the far wall catches the sun
-        vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
+        float fl=(x<rim ? -lit*0.75*smoothstep(0.0,rim,x) : lit*steep)*mix(1.0,0.50,worn)*mix(1.0,0.42,shld);                                  // inside the crater the far wall catches the sun
+        float scar=step(0.62,d3)*smoothstep(0.62,0.93,cos(b-d1*6.2832))*smoothstep(0.95,0.55,x)*(1.0-shld); fl=mix(fl,-0.55*lit-0.25,0.75*scar);      // the side that slid off leaves a hollow open to the plain
+        vec3 rk=mix(col, mix(vec3(0.330,0.290,0.255),vec3(0.420,0.335,0.275),fract(v.w*5.1)), on*(1.0-0.65*worn)*mix(1.0,0.6,shld)*mix(0.25,0.75,bareV)*mix(0.5,1.0,smoothstep(0.8,0.3,x)));
         rk*=1.0+(0.62*fl+0.30*gul)*on;
         float topKm=v.z*0.21, tS=gDbgT-topKm*(1.0-x)*6.0, sn=smoothstep(-1.5,-9.0,tS+gul*4.5+(w-0.5)*7.0+(vnoise3(vm*2400.0+11.0)-0.5)*6.0)*step(rim*0.7,x)*on;     // it stands a fifth as high as it is wide, and the air cools with it
         rk=mix(rk, vec3(0.860,0.880,0.910)*(0.74+0.30*clamp(fl+gul*1.3,-1.0,1.0)), sn*0.88);
         if(cald>0.5&&x<rim*0.80&&fract(v.w*23.0)>0.4) rk=mix(rk, vec3(0.085,0.200,0.265), (1.0-smoothstep(rim*0.55-aa,rim*0.62+aa,x))*0.9);      // a lake in the caldera
-        rk*=1.0-0.42*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
+        rk*=1.0-0.42*(1.0-0.6*max(worn,shld))*(1.0-smoothstep(1.0,1.55,v.x))*smoothstep(0.92,1.02,x)*smoothstep(0.2,0.9,-lit);                                          // its shadow
         col=mix(col, rk, show);
       }
     }
@@ -9875,7 +9911,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20261231-340', IMAGERY_V='20261231-339';
-const DATA_V='20270101-0020';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20270101-0035';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
