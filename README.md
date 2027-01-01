@@ -1101,6 +1101,10 @@ The last of the thirteen improvements, and two asks of August's: storms that "fo
 
 Measured in the Mac Studio's Chrome at 5800 by 3000, 95th percentile of a frame, 3.45.1 against 3.46: Africa 110 to 85 Ma 27 and 28 ms, India 54 to 32 Ma 30 and 34 ms. India's ground holds about a third more fine detail in motion at 38 and 36 Ma, and more at 34 Ma. It is still softer than at rest.
 
+**The way back, asked at the corners (3.46.1).** Each pixel of moving ground used to follow the two motion maps back to the place its crust came from: eight points of those maps and four turns of a sphere, in every layer. It was the dearest pass of a frame. The maps have a point every 20 to 40 km and a tile's mesh one every 6, so `index__TVERT` finds the way at the corners and hands it on. A pixel still finds it alone where two crusts meet (`mvOne`), near a pole and on very coarse tiles (`vFine`). Ground that counts for nothing leaves before its textures are read, and tiles well outside the picture are dropped. In the Mac Studio's Chrome at 5800 by 3000, 12 runs each: 95th percentile over India 34.8 ms before and 28.8 after, over Africa 29.1 and 27.1. In 26 comparisons there was no hole and no missing tile. `kept()` must run for every pixel, also on the short way: it reads its neighbours' differences.
+
+What is left in the slowest frames is waiting for the graphics process, often beside a map upload. The long single freezes came mostly while the Mac Studio's memory was full (15 of 72 runs, and 1 of 28 after memory was freed); they sit in Chrome's `SwapBuffers`, outside the page.
+
 **A leap while time runs.** The ground being made for an age near the present still counted as ahead after the clock was set back to 450 Ma, so nothing else was made and the land stayed soft. `pumpRoll()` drops a goal that lies more than 30 Myr beyond the plan.
 
 **Storms on the weather's clock.** At rest the globe is drawn every few frames only, and storms timed by the frame ran at a third of the clouds' pace. `stormStep()` reads `uWeatherTime`.
