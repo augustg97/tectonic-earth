@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0113';
+const DATA_V='20270101-0115';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3722,6 +3722,26 @@ function _bakeStrips(){
   u.uMapProj.value=state.view==='map'?1:0;
   if(j.row>=SHEET_STRIPS){const s=SHEETS.get(j.i);s.ready=true;s.u=++_sheetClock;_bakeJob=null;}
 }
+/* THE WORLD FROM FINISHED GROUND (3.45). A sheet used to be the terrain shader run once over a flat picture: no cut valleys,
+   none of the real ground or sea floor that a close view has, so the globe changed its face when the tiles came. Now every
+   tile of the first level is made for the keyframe as for a view, and they are laid side by side; the globe before loading
+   and after is the same one, and loading only sharpens it. For build/bake_sheets.py, with the page's own loop stopped. */
+let _joinMat=null;
+async function sheetFromGround(i){
+  if(_pyr.warm===undefined)pyrWarm(); if(!_sheetKindsResident(i))return {pending:true}; if(!_pyr.warm||_groundTex===null||_floorTex===null||!_iceTex||!_sandTex)return {pending:true,warm:_pyr.warm,ground:!!_groundTex,floor:!!_floorTex,ice:!!_iceTex,sand:!!_sandTex};
+  if(!_stack&&!_stackInit())return {error:'no stack'}; const T=TectonicCarve, age=DATA.timeline[i].age, old=SHEETS.get(i); if(old&&!old.rt)_sheetDrop(i); const s=SHEETS.get(i)||_sheetSlot(i,[i]); if(!s)return {error:'no slot'};
+  _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
+  const t0=performance.now(); for(;;){
+    bindStill(i); _finePump(); _pyrHarvest(16); _pyr.px=2.2e6; _pyr.mark=_pyr.clock+1; _pyrWork(want,performance.now()); await new Promise(r=>setTimeout(r,0));
+    if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>6e5)return {error:'ground never finished',left:_pyr.left}; }
+  if(!_joinMat)_joinMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{tiles:{value:null},r:{value:new THREE.Vector4()},q:{value:new THREE.Vector4()},d:{value:new THREE.Vector2()}},
+    vertexShader:'uniform vec4 r;out vec2 v;void main(){v=uv;gl_Position=vec4((r.xy+uv*r.zw)*2.0-1.0,0.0,1.0);}',
+    fragmentShader:'precision highp float;precision highp sampler2DArray;uniform sampler2DArray tiles;uniform vec4 q;uniform vec2 d;in vec2 v;out vec4 o;void main(){vec2 p=q.x+v*(1.0-2.0*q.x),e=d*0.25;float l=q.z;o=0.25*(textureLod(tiles,vec3(p+e,q.y),l)+textureLod(tiles,vec3(p-e,q.y),l)+textureLod(tiles,vec3(p+vec2(e.x,-e.y),q.y),l)+textureLod(tiles,vec3(p+vec2(-e.x,e.y),q.y),l));}'});
+  const u=_joinMat.uniforms, rt=s.rt, prev=renderer.getRenderTarget(), ac=renderer.autoClear; u.tiles.value=_stack.tex; renderer.autoClear=false; rt.texture.generateMipmaps=false;
+  want.forEach((q,n)=>{ const t=_pyr.tiles.get(q.id), nc=T.cols(1,t.r), nr=T.rows(1), px=T.CORE*nc/SHEET_W, py=T.CORE*nr/SHEET_H;      // tile cells under a pixel of the sheet, each way
+    u.r.value.set(t.c/nc,t.r/nr,1/nc,1/nr); u.q.value.set(T.PAD/T.N,t.img-1,Math.max(0,Math.log2(Math.max(px,py))-1),0); u.d.value.set(px/T.N,py/T.N); rt.texture.generateMipmaps=n===want.length-1; _flat(_joinMat,rt,0,0,SHEET_W,SHEET_H); });
+  u.tiles.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac; _refFree(R); _pyr.ref=null; _pyr.tiles=new Map(); s.ready=true; s.u=++_sheetClock; return {ready:true,i,ms:Math.round(performance.now()-t0),tiles:want.length};
+}
 function _sheetWanted(f){
   const n=DATA.timeline.length, w=[f.i,f.j];
   /* Playback: LOOK AHEAD BY SPEED (2026-09-03). One keyframe ahead was
@@ -6014,6 +6034,7 @@ function buildLegend(){
                   while(_bakeJob)_bakeStrips();
                   return {ready:true,i:i};
                 },
+                ground(i){return sheetFromGround(i);},
                 png(i){
                   const s=SHEETS.get(i); if(!(s&&s.ready&&s.rt))return {error:'sheet '+i+' not baked here'};
                   const w=SHEET_W,h=SHEET_H,px=new Uint8Array(w*h*4);
