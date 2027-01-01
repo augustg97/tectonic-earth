@@ -771,6 +771,14 @@ float seamFbm(vec3 m, float f, float o){
   if(gMatW>0.004) a=mix(a,fbm3(gM2*f+o),gMatW);
   return a;
 }
+/* DRAWN OUT BY THE WATER (3.47). A cut through noise is a crowd of rounded blocks, all one size and square to the lattice it
+   was made on, and pale ones in a dark lake looked like nothing in nature. Bent at three sizes before it is read, each by
+   about the width of what it bends, the same noise comes out as tongues, bars and hooks. */
+vec3 drawn(vec3 m){
+  vec3 q=m+0.050*(vec3(vnoise3(m*7.0),vnoise3(m*7.0+9.0),vnoise3(m*7.0+21.0))-0.5);
+  q+=0.036*(vec3(vnoise3(q*23.0+5.0),vnoise3(q*23.0+15.0),vnoise3(q*23.0+35.0))-0.5);
+  return q+0.010*(vec3(vnoise3(q*71.0+3.0),vnoise3(q*71.0+13.0),vnoise3(q*71.0+43.0))-0.5);
+}
 float seamNoise(vec3 m, float f, float o){
   float a=vnoise3(m*f+o);
   if(gMatW>0.004) a=mix(a,vnoise3(gM2*f+o),gMatW);
@@ -2202,7 +2210,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     float inW=(gShelfE>=0.0 ? mix(1.0,gShelfE,0.55) : 1.0)*(1.0-smoothstep(230.0,420.0,dq));
     if(inW>0.003){
       vec3 mw=matDir(sd);
-      vec3 mv=mw+0.05*(vec3(vnoise3(mw*7.0),vnoise3(mw*7.0+9.0),vnoise3(mw*7.0+21.0))-0.5);
+      vec3 mv=drawn(mw);
       float n1=seamFbm(mw,9.0,3.0), n2=fbm3(mv*34.0+7.0), n3=fbm3(mv*105.0+17.0);
       float era=mix(0.34,1.0,uEpoch.z);
       float warmq=smoothstep(13.0,23.0,gSeaT)*(1.0-0.75*gSeaRiv);
@@ -2215,11 +2223,11 @@ vec3 oceanColour(float z, vec3 sd, float latd){
       qMid*=mix(anc,vec3(1.0),uSeaTint); qNear*=mix(0.84*anc,vec3(1.0),uSeaTint);
       vec3 q=mix(qNear,qMid,smoothstep(3.0,58.0,dd));
       q=mix(q,qDeep,smoothstep(55.0,205.0,dd));
-      float sand=smoothstep(0.55,0.72,fbm3(mv*21.0+31.0))*(1.0-smoothstep(18.0,105.0,dd));
+      float sand=smoothstep(0.50,0.78,fbm3(mv*21.0+31.0))*(1.0-smoothstep(18.0,105.0,dd));
       q=mix(q, mix(vec3(0.330,0.385,0.330),vec3(0.420,0.610,0.560),warmq), 0.50*sand);
       float weed=smoothstep(0.56,0.70,fbm3(mv*57.0+77.0))*(1.0-smoothstep(12.0,60.0,dd));
       q=mix(q, q*vec3(0.52,0.66,0.66), 0.55*weed);
-      float silt=smoothstep(0.54,0.72,fbm3(mv*vec3(15.0,29.0,15.0)+51.0))*(1.0-smoothstep(8.0,85.0,dq))*(0.35+0.65*gSeaRiv);
+      float silt=smoothstep(0.50,0.80,fbm3(mv*vec3(17.0,26.0,17.0)+51.0))*(1.0-smoothstep(8.0,85.0,dq))*(0.35+0.65*gSeaRiv);
       q=mix(q, vec3(0.400,0.410,0.310), 0.50*silt);
       q*=0.90+0.20*n2;
       /* Below 60 m or so the floor is lost to the eye, and the outer shelf is
@@ -2246,11 +2254,11 @@ vec3 oceanColour(float z, vec3 sd, float latd){
        land around it, so read raw it called every inland sea a river mouth. */
     float clr=1.0-0.90*max(gSeaRiv*smoothstep(0.02,0.45,gSeaRing), 0.85*smoothstep(0.62,0.90,gSeaRing));
     float inSh=gShelfE>=0.0 ? gShelfE : smoothstep(-260.0,-120.0,zsb);
-    vec3 mq=matDir(sd);
+    vec3 mq=matDir(sd), mk=drawn(mq);
     float carb=smoothstep(16.0,23.0,gSeaT)*clr*inSh*smoothstep(-340.0,-120.0,zsb)*uEpoch.y;
     if(carb>0.003){
-      float bk=0.74*seamFbm(mq,15.0,17.0)+0.26*seamFbm(mq,67.0,5.0);
-      float bank=smoothstep(0.44,0.58,bk), sand=smoothstep(0.56,0.70,bk);
+      float bk=0.70*seamFbm(mq,15.0,17.0)+0.30*fbm3(mk*52.0+5.0);
+      float bank=smoothstep(0.42,0.60,bk), sand=smoothstep(0.52,0.72,bk);
       c=mix(c, mix(vec3(0.115,0.420,0.560),vec3(0.300,0.560,0.470),0.75*(1.0-uSeaTint)), carb*(1.0-bank)*0.12);
       c=mix(c, mix(vec3(0.190,0.590,0.610),vec3(0.300,0.640,0.520),0.75*(1.0-uSeaTint)), carb*bank*0.46);
       c=mix(c, vec3(0.560,0.770,0.700), carb*sand*0.46*(0.5+fbm3(mq*170.0+3.0)));   // sand in ripples and tails, not one flat tone (3.28)
@@ -2283,7 +2291,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
     g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
     if(sE>0.01 && uEpoch.z>0.001){          // an old shelf is one smooth depth: give it deeps, banks and channels to be seen through the water (3.45)
-      vec3 ms=matDir(sd); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(ms*55.0+9.0)+0.18*fbm3(ms*190.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
+      vec3 ms=matDir(sd), md=drawn(ms); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(md*47.0+9.0)+0.18*fbm3(md*170.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
       g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-700.0,-250.0,zr)); }
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
     float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.58,0.88,gSeaRing);
@@ -3947,8 +3955,10 @@ void main(){
        grass. Before ~40 Ma the same climate band is closed or open woodland with
        no sward under it, which reads as a blend rather than a two-tone stipple. */
     float savb=clamp((h-0.22)/0.30,0.0,1.0)*clamp(1.0-(h-0.42)/0.26,0.0,1.0)*clamp((w-0.55)/0.25,0.0,1.0)*uGrass;
-    float stip=vnoise3(sdir*46.0+17.0);
-    col=mix(col, vec3(0.263,0.384,0.208), savb*smoothstep(0.52,0.78,stip)*0.55);
+    /* Bent, in three sizes, and carried by the crust (3.47): one smooth noise with a cut through it drew round green spots 100 km
+       across, and the country slid under them. */
+    float stip=0.0; if(savb>0.01){ vec3 sq=matDir(sdir); sq+=0.016*(vec3(vnoise3(sq*52.0+5.0),vnoise3(sq*52.0+25.0),vnoise3(sq*52.0+45.0))-0.5); stip=0.50*vnoise3(sq*46.0+17.0)+0.30*vnoise3(sq*140.0+7.0)+0.20*vnoise3(sq*430.0+27.0); }
+    col=mix(col, vec3(0.263,0.384,0.208), savb*smoothstep(0.44,0.70,stip)*0.50);
 
     /* Lithology. Under thin cover the ground takes its colour from the rock,
        and rock is not one brown. Two scales of noise pick between a red-bed
@@ -6710,8 +6720,11 @@ void main(){
       if(bd>0.15){
         float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=sign(tnF)*smoothstep(0.08,0.34,abs(tnF));      // from some 3 m to 60: each tile carves its own flats, and a metre's difference at their border drew a ruled line
         float asp=clamp((carveH(uv+vec2(0.0,eA))-carveH(uv-vec2(0.0,eA)))/(eA*20015.0*2.0)/90.0,-1.0,1.0)*clamp((0.5-uv.y)*9.0,-1.0,1.0);      // + where the ground falls toward the pole
-        float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.20*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm)+0.17*(vnoise3(rqC*9700.0+9.0)-0.5)*smoothstep(0.7,0.3,gPxKm)+0.13*(vnoise3(rqC*25000.0+3.0)-0.5)*smoothstep(0.3,0.12,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
-        float eF=0.012+0.010*min(gPxKm,6.0), dF=pF-0.5-(0.5-F)*0.52, wood=0.60*smoothstep(-eF,eF,dF)+0.40*smoothstep(-0.10,0.12,dF), mF=mix(1.13,0.76,F);      // half of it is the line, half the trees thinning out on either side
+        /* Seen from far out the patches were lichen on a stone: one size, hard at the edge, all over a belt 800 km wide (3.47). They are
+           drawn out now as the sea's bars are, keep closer to where the cover itself changes, and the finest step back. */
+        vec3 rqD=rqC+0.0130*(vec3(vnoise3(rqC*62.0+5.0),vnoise3(rqC*62.0+25.0),vnoise3(rqC*62.0+45.0))-0.5); rqD+=0.0042*(vec3(vnoise3(rqD*240.0+5.0),vnoise3(rqD*240.0+25.0),vnoise3(rqD*240.0+45.0))-0.5);
+        float pF=0.5+1.10*(0.20*(seamNoise(rqC,31.0,3.0)-0.5)+0.34*(seamNoise(rqC,88.0,13.0)-0.5)+0.32*(vnoise3(rqD*290.0+15.0)-0.5)+0.20*(vnoise3(rqD*1050.0+35.0)-0.5)+0.20*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm)+0.17*(vnoise3(rqC*9700.0+9.0)-0.5)*smoothstep(0.7,0.3,gPxKm)+0.13*(vnoise3(rqC*25000.0+3.0)-0.5)*smoothstep(0.3,0.12,gPxKm))+(0.16*asp*smoothstep(0.03,0.12,sl)-0.15*tnF)*mix(0.28,1.0,smoothstep(3.2,0.9,gPxKm));      // where a valley is a pixel or three wide, trees in the hollows are rows of dots (3.47)
+        float eF=0.012+0.010*min(gPxKm,6.0), dF=pF-0.5-(0.5-F)*0.66, wood=0.42*smoothstep(-eF,eF,dF)+0.58*smoothstep(-0.15,0.17,dF), mF=mix(1.13,0.76,F);      // half of it is the line, half the trees thinning out on either side
         vec3 cW=mix(col*vec3(1.20,1.10,0.98), col*vec3(0.63,0.80,0.67), wood)/mF;
         col=mix(col, cW, k*bd*0.85*smoothstep(0.05,0.30,uVeg)*(1.0-gSnowC)*smoothstep(-6.0,1.0,T)); }
       /* before there were plants, films of algae and bacteria darkened the damp hollows */
@@ -7071,12 +7084,21 @@ void main(){
       for(int k=0;k<8;k++){
         float ang=float(k)*0.7853982;
         vec2 lo=vec2(cos(ang),sin(ang))*(k-2*(k/2)==0 ? 2.2 : 4.5)*uTexel;
-        lfr+=step(0.052, mix(texture2D(waterA,wA(uv+lw+lo)).r, texture2D(waterB,wB(uv+lw+lo)).r, mixf));
+        lfr+=smoothstep(0.036,0.068, mix(texture2D(waterA,wA(uv+lw+lo)).r, texture2D(waterB,wB(uv+lw+lo)).r, mixf));
       }
       float sizeL=smoothstep(0.20,0.85,lfr*0.125);
       vec3 mlk=matDir(sdir);
       float own=gSmL.x>0.0?gSmL.y:clamp((vnoise3(mlk*71.0+13.0)-0.5)*1.7+0.5,0.0,1.0), own2=gSmL.x>0.0?gSmL.z:clamp((vnoise3(mlk*71.0+57.0)-0.5)*1.7+0.5,0.0,1.0);
-      float dEff=max(lakeDepth-7.0,0.0)*mix(1.0,0.25,aridL), shal=1.0-smoothstep(12.0,60.0,dEff*mix(0.7,1.5,sizeL));
+      /* A GREAT LAKE IS ONE WATER (3.47). Which kind a lake is was drawn by where it lies, over 90 km: right for a pond, and in a
+         lake 900 km across it changed every 90, in pale blocks. The larger the lake, the more it keeps to one middling kind, and
+         what varies in it is its floor: shoals and hollows, drawn out as the water draws them, seen through its depth. */
+      vec3 mlb=sizeL>0.01?drawn(mlk):mlk; float floL=sizeL>0.01?0.50*fbm3(mlb*27.0+19.0)+0.33*fbm3(mlb*83.0+5.0)+0.17*fbm3(mlb*260.0+11.0):0.5;
+      float oneL=smoothstep(0.0,0.45,sizeL); own=mix(own, 0.34+0.30*vnoise3(mlk*6.0+13.0), oneL); own2=mix(own2, 0.36+0.34*vnoise3(mlk*6.0+57.0), oneL);
+      /* The maps hold a great lake's floor as a few flat steps with a soft straight edge between them: the step is read at a bent
+         place, and a flat floor is given its hollows. */
+      float dMap=lakeDepth;
+      if(sizeL>0.01){ vec3 bd=vec3(vnoise3(mlb*31.0+2.0),vnoise3(mlb*31.0+22.0),0.0)*9.0+vec3(vnoise3(mlb*97.0+2.0),vnoise3(mlb*97.0+22.0),0.0)*4.0-6.5; vec2 lb=uv+lw+bd.xy*uTexel; float we=mix(texture2D(waterA,wA(lb)).r,texture2D(waterB,wB(lb)).r,mixf); dMap=mix(lakeDepth,min(max(we*we*LAKE_DMAX,0.55*lakeDepth),7.0+(lakeDepth-7.0)*3.5),sizeL*0.85); }
+      float dEff=max(dMap-7.0,0.0)*mix(1.0,0.25,aridL)*mix(1.0,mix(0.40,1.70,smoothstep(0.30,0.66,floL)),sizeL)+sizeL*min(lakeDepth-7.0,6.0)*5.0*smoothstep(0.36,0.62,floL)*lfr*0.125, shal=1.0-smoothstep(12.0,60.0,dEff*mix(0.7,1.5,sizeL));
       vec3 clearD=mix(vec3(0.075,0.108,0.128), mix(vec3(0.066,0.098,0.150),vec3(0.082,0.128,0.255),smoothstep(60.0,320.0,dEff)), smoothstep(0.15,0.8,sizeL));     // slate to navy
       clearD=mix(clearD, vec3(0.045,0.052,0.055), (1.0-warmL)*smoothstep(0.25,0.5,Rf)*smoothstep(0.55,0.8,own)*(1.0-sizeL));      // peat
       clearD=mix(clearD*vec3(0.9,1.0,0.9)+vec3(0.030,0.095,0.085)*(0.35+0.65*sizeL), clearD+vec3(0.022,0.036,0.052)*sizeL, uSeaTint);     // a great lake is a sea, and an old one is of the sea's green: dark ones on Rodinia were holes in the map
@@ -7092,7 +7114,7 @@ void main(){
       lakeCol*=mix(vec3(0.95,1.10,0.90), vec3(1.0), uSeaTint);
       /* Where a river comes in it brings its load: a brown-green stain at the
          mouth, which is the one feature most lakes show from orbit. */
-      float inflow=smoothstep(0.50,0.80,drain)*exp(-max(lakeDepth-7.0,0.0)/60.0);
+      float inflow=smoothstep(0.50,0.80,drain)*exp(-dEff/mix(60.0,11.0,sizeL))*mix(1.0,0.30+0.9*floL,sizeL);
       lakeCol=mix(lakeCol, vec3(0.330,0.310,0.215), inflow*0.55*(1.0-aridL));
       /* AND IT IS NEVER ONE COLOUR (3.33). Waves lift silt off the shallows and
          the wind draws it out in curling tongues; the open water is mottled by
