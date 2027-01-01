@@ -8249,9 +8249,9 @@ void main(){
       if(bd>0.15){
         float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=tnF/(0.10+abs(tnF));
         float asp=clamp((carveH(uv+vec2(0.0,eA))-carveH(uv-vec2(0.0,eA)))/(eA*20015.0*2.0)/90.0,-1.0,1.0)*clamp((0.5-uv.y)*9.0,-1.0,1.0);      // + where the ground falls toward the pole
-        float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.14*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
-        float eF=0.012+0.010*min(gPxKm,6.0), wood=smoothstep(-eF,eF,pF-0.5-(0.5-F)*0.52), mF=mix(1.16,0.72,F);
-        vec3 cW=mix(col*vec3(1.24,1.13,0.98), col*vec3(0.62,0.80,0.66), wood)/mF;
+        float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.20*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm)+0.17*(vnoise3(rqC*9700.0+9.0)-0.5)*smoothstep(0.7,0.3,gPxKm)+0.13*(vnoise3(rqC*25000.0+3.0)-0.5)*smoothstep(0.3,0.12,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
+        float eF=0.012+0.010*min(gPxKm,6.0), dF=pF-0.5-(0.5-F)*0.52, wood=0.60*smoothstep(-eF,eF,dF)+0.40*smoothstep(-0.10,0.12,dF), mF=mix(1.13,0.76,F);      // half of it is the line, half the trees thinning out on either side
+        vec3 cW=mix(col*vec3(1.20,1.10,0.98), col*vec3(0.63,0.80,0.67), wood)/mF;
         col=mix(col, cW, k*bd*0.85*smoothstep(0.05,0.30,uVeg)*(1.0-gSnowC)*smoothstep(-6.0,1.0,T)); }
       /* before there were plants, films of algae and bacteria darkened the damp hollows */
       float cr=(1.0-smoothstep(0.02,0.25,uVeg))*(1.0-dry)*smoothstep(3.0,12.0,T);
@@ -11924,7 +11924,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0035';
+const DATA_V='20270101-0037';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
