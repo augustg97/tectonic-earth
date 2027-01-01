@@ -1130,6 +1130,20 @@ August's picture of pale rounded blocks in an inland sea was the great lake of 1
 - **The card taken away.** `_stackInit()` asked for its 1,600 pages while the context was still lost, failed, and set `_pyr.failed` for good: no close ground until a reload. It now waits (`isContextLost()`), and a failure for want of room is forgiven when the context returns. `cardGone()` speaks up when there is no card at all. A second cause left the whole planet grey: with the context lost, `pumpSheetStrips()` went on copying into nothing and marked the sheet ready. `loop()` now does nothing while the context is lost, and every sheet is let go and asked for again when it returns.
 - **Sheets are one look behind.** They hold the lakes of 3.45, so a great lake shows its old blocks while the slider moves and for the moment before its tiles land. A bake is 350 MB more in a repository that holds 8.7 GB already, so it waits for the next change that needs one.
 
+### 5.45 Faults and memory (3.48, 2027-01-01)
+
+An audit of 3.46.1 on the Mac with two outside models, 19 claims, 18 of them true. `app.js` and `loader.js` only.
+
+- **Maps ahead were thrown away.** `pumpRoll()` makes ground for an age up to six keyframes off, and `ensureBitmap()` let go of any map more than four off: the maps of that age were decoded, closed and decoded again until the clock came nearer (287 of 493 at 10 Myr/s). `_mapReach()` is the one limit now, for decoding and for the upload queue.
+- **Each map is held once.** `_bmShed()` closes the bitmap when its texture is on the card. `_m` and `_p` are read by the page and keep theirs. What stays in `e.bm` is its size, so every test for presence still holds. Heights and rain go up as one byte a point (`?red=0` for four). `TEX_BUDGET` is 800 MB and holds eight ages where 950 held six.
+- **Ground nobody waits for.** A tile cut for a view that has been left is let go beyond `PYR_IDLE` of them (`_pyrIdle`), and `_pyrTrim()` takes the list it is to spare: in playback it was given an empty one.
+- **A worker that falls over** is replaced and its tiles are asked for again. Four falls in a row, with no tile between, turn carving off.
+- **`grab()`** fetches what is needed once for the whole visit, and asks again after 3, 12 and 48 s.
+- The loader answers a request repeated right after a seek called it off. The zoom's look-ahead no longer holds pages for tiles it does not ask for. A wider window makes a new tile list. A hidden tab stops fetching the small pictures. After a lost context nothing from before is kept. What the shaders still held of it is taken away too (`stacksLost()`): a picture closed after its first trip to the card cannot make a second.
+- **Seven small maps** (`STK_BANDS`) live in their age's stack alone; `stackFill()` lets their own pictures go, and a stack that is let go has them decoded anew (`_inStack()` is the test for presence).
+
+**Measured** on the Mac Studio at 5800 x 3000, 12 s a run, two runs each: at 10 Myr/s and zoom 2.0, 47 frames a second against 22 and 25 in 3.47, the 95th percentile 36 ms against 123 and 130, maps thrown away 25 of 731 against 241 of 865; the clock covers 110 Myr where it covered 60. The map store holds 116 maps in 793 MB where 79 took 991. The graphics process stays at 6.7 GB. Close in at 10 Myr/s the ground now comes 12 to 16 Myr late, since the clock no longer waits: that is for 3.49.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2349,6 +2363,14 @@ After a long jump in time (145 to 105 Ma) the old tiles stay for some seconds, a
 ### 7.156 A bend as wide as what it bends makes smoke
 
 Noise read at a bent place turns blocks into tongues, until the bend folds the coordinate over itself: then it is marbled paper. Three bends of 0.35, 0.83 and 0.71 (size times frequency) did that in the shallow seas of 170 and 420 Ma; 0.35, 0.37 and 0.32 do not. It can be seen in a few lines of numpy, before any build.
+
+### 7.157 Two limits on how far ahead
+
+One part of the page orders maps six keyframes ahead, another calls everything past four stale. Both are sensible alone, and together they decode the same maps for ever, with no error anywhere. A limit on how far ahead to look belongs in one function that both ask.
+
+### 7.158 A closed bitmap still has to say it is there
+
+`e.bm` means "decoded" in a dozen places. Setting it to null after the upload would have set off a decode in each. Leave something in its place with the same width and height, marked `gone`, and drop the whole entry when the context is lost.
 
 ## 8. Sources
 
