@@ -8,7 +8,6 @@ varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 /*@icefront*/
 /*@iceshare*/
-/*@newlook*/
 /*@motion*/
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
@@ -43,7 +42,6 @@ void main(){
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
   }
-  col=newLook(vec4(col,al));
   float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the

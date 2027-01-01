@@ -9,8 +9,13 @@ and the ambient build never run the terrain shader at all.
 
     python3 bake_sheets.py                    # all keyframes, 4096 wide, into ../web/sheets
     python3 bake_sheets.py --range 90-110     # a slice
-    python3 bake_sheets.py --width 2048       # the lean set (the ambient build's), into ../web/sheets2048
+    python3 bake_sheets.py --lean             # the same, and the lean set (the ambient build's) into ../web/sheets2048
     python3 bake_sheets.py --quality 80       # AVIF quality (default 82)
+
+Since 3.45 a sheet is laid from finished ground (sheetFromGround in app.js):
+all 328 tiles of the first level, with their valleys, real ground and sea
+floor, so that the globe looks the same before the close ground loads and
+after. It needs workers and about a second a sheet on an M5 Ultra.
 
 It drives the real app headless through _verify.html?bake= (the same driver
 the screenshot harness uses), waits for every requested sheet to land in
@@ -62,6 +67,8 @@ def main():
     ap.add_argument("--quality", type=int, default=82)
     ap.add_argument("--out", default=None, help="output directory (default: web/sheets at 4096, web/sheets<width> otherwise)")
     ap.add_argument("--keep-png", action="store_true")
+    ap.add_argument("--lean", action="store_true", help="also cut web/sheets2048 from the same pictures")
+    ap.add_argument("--flat", action="store_true", help="straight from the terrain shader, as before 3.45")
     ap.add_argument("--software", action="store_true", help="allow SwiftShader (very slow)")
     a = ap.parse_args()
 
@@ -95,6 +102,8 @@ def main():
         if a.software:
             flags += ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
         url = "http://127.0.0.1:%d/_verify.html?bake=%d-%d&sheet=%d" % (SERVE_PORT, i0, i1, a.width)
+        if a.flat:
+            url += "&flat=1"
         # BAKE_APP=_bakeapp.html points the driver at a frozen copy of the page,
         # so a long bake does not pick up edits to app.js mid-run (a chunk that
         # loads a half-edited page bakes nothing and says so late).
@@ -149,6 +158,10 @@ def main():
         im.save(os.path.join(OUT, name), "AVIF", quality=a.quality, speed=6)
         total += os.path.getsize(os.path.join(OUT, name))
         m["files"][str(age)] = name
+        if a.lean:
+            # each channel alone: a resize of RGBA would weight the colour by the land flag in alpha
+            Image.merge("RGBA", [c.resize((2048, 1024), Image.BOX) for c in im.split()]).save(
+                os.path.join(WEB, "sheets2048", name), "AVIF", quality=a.quality, speed=6)
         if not a.keep_png:
             os.remove(src)
         print("\r  encoded %s (%d/%d)" % (name, i - i0 + 1, i1 - i0 + 1), end="", flush=True)

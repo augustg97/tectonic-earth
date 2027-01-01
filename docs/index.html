@@ -801,6 +801,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
     <li><b>Clouds</b> — NASA <i>Blue Marble: Clouds</i> (NASA/Goddard Space Flight Center, image by Reto Stöckli), a multi-day composite of visible and polar thermal-infrared imagery published 11 February 2002, reduced to a 4096&nbsp;×&nbsp;2048 cloud-density field. It is one moving composite with small bounded deformation, its opacity broadly adapted to each era's modelled land rainfall and shown only while time is paused: satellite-derived visual structure with illustrative climate adaptation, not reconstructed weather for any date and not a forecast. Provenance and reuse guidance travel with the image in <code>imagery/nasa-clouds.json</code>. The hurricanes are sixteen real tropical cyclones of 2018 to 2024 seen by NOAA's GOES satellites, turned, resized and set down over the warm seas of each age; <code>imagery/storms.json</code> names each one.</li>
     <li><b>Today's coastline</b> — Natural Earth, 1:10m land, minor islands and the 200 m depth line. Public domain.</li>
     <li><b>Ground seen close up</b> — thirty-six pieces of today's land seen from space, laid over the crust by climate, rock and plant cover. They lend the ground its real texture and colour at every age; they are not pictures of those ages. Contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium, used under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC&nbsp;BY&nbsp;4.0</a> and changed: cut, evened in tone and blended.</li>
+    <li><b>Deserts seen close up</b> — twelve pieces of today's deserts, 600 km wide, seen from space and turned to the wind of each age. They lend sand seas their dunes; they are not pictures of the past. Contains modified Copernicus Sentinel data [2021] processed by the ESA WorldCover consortium (CC BY 4.0).</li>
     <li><b>The rocks</b> — Hartmann &amp; Moosdorf (2012), Global Lithological Map (GLiM), CC BY 3.0, smoothed. Today's ground follows it; the rock of past ages is worked out by rule. Salt pans lie where salt of that age has been recorded: Cao et al. (2018), after Boucot et al. (2013).</li>
     <li><b>The sea floor</b> — GEBCO Compilation Group (2024), GEBCO 2024 Grid. Public domain. Today's floor is the surveyed one and is carried back with its plate; floor that no longer exists is drawn from pieces of it.</li>
     <li><b>Ground colour</b> — measured in 179 places in the same Sentinel-2 data and laid out by warmth and plant cover for every age. The same licence and credit as the ground seen close up.</li>
@@ -8872,19 +8873,6 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
-   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
-   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
-   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
-   After the next bake this file and uOld go. */
-vec3 newLook(vec4 s){
-  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
-  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
-  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
-  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
-}
-
-uniform vec2 uOld;       // which of the two sheets was baked before 3.42
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -8994,10 +8982,8 @@ void main(){
   vec4 cA=vec4(0.0), cB=vec4(0.0);
   if(uFull.x>0.004) cA=sheetTap(sheetA,ua,mag,uSheetPx);
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
-  if(uOld.x>0.5) cA.rgb=newLook(cA);
-  if(uOld.y>0.5) cB.rgb=newLook(cB);
-  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cA=mix(s,cA,uFull.x); }
-  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); s.rgb=newLook(s); cB=mix(s,cB,uFull.y); }
+  if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); cA=mix(s,cA,uFull.x); }
+  if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); cB=mix(s,cB,uFull.y); }
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -9015,10 +9001,10 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); if(uOld.x>0.5)loA.rgb=newLook(loA); if(uOld.y>0.5)loB.rgb=newLook(loB); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); s.rgb=newLook(s); loA=mix(s,loA,uFull.x); }
-    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); s.rgb=newLook(s); loB=mix(s,loB,uFull.y); }
+    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
@@ -10658,18 +10644,6 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-/* THE NEW COLOURS ON THE OLD PICTURES (3.42). The world sheets were baked before the ground and the sea took the satellite's
-   colours, and a bake of all 251 is worth 260 MB, so it waits for the last of this series (3.45). Until then every sheet read is
-   turned to what the terrain shader gives the same place now: a fit over 768,000 points of ten ages from 0 to 950 Ma, one for
-   water and one for land (rms 11 and 17 of 255, most of it the light on slopes). Ice and snow stay as they are.
-   After the next bake this file and uOld go. */
-vec3 newLook(vec4 s){
-  vec3 c=s.rgb, q=c*c, p=vec3(c.r*c.g,c.r*c.b,c.g*c.b);
-  vec3 w=vec3(0.054,0.067,0.253)+c.r*vec3(0.198,0.224,1.066)+c.g*vec3(0.032,0.447,-1.886)+c.b*vec3(-0.015,-0.133,1.054)+q.r*vec3(1.729,1.135,1.315)+q.g*vec3(-1.208,-0.899,-0.719)+q.b*vec3(-0.232,-0.226,-1.072)+p.r*vec3(-0.491,-0.350,-0.163)+p.g*vec3(-0.596,-0.531,-1.778)+p.b*vec3(1.891,1.533,3.479);
-  vec3 l=vec3(-0.038,0.002,0.008)+c.r*vec3(0.789,0.097,0.438)+c.g*vec3(1.455,2.043,1.108)+c.b*vec3(-1.149,-1.331,-1.000)+q.r*vec3(2.131,1.663,1.132)+q.g*vec3(-0.543,-0.891,-0.565)+q.b*vec3(-0.177,0.167,0.626)+p.r*vec3(-5.540,-4.587,-3.748)+p.g*vec3(2.796,3.405,2.907)+p.b*vec3(1.768,0.945,0.645);
-  return mix(clamp(mix(w,l,smoothstep(0.62,0.88,s.a)),0.0,1.0),c,smoothstep(0.52,0.68,min(c.r,min(c.g,c.b))));
-}
-
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
 vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
@@ -10749,7 +10723,6 @@ void main(){
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
   }
-  col=newLook(vec4(col,al));
   float sea=(1.0-smoothstep(0.55,0.90,al))
            *(1.0-smoothstep(0.42,0.62,min(col.r,min(col.g,col.b))));
   /* Between the texels: a grain a few km wide, bound to the ground, strong where the
@@ -11845,7 +11818,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0121';
+const DATA_V='20270101-0128';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12579,7 +12552,7 @@ function initGL(){
     sheetA:{value:null},sheetB:{value:null},
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
-    uSheetPx:{value:new THREE.Vector2(0,0)},uOld:{value:new THREE.Vector2(1,1)},
+    uSheetPx:{value:new THREE.Vector2(0,0)},
     miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0}},   // the close ground (3.41)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
@@ -15179,17 +15152,17 @@ let _joinMat=null;
 async function sheetFromGround(i){
   if(_pyr.warm===undefined)pyrWarm(); if(!_sheetKindsResident(i))return {pending:true}; if(!_pyr.warm||_groundTex===null||_floorTex===null||!_iceTex||!_sandTex)return {pending:true,warm:_pyr.warm,ground:!!_groundTex,floor:!!_floorTex,ice:!!_iceTex,sand:!!_sandTex};
   if(!_stack&&!_stackInit())return {error:'no stack'}; const T=TectonicCarve, age=DATA.timeline[i].age, old=SHEETS.get(i); if(old&&!old.rt)_sheetDrop(i); const s=SHEETS.get(i)||_sheetSlot(i,[i]); if(!s)return {error:'no slot'};
-  _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
+  _pyr.sheet=true; _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
   const t0=performance.now(); for(;;){
     bindStill(i); _finePump(); _pyrHarvest(16); _pyr.px=2.2e6; _pyr.mark=_pyr.clock+1; _pyrWork(want,performance.now()); await new Promise(r=>setTimeout(r,0));
-    if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>6e5)return {error:'ground never finished',left:_pyr.left}; }
+    if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>18e5){_pyr.sheet=false;return {error:'ground never finished',left:_pyr.left};} }
   if(!_joinMat)_joinMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{tiles:{value:null},r:{value:new THREE.Vector4()},q:{value:new THREE.Vector4()},d:{value:new THREE.Vector2()}},
     vertexShader:'uniform vec4 r;out vec2 v;void main(){v=uv;gl_Position=vec4((r.xy+uv*r.zw)*2.0-1.0,0.0,1.0);}',
     fragmentShader:'precision highp float;precision highp sampler2DArray;uniform sampler2DArray tiles;uniform vec4 q;uniform vec2 d;in vec2 v;out vec4 o;void main(){vec2 p=q.x+v*(1.0-2.0*q.x),e=d*0.25;float l=q.z;o=0.25*(textureLod(tiles,vec3(p+e,q.y),l)+textureLod(tiles,vec3(p-e,q.y),l)+textureLod(tiles,vec3(p+vec2(e.x,-e.y),q.y),l)+textureLod(tiles,vec3(p+vec2(-e.x,e.y),q.y),l));}'});
   const u=_joinMat.uniforms, rt=s.rt, prev=renderer.getRenderTarget(), ac=renderer.autoClear; u.tiles.value=_stack.tex; renderer.autoClear=false; rt.texture.generateMipmaps=false;
   want.forEach((q,n)=>{ const t=_pyr.tiles.get(q.id), nc=T.cols(1,t.r), nr=T.rows(1), px=T.CORE*nc/SHEET_W, py=T.CORE*nr/SHEET_H;      // tile cells under a pixel of the sheet, each way
     u.r.value.set(t.c/nc,t.r/nr,1/nc,1/nr); u.q.value.set(T.PAD/T.N,t.img-1,Math.max(0,Math.log2(Math.max(px,py))-1),0); u.d.value.set(px/T.N,py/T.N); rt.texture.generateMipmaps=n===want.length-1; _flat(_joinMat,rt,0,0,SHEET_W,SHEET_H); });
-  u.tiles.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac; _refFree(R); _pyr.ref=null; _pyr.tiles=new Map(); s.ready=true; s.u=++_sheetClock; return {ready:true,i,ms:Math.round(performance.now()-t0),tiles:want.length};
+  u.tiles.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac; _refFree(R); _pyr.ref=null; _pyr.tiles=new Map(); _pyr.sheet=false; s.ready=true; s.u=++_sheetClock; return {ready:true,i,ms:Math.round(performance.now()-t0),tiles:want.length};
 }
 function _sheetWanted(f){
   const n=DATA.timeline.length, w=[f.i,f.j];
@@ -15860,7 +15833,7 @@ function _pyrBehind(now){
 function _pyrFence(now){ const gl=renderer.getContext(); _pyrQ.push({s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),at:now}); gl.flush(); }
 /* After a frame: gather what the workers and the card have finished, and hand out the next work. */
 function pumpPyramid(rawMs){
-  _pyr.busy=false;
+  _pyr.busy=false; if(_pyr.sheet)return;                 // a world map is being made (sheetFromGround)
   if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
   if(_pyr.failed&&!_stack)return;
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
@@ -16080,7 +16053,7 @@ function _refPlace(r){
 /* Before a frame: draw the tiles there are into the screen's own picture, if anything about them or the view has changed. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null; _gs.on=false;
-  if(!pyrHere()||!_mo.pic||!_pyr.warm||globe.material!==liteMat)return;
+  if(!pyrHere()||!_mo.pic||!_pyr.warm||globe.material!==liteMat||_pyr.sheet)return;
   if(!_stack){ if(_pyr.failed||!_stackInit())return; }
   if(!_gs.scene)_gsInit();
   cam.updateMatrixWorld(); globe.updateMatrixWorld();
@@ -16245,7 +16218,7 @@ function showPicture(f,rawMs){
   }
   _mo.lvl=lv;
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
-  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.uOld.value.set(ra&&a.rt?0:1,rb&&b.rt?0:1); L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
+  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
   L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
@@ -16328,7 +16301,7 @@ function pumpRoll(rawMs){
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
     if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
-    U.sheetA.value=U.sheetB.value=S.tex; U.uOld.value.set(S.rt?0:1,S.rt?0:1); U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
+    U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
   }
   if(_pyrBehind(now)>PYR_LAG)return;
   if(!R.want||now-R.at>70){

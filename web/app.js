@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0121';
+const DATA_V='20270101-0128';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1130,7 +1130,7 @@ function initGL(){
     sheetA:{value:null},sheetB:{value:null},
     elevA:U.elevA,elevB:U.elevB,dispA:U.dispA,mixf:U.mixf,uWarp:U.uWarp,
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
-    uSheetPx:{value:new THREE.Vector2(0,0)},uOld:{value:new THREE.Vector2(1,1)},
+    uSheetPx:{value:new THREE.Vector2(0,0)},
     miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
     tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0}},   // the close ground (3.41)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
@@ -3730,17 +3730,17 @@ let _joinMat=null;
 async function sheetFromGround(i){
   if(_pyr.warm===undefined)pyrWarm(); if(!_sheetKindsResident(i))return {pending:true}; if(!_pyr.warm||_groundTex===null||_floorTex===null||!_iceTex||!_sandTex)return {pending:true,warm:_pyr.warm,ground:!!_groundTex,floor:!!_floorTex,ice:!!_iceTex,sand:!!_sandTex};
   if(!_stack&&!_stackInit())return {error:'no stack'}; const T=TectonicCarve, age=DATA.timeline[i].age, old=SHEETS.get(i); if(old&&!old.rt)_sheetDrop(i); const s=SHEETS.get(i)||_sheetSlot(i,[i]); if(!s)return {error:'no slot'};
-  _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
+  _pyr.sheet=true; _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
   const t0=performance.now(); for(;;){
     bindStill(i); _finePump(); _pyrHarvest(16); _pyr.px=2.2e6; _pyr.mark=_pyr.clock+1; _pyrWork(want,performance.now()); await new Promise(r=>setTimeout(r,0));
-    if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>6e5)return {error:'ground never finished',left:_pyr.left}; }
+    if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>18e5){_pyr.sheet=false;return {error:'ground never finished',left:_pyr.left};} }
   if(!_joinMat)_joinMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{tiles:{value:null},r:{value:new THREE.Vector4()},q:{value:new THREE.Vector4()},d:{value:new THREE.Vector2()}},
     vertexShader:'uniform vec4 r;out vec2 v;void main(){v=uv;gl_Position=vec4((r.xy+uv*r.zw)*2.0-1.0,0.0,1.0);}',
     fragmentShader:'precision highp float;precision highp sampler2DArray;uniform sampler2DArray tiles;uniform vec4 q;uniform vec2 d;in vec2 v;out vec4 o;void main(){vec2 p=q.x+v*(1.0-2.0*q.x),e=d*0.25;float l=q.z;o=0.25*(textureLod(tiles,vec3(p+e,q.y),l)+textureLod(tiles,vec3(p-e,q.y),l)+textureLod(tiles,vec3(p+vec2(e.x,-e.y),q.y),l)+textureLod(tiles,vec3(p+vec2(-e.x,e.y),q.y),l));}'});
   const u=_joinMat.uniforms, rt=s.rt, prev=renderer.getRenderTarget(), ac=renderer.autoClear; u.tiles.value=_stack.tex; renderer.autoClear=false; rt.texture.generateMipmaps=false;
   want.forEach((q,n)=>{ const t=_pyr.tiles.get(q.id), nc=T.cols(1,t.r), nr=T.rows(1), px=T.CORE*nc/SHEET_W, py=T.CORE*nr/SHEET_H;      // tile cells under a pixel of the sheet, each way
     u.r.value.set(t.c/nc,t.r/nr,1/nc,1/nr); u.q.value.set(T.PAD/T.N,t.img-1,Math.max(0,Math.log2(Math.max(px,py))-1),0); u.d.value.set(px/T.N,py/T.N); rt.texture.generateMipmaps=n===want.length-1; _flat(_joinMat,rt,0,0,SHEET_W,SHEET_H); });
-  u.tiles.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac; _refFree(R); _pyr.ref=null; _pyr.tiles=new Map(); s.ready=true; s.u=++_sheetClock; return {ready:true,i,ms:Math.round(performance.now()-t0),tiles:want.length};
+  u.tiles.value=null; renderer.setRenderTarget(prev); renderer.autoClear=ac; _refFree(R); _pyr.ref=null; _pyr.tiles=new Map(); _pyr.sheet=false; s.ready=true; s.u=++_sheetClock; return {ready:true,i,ms:Math.round(performance.now()-t0),tiles:want.length};
 }
 function _sheetWanted(f){
   const n=DATA.timeline.length, w=[f.i,f.j];
@@ -4411,7 +4411,7 @@ function _pyrBehind(now){
 function _pyrFence(now){ const gl=renderer.getContext(); _pyrQ.push({s:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0),at:now}); gl.flush(); }
 /* After a frame: gather what the workers and the card have finished, and hand out the next work. */
 function pumpPyramid(rawMs){
-  _pyr.busy=false;
+  _pyr.busy=false; if(_pyr.sheet)return;                 // a world map is being made (sheetFromGround)
   if(!_pyr.warm){ if(_pyr.warm===undefined)pyrWarm(); if(!_pyr.warm){_pyr.busy=pyrWanted();return;} }
   if(_pyr.failed&&!_stack)return;
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
@@ -4631,7 +4631,7 @@ function _refPlace(r){
 /* Before a frame: draw the tiles there are into the screen's own picture, if anything about them or the view has changed. */
 function pyrWindow(){
   const U=liteMat.uniforms; U.uTileOn.value=0; _pyr.view=null; _gs.on=false;
-  if(!pyrHere()||!_mo.pic||!_pyr.warm||globe.material!==liteMat)return;
+  if(!pyrHere()||!_mo.pic||!_pyr.warm||globe.material!==liteMat||_pyr.sheet)return;
   if(!_stack){ if(_pyr.failed||!_stackInit())return; }
   if(!_gs.scene)_gsInit();
   cam.updateMatrixWorld(); globe.updateMatrixWorld();
@@ -4796,7 +4796,7 @@ function showPicture(f,rawMs){
   }
   _mo.lvl=lv;
   const a=SHEETS.get(p.i), b=SHEETS.get(p.j), ra=sheetReady(p.i), rb=sheetReady(p.j);
-  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.uOld.value.set(ra&&a.rt?0:1,rb&&b.rt?0:1); L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
+  L.sheetA.value=ra?a.tex:null; L.sheetB.value=rb?b.tex:null; L.miniA.value=miniTex(p.i); L.miniB.value=miniTex(p.j); L.uFull.value.set(lv.get(p.i),lv.get(p.j));
   const sw=_sq.get('bicubic')==='0'?0:Math.min(ra?a.w:8192,rb?b.w:8192); L.uSheetPx.value.set(sw,sw/2);   // ?bicubic=0: plain bilinear (A/B)
   L.mixf.value=p.t; L.iceTex.value=_iceFront; L.uIceN.value.set(_iceFront&&p.i!==p.j?p.i:-1,p.j); L.uIceM.value=iceClock(_iceBend,p.i,p.t);
   const own=p.own&&_surface.mode==='full'&&_bound.eA===f.i&&_bound.eB===f.j;
@@ -4879,7 +4879,7 @@ function pumpRoll(rawMs){
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
     if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
-    U.sheetA.value=U.sheetB.value=S.tex; U.uOld.value.set(S.rt?0:1,S.rt?0:1); U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
+    U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
   }
   if(_pyrBehind(now)>PYR_LAG)return;
   if(!R.want||now-R.at>70){
