@@ -419,7 +419,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-2106';
+const DATA_V='20270101-2116';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -458,11 +458,13 @@ async function loadAll(){
   (async()=>{
     /* A third set since 3.51: 8192 wide, from a map repository of its own (SHEET_BIG_BASE), for cards that can hold it packed. */
     const dirs=(MACHINE.mem<8)?['sheets2048/','sheets/']:(SHEET_BIG_BASE||_sq.has('big'))&&_sq.get('big')!=='0'&&!MACHINE.small?['sheets8192/','sheets/']:['sheets/'];
+    const small=dirs[0]==='sheets8192/'?fetch('sheets/manifest.json?v='+SHEET_V).then(r=>r.json()).then(q=>{if(q&&q.files)SHEET_SMALL=q;}).catch(()=>{}):null;
     for(const dir of dirs){
       try{const r=await fetch(dir+'manifest.json?v='+SHEET_V); if(!r.ok)continue;
         const m=await r.json(); if(!(m&&m.files))continue;
         if(m.w>4096&&!_packer())continue;
-        SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; if(m.w>4096)fetch('sheets/manifest.json?v='+SHEET_V).then(r=>r.json()).then(q=>{if(q&&q.files)SHEET_SMALL=q;}).catch(()=>{}); break;
+        if(small)await small;          // known before the first picture is asked for: a slow line starts with the smaller one
+        SHEET_MANIFEST=m; SHEET_DIR=dir; SHEET_KEEP=(m.w>=4096)?6:8; break;
       }catch(e){}
     }
     loadMinis(); loadSlots(); loadIceFront();
@@ -3633,9 +3635,12 @@ const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Ma
    last strip is packed, so one is decoded at a time (_bigTurn). Where the line is too slow for the speed of playback
    the 4096 set is drawn, and at rest the large one comes in beside it (_sheetIn) and takes its place when whole. An
    age whose large picture cannot be had keeps the smaller (_bigOff). */
-let SHEET_SMALL=null, _bigMs=(navigator.connection&&navigator.connection.downlink<10)?2000:0, _bigBusy=false; const _bigWait=[], _bigOff=new Set(), _sheetIn=new Map();
+let SHEET_SMALL=null, _bigMs=0, _lineSeen=false, _bigBusy=false; const _bigWait=[], _bigOff=new Set(), _sheetIn=new Map();
 const _isBig=()=>!!(SHEET_MANIFEST&&SHEET_MANIFEST.w>4096);
-function _bigLate(i){ if(!_bigMs)return false; if(!state.playing)return _bigMs>900&&!sheetReady(i);      // a jump on a slow line: the smaller one first
+/* Before the first large picture has been timed: what the page has loaded so far says how fast the line is. From the
+   browser's own store nothing counts as loaded, and then the line does not matter. */
+function _lineSlow(){ let B=0,t0=1e12,t1=0; for(const r of performance.getEntriesByType('resource'))if(r.transferSize>5e4){B+=r.transferSize;t0=Math.min(t0,r.startTime);t1=Math.max(t1,r.responseEnd);} return B>1.5e6&&B*8/1000/(t1-t0)<40; }
+function _bigLate(i){ if(!_lineSeen){_lineSeen=true; if(!_bigMs&&_lineSlow())_bigMs=2000;} if(!_bigMs)return false; if(!state.playing)return _bigMs>900&&!sheetReady(i);      // a jump on a slow line: the smaller one first
   const k=Math.min(4,Math.max(1,Math.ceil(state.speed*2/5))); return _bigMs>700*k*5/Math.max(0.1,state.speed); }
 async function _bigTurn(i){ while(_bigBusy)await new Promise(r=>_bigWait.push(r)); if(!_sheetWanted(curFrame()).includes(i)){const r=_bigWait.shift(); if(r)r(); throw {superseded:true};} _bigBusy=true; }
 function _bigDone(s){ if(!s.turn)return; s.turn=false; _bigFree(); }
