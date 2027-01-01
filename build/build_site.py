@@ -182,7 +182,7 @@ def inline_page(html):
     html = html.replace(tag, "<style>\n" + css + "</style>")
     # loader.js (the request broker and the pure time policy) must run before
     # app.js, which reads TectonicLoader/TectonicPolicy at its top level.
-    for js in ("loader.js", "shaders.js", "carve.js", "carvegpu.js", "app.js"):
+    for js in ("loader.js", "shaders.js", "carve.js", "app.js"):
         tag = '<script src="%s"></script>' % js
         assert html.count(tag) == 1, js
         body = open(os.path.join(WEB, js)).read()
