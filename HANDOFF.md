@@ -17,23 +17,28 @@ Paste this whole file as the first message of a new session.
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.150-7.153 are 3.46's, 7.148-7.149 are 3.45.1's, 7.144-7.147 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.154-7.156 are 3.47's, 7.150-7.153 are 3.46's, 7.148-7.149 are 3.45.1's, 7.144-7.147 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: down to the ground, and storms with lives (3.46, 2027-01-01)
+## The latest round: water and woods, drawn out (3.47, 2027-01-01)
+
+README §5.44, traps 7.154-7.155. `index__FRAG` only (`drawn()`, the lakes, the shelf block, the carbonate banks, `stip`, woods with an edge). No field, no sheet.
+
+- Open: the world sheets hold the lakes of 3.45 (see §5.44). The repository is 8.7 GB, so the next bake should be the last for a while, and with whatever size of sheet the speed plan settles on.
+
+## The round before: down to the ground, and storms with lives (3.46, 2027-01-01)
 
 README §5.43, traps 7.150-7.153. New: `build/close_atlas.py`, `build/paint_delta.py` (today's sheets changed, `SHEET_V`), `web/imagery/close.webp` and `.json`; levels 5 and 6 in `carve.c` and `carve.js` (rebuild the compiled copy after any change, and change `CARVE_V`).
 
 - All thirteen improvements of the list approved on 2026-12-31 are built.
 - Open: the sea floor and the clouds hold nothing finer than 2 and 10 km, so both are soft at the closest zoom. Real cloud pieces (GOES, 0.5 to 1 km) would do for the sky what `close.webp` does for the ground.
-- Open: after the browser takes the graphics context away and gives it back, the clouds return and the close ground does not, until the page is loaded again. Older than this release.
 - Open: the edge of the desert at 300 Ma runs almost straight for some 1,500 km, and the closest views show the sea floor soft beside sharp land.
 - Open: a single freeze of 0.2 to 0.6 s, seen mostly with the Mac Studio's memory full; in Chrome's graphics process (README 5.43).
 - Open: a pale area round the island at 450 Ma, 20 E 20 S.
 - Open: about 46 to 43 Ma the land beside India smears sideways where it is drawn together, and the closing sea stands in two places (see 3.45.1).
 
-## The round before: smooth time, close in (3.45.1, 2027-01-01)
+## Before that: smooth time, close in (3.45.1, 2027-01-01)
 
 README §5.42, traps 7.148-7.149. Code only (`web/app.js`, `index__TVERT`, `index__TFRAG`): no field or sheet changed. Next is 3.46, a closer zoom (about 100 m a cell).
 

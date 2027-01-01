@@ -1119,6 +1119,17 @@ What is left in the slowest frames is waiting for the graphics process, often be
 
 **The Nile has a green delta** at the latest ages. The close tiles draw it; `build/paint_delta.py` put it into today's world sheets, so nothing changes color when the tiles land. The next bake of the sheets makes that script needless.
 
+### 5.44 Water and woods, drawn out (3.47, 2027-01-01)
+
+August's picture of pale rounded blocks in an inland sea was the great lake of 145 Ma. Code in `index__FRAG` only; no field and no sheet changed.
+
+- **A great lake is one water.** `own` and `own2`, which say what kind of lake a place holds, were read by place over 90 km. That suits a pond; in a lake 900 km across the kind changed every 90 km, through a threshold. The larger the lake (`sizeL`, now a smooth count), the more both are held to one middling value. The variety comes from the floor instead: the map's depth is read at a bent place, since a great lake is stored as two or three flat steps, and `floL` gives the flat its shoals and hollows.
+- **`drawn(m)`** bends a place on the crust at three sizes (7, 23 and 71 a radius) before noise is read there. Sand, weed and silt on old shelves, the finer half of the carbonate banks, the deeps of 3.45 and the lake floors use it.
+- **Woods with an edge.** The belt where trees and grass share the country is narrower, the pattern is bent, less of it is a hard line, and where a valley is a pixel or three wide the hollows count for a quarter: they drew rows of dots at zoom 1.7 to 2.
+- **Savanna** (`stip`) was one smooth noise at 46 a radius in the globe's own frame: round spots 100 km across, with the land sliding under them. Now bent, in three sizes, on the crust.
+- **The card taken away.** `_stackInit()` asked for its 1,600 pages while the context was still lost, failed, and set `_pyr.failed` for good: no close ground until a reload. It now waits (`isContextLost()`), and a failure for want of room is forgiven when the context returns. `cardGone()` speaks up when there is no card at all. A second cause left the whole planet grey: with the context lost, `pumpSheetStrips()` went on copying into nothing and marked the sheet ready. `loop()` now does nothing while the context is lost, and every sheet is let go and asked for again when it returns.
+- **Sheets are one look behind.** They hold the lakes of 3.45, so a great lake shows its old blocks while the slider moves and for the moment before its tiles land. A bake is 350 MB more in a repository that holds 8.7 GB already, so it waits for the next change that needs one.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2326,6 +2337,18 @@ Each `getBufferSubData` makes the page wait for the card, and the wait is long w
 ### 7.153 Noise drawn out along a direction
 
 Averaging noise at steps along a flow makes lines only when the step is shorter than the noise's own cell. A longer step makes a row of beads.
+
+### 7.154 One value a place, for a thing larger than the place
+
+A property that belongs to a whole object (the kind of a lake) read from noise at the pixel is right while the object is smaller than the noise. In a larger one it changes inside it, and a threshold makes the change an edge. Ask how large the object is and hold the value as it grows.
+
+### 7.155 An old age's ground laid over a new one
+
+After a long jump in time (145 to 105 Ma) the old tiles stay for some seconds, and where the coast rules take them away the new sheet shows through the outline of the old lake. It looks like a fault in the lake. Before hunting one, wait for `_pyr.ref.age===state.age&&_pyr.left===0`.
+
+### 7.156 A bend as wide as what it bends makes smoke
+
+Noise read at a bent place turns blocks into tongues, until the bend folds the coordinate over itself: then it is marbled paper. Three bends of 0.35, 0.83 and 0.71 (size times frequency) did that in the shallow seas of 170 and 420 Ma; 0.35, 0.37 and 0.32 do not. It can be seen in a few lines of numpy, before any build.
 
 ## 8. Sources
 
