@@ -6964,11 +6964,13 @@ void main(){
       vec2 e=vec2(0.0016/max(cos((uv.y-0.5)*PI),0.08),0.0032); vec2 ga=uStkRock.x>0.5 ? vec2(landTap(stkA,wA(uv+vec2(e.x,0.0))).a-landTap(stkA,wA(uv-vec2(e.x,0.0))).a, landTap(stkA,wA(uv+vec2(0.0,e.y))).a-landTap(stkA,wA(uv-vec2(0.0,e.y))).a)
                                                                                          : vec2(landTap(stkB,wB(uv+vec2(e.x,0.0))).a-landTap(stkB,wB(uv-vec2(e.x,0.0))).a, landTap(stkB,wB(uv+vec2(0.0,e.y))).a-landTap(stkB,wB(uv-vec2(0.0,e.y))).a);
       if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003) ga=mix(ga,vec2(landTap(stkB,wB(uv+vec2(e.x,0.0))).a-landTap(stkB,wB(uv-vec2(e.x,0.0))).a, landTap(stkB,wB(uv+vec2(0.0,e.y))).a-landTap(stkB,wB(uv-vec2(0.0,e.y))).a),mixf);
-      float gl=length(ga); if(gl>0.02){
-        ga/=gl; float dk=(1.0-gLand.a)*450.0+(vnoise3(vm*85.0+7.0)-0.5)*34.0+(vnoise3(vm*330.0+3.0)-0.5)*9.0+(vnoise3(vm*1300.0+29.0)-0.5)*2.2;
-        float sp=26.0, ci=floor(dk/sp), cd=(fract(dk/sp)-0.5)*sp, kp=smoothstep(0.40,0.56,vnoise3(vm*48.0+ci*5.7)*0.7+0.3*vnoise3(vm*170.0+ci*3.1)), wC=max(1.1,0.9*gPxKm), clf=1.0-smoothstep(wC*0.6,wC*1.3,abs(cd));
-        float am=clf*kp*smoothstep(0.14,0.50,riA)*smoothstep(12.0,30.0,dk)*smoothstep(8.0,3.0,gPxKm)*min(1.0,2.2/wC);
-        col*=1.0+am*0.62*dot(ga,sun); col=mix(col, col*vec3(1.08,0.96,0.88), am*bareV*0.6);
+      float gl=length(ga), coh=smoothstep(0.19,0.265,gl); if(coh>0.01){      // at a rift's end and between two the lines would close into rings: there the distance stops growing at its full rate
+        
+        ga/=gl; float dk=(1.0-gLand.a)*450.0+(vnoise3(vm*60.0+7.0)-0.5)*17.0+(vnoise3(vm*330.0+3.0)-0.5)*5.0+(vnoise3(vm*1300.0+29.0)-0.5)*1.8;
+        float sp=26.0, ci=floor(dk/sp), cd=(fract(dk/sp)-0.5)*sp, kp=coh*smoothstep(0.44,0.66,vnoise3(vm*48.0+ci*5.7)*0.7+0.3*vnoise3(vm*170.0+ci*3.1)), wC=max(1.1,0.9*gPxKm), clf=1.0-smoothstep(wC*0.6,wC*1.3,abs(cd));
+        float am=clf*kp*smoothstep(0.14,0.50,riA)*smoothstep(12.0,30.0,dk)*smoothstep(8.0,3.0,gPxKm)*min(1.0,2.2/wC)*mix(0.55,1.0,bareV)*(0.45+0.55*fract(sin(ci*12.9898)*437.5));      // some stand high, some hardly show
+       
+        col*=1.0+am*0.50*dot(ga,sun); col=mix(col, col*vec3(1.08,0.96,0.88), am*bareV*0.6);
         col*=1.0-0.10*(1.0-smoothstep(0.0,sp*0.5,cd+wC))*step(-sp*0.5,cd)*kp*smoothstep(0.14,0.50,riA)*(0.5+0.5*fract(ci*0.37));                      // each block tilts back, a tone darker behind its edge
       }
     }
