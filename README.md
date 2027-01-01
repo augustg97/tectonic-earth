@@ -1045,7 +1045,9 @@ Third of five releases from the list toward Google Earth (items 5, 7 and 11).
 
 **Volcanic country** (FRAG, "VOLCANOES, RIFTS AND CRATERS"). Cones stand in fields behind trenches, over plumes and along rifts, some with a caldera, a lake, a lava tongue or a snow cap. A continent that parts has cliff behind cliff facing the rift. The eight widest craters of an age show at their crust's place for as long as `sl` in hotspots.json says. All of it is off today, where the real ground has its own, and comes in between 1.5 and 6 Ma.
 
-**Faults found by outside review.** Two other models read the code of 3.42 and of this release. Fixed: failed sea-floor sheets kept their place and their tiles never asked again; a lost graphics context left the work counter up and the stacked maps empty; the relief deficit of the second keyframe was read from two other maps' rows (wrong since 3.38); ice hid the floor test; eruptions were counted twice where the time step grows; and rock colour leaked where the map has none, more so from far off.
+**Faults found by outside review.** Two other models read the code of 3.42 and of this release. Fixed: failed sea-floor sheets kept their place and their tiles never asked again; a lost graphics context left the work counter up and the stacked maps empty; the relief deficit of the second keyframe was read from two other maps' rows (wrong since 3.38); ice hid the floor test; eruptions were counted twice where the time step grows; and rock colour leaked where the map has none, more so from far off. The rock map of 1000 Ma was empty, because its walk had no older age to start from; that state now stands for 100 Myr. Lava tongues were cut off at the edge of their grid cell.
+
+**Speed.** The first version took 15 to 35 % longer a frame in playback than 3.43. Most of it was noise reads for ground that had no cone, crater or sand, so each group now ends early and shares its noise. At 5800x3000 on the Mac Studio the median frame is 27 to 44 ms against 25 to 61 ms in 3.43 (300, 60, 450 and 180 Ma).
 
 ## 6. Build and deploy
 
@@ -2202,6 +2204,10 @@ Much of FRAG is long lines. A `//` put after the first statement of a line switc
 ### 7.142 Two keyframes, two sets of rows
 
 The stack holds six maps in one texture, and the second keyframe's reads are written out by hand in places. One had the wrong factor (0.5 for 0.25) from 3.38 to 3.43, and showed only as relief that changed toward the end of an interval. Read a band through its own function for both.
+
+### 7.143 Lines of equal distance close into rings
+
+Rift cliffs were drawn along lines of equal distance to the rift. At a rift's end and between two rifts those lines bend back and close, and at 20 Ma East Africa carried black rings and squiggles. The distance grows at its full rate only beside a rift, so the length of its gradient (`gl`) now fades the cliffs out elsewhere.
 
 ## 8. Sources
 
