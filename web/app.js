@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0348';
+const DATA_V='20270101-0355';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1034,6 +1034,47 @@ function loadCloudImage(){
    (build/storm_atlas.py; web/imagery/storms.json says what each cell is).
    Asked for once the cloud image is in, at the same lowest priority; until it
    lands there are no storms, and then they fade in. A failure leaves them out. */
+/* THE LIVES OF THE STORMS (3.46). Six places, each empty or holding one storm. A storm is born where the sea is deep and
+   open, goes west in the trades and, as it drifts poleward, back east with the westerlies, as the clouds about it do; it
+   widens as it lives, and weakens over land, where the climate no longer allows it, or when its time is up. Its strength
+   follows what the world gives it no faster than a real one would show, so a step of the timeline never makes one appear
+   or vanish. HOW BIG is the reckoning of 3.35, in the shader till now (README 5.19). */
+const STORMS=[], D2R=Math.PI/180; let _stormSeed=20270101;
+const _srand=()=>{ _stormSeed=(_stormSeed+0x6D2B79F5)|0; let t=Math.imul(_stormSeed^(_stormSeed>>>15),1|_stormSeed); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; };
+function _stormSea(la,lo){      // how much of the ground under it is deep water, 0 to 1; null while the heights are on their way
+  const f=curFrame(), a=elevField(f.i), b=f.t>0.001?elevField(f.j):a; if(!a||!b)return null; let s=0;
+  for(const [x,y] of [[0,0],[2.2,0],[-2.2,0],[0,2.2],[0,-2.2]]){ const X=lo/D2R+x/Math.max(0.3,Math.cos(la)), Y=la/D2R+y, h=elevAtLL(a,X,Y)*(1-f.t)+elevAtLL(b,X,Y)*f.t; s+=1-Math.min(1,Math.max(0,(h+2500)/2800)); }
+  return s/5;
+}
+function stormStep(cu,ms){
+  if(!_stormTex)return; const lerp=(a,b,x)=>a+(b-a)*x, st=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);}, n=cu.uStormN.value.x;
+  const T=cu.uTemp.value, hot=Math.min(1,Math.max(0,(T+0.55)/1.4)), icy=Math.min(1,Math.max(0,(-0.55-T)/0.4)), snow=cu.uSnowball.value, age=state.age;
+  const moved=Math.abs(age-(stormStep.age??age)); stormStep.age=age; const dt=Math.min(0.1,ms/1000), life=dt+Math.min(moved*0.8,dt*0.6);      // a running timeline hurries them along, a leap does not
+  if(!(dt>0))return; const may=lerp(0.50,0.85,hot)*(1-0.7*icy)*(1-st(0.15,0.75,snow)), spin=Math.sqrt(Math.min(1.06,Math.max(0.78,1-0.208*age/1000)));
+  const first=!stormStep.on, hurry=(stormStep.rush=Math.max(0,(stormStep.rush||0)+(moved>1.5?1.2:0)-dt))>0?2.4:1;
+  /* a birth: one try a place every second or two, all of them at the start, part of the way through their lives */
+  for(let k=0;k<6;k++){ let s=STORMS[k]; if(s&&!s.dead)continue; if(!first&&s&&(s.wait-=life)>0)continue;
+    const miss=()=>{ STORMS[k]={dead:true,wait:3+9*_srand()}; }; if(_srand()>may||k>=6*may+0.5){miss();continue;}
+    let best=null; for(let q=0;q<8;q++){ const hs=_srand()<0.62?1:-1, la=hs*D2R*(8+10*_srand()+9*hot*_srand()), lo=(_srand()*2-1)*Math.PI, sea=_stormSea(la,lo); if(sea===null)return;
+      const clear=STORMS.every(o=>!o||o.dead||Math.cos(la)*Math.cos(o.la)*Math.cos(lo-o.lo)+Math.sin(la)*Math.sin(o.la)<0.80), on=clear&&sea>0.75?sea+0.5*(_stormSea(la+hs*0.10,lo-0.16)||0):0; if(on>1.05&&(!best||on>best.on))best={la,lo,hs,on}; }
+    if(!best){miss();continue;} const id=(stormStep.id=(stormStep.id||0)+1), used=STORMS.filter(o=>o&&!o.dead).map(o=>o.cell); let cell=Math.floor(_srand()*n); for(let q=0;q<n&&used.includes(cell);q++)cell=(cell+5)%n;
+    s=STORMS[k]={...best,id:id%61,cell,str:0,t:0,span:90+110*_srand(),an:_srand()*6.283,ax:_srand()*3.1416,st:1+0.34*(_srand()-0.5),bell:_srand()+_srand()+_srand()-1.5,pole:0.0006+0.0011*_srand(),push:0.85+0.5*_srand(),peak:0.72+0.28*_srand()};
+    if(first){ s.t=s.span*(0.1+0.65*_srand()); s.new=true; }
+  }
+  for(let k=0;k<6;k++){ const s=STORMS[k], A=cu.uStA.value[k], B=cu.uStB.value[k], C=cu.uStC.value[k]; if(!s||s.dead){B.y=0;continue;}
+    s.t+=life; const f=s.t/s.span, sea=_stormSea(s.la,s.lo), d=Math.abs(s.la)/D2R, warm=1-st(lerp(38,52,hot)-4*icy,lerp(56,72,hot)-4*icy,d), hold=may>0.12?1:may/0.12;
+    const want=s.peak*st(0,0.30,f)*(1-st(0.68,1,f))*(sea===null?1:st(0.15,0.75,sea))*warm*hold;
+    if(s.new){s.str=want;s.new=false;} else s.str+=Math.max(-life/11*hurry,Math.min(life/13,want-s.str));
+    /* the wind of its latitude, as the clouds have it (windAt), and a slow pull toward the pole */
+    const wet=(d-(6*hot-4*icy)*st(6,42,d)), u=lerp(-0.42,0.95,st(16,34,wet))*0.0042*s.push; s.lo+=life*u/Math.max(0.3,Math.cos(s.la)); s.la+=life*s.hs*s.pole*(0.5+st(12,30,d));
+    s.an+=life*s.hs*(0.010+0.026*s.str); const room=sea===null?0.7:sea;
+    let big=Math.exp(0.80*s.bell-0.12)*lerp(0.80,1.22,room*0.8)*spin*(1+0.75*st(0.24,0.80,Math.abs(Math.sin(s.la)))*lerp(0.55,1,hot))*lerp(0.85,1,hot);
+    const E=Math.min(lerp(0.235,0.385,hot),Math.max(0.030,cu.uStormP.value[s.cell].x*big*lerp(0.62,1.08,st(0,0.75,f)))); s.E=s.E?s.E+(E-s.E)*Math.min(1,life/10):E;
+    if(f>0.3&&s.str<0.004&&want<0.01||f>1.3){ STORMS[k]={dead:true,wait:2+10*_srand()}; B.y=0; continue; }
+    A.set(Math.cos(s.la)*Math.cos(s.lo),Math.sin(s.la),Math.cos(s.la)*Math.sin(s.lo),s.E); B.set(s.cell,Math.max(0,s.str),s.an,s.hs); C.set(s.id,s.t+s.id*3.1,s.ax,s.st+0.10*Math.min(1,f));
+  }
+  stormStep.on=true;
+}
 let _stormTex=null,_stormJob=null;
 function loadStorms(){
   if(_stormTex||_stormJob||!_cloudTex||!_BITMAPS)return;
@@ -1186,6 +1227,7 @@ function initGL(){
   const CFRAG=SHADERS.CFRAG.replace('/*@cnoise*/', NZOLD?CN_OLD:CN_NEW);
   _cloudNeutral=new THREE.DataTexture(new Uint8Array([0,0,0,255]),1,1,THREE.RGBAFormat);
   _cloudNeutral.needsUpdate=true;
+  const six=()=>Array.from({length:6},()=>new THREE.Vector4(0,1,0,0.1));
   const cmat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
     side:THREE.FrontSide, extensions:{derivatives:true},   // dFdx/dFdy shape the billows
     uniforms:{
@@ -1199,6 +1241,7 @@ function initGL(){
       uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0}, uCloudFine:{value:+(_sq.get('cfine')??1)},
       uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
       uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
+      uStA:{value:six()}, uStB:{value:six()}, uStC:{value:six()},      // the storms now alive (stormStep)
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
       // the weather (3.17): wind speed (0 = the 3.16 rigid drift), renewal cycle s, orographic cloud, stratocumulus
       uWind:{value:new THREE.Vector4(+(_sq.get('wind')??1),+(_sq.get('wcyc')??60),+(_sq.get('orog')??1),+(_sq.get('scu')??1))}},
@@ -4037,8 +4080,8 @@ function pyrIn(L,v,b,g){
 /* The finest level the picture can show. Its cells are about as wide as a pixel. Level 5 has no carving of its own: it
    is the terrain shader at 300 m a pixel over its parent's ground (3.41; till then a level 4 tile was drawn twice as
    large there, which did not fit a stack of equal pages). */
-const PYR_TOP=5, PYR_CUT=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
-function pyrLevel(px){return Math.max(1,Math.min(PYR_TOP,Math.ceil(1+Math.log2(4.886/(PYR_PER*px))-1e-6)));}
+const PYR_TOP=6, PYR_CUT=6, ZOOM_IN=1.05;     // the nearest the camera goes: 1.05 is about 320 km up (3.46). Levels 5 and 6 are carved like the rest, and wait for the close pieces
+function pyrLevel(px){return Math.max(1,Math.min(_closeTex?PYR_TOP:_lean||_closeTex===undefined?5:4,Math.ceil(1+Math.log2(4.886/(PYR_PER*px))-1e-6)));}
 /* THE STACK (3.41). Every finished tile is a page of one array texture, taken once at the start and used again and
    again. A texture of its own for each, made and thrown away by the hundred, was half of the freezes of a second in a
    zoom; and a stack can be drawn in one call however many tiles there are. */
@@ -4165,10 +4208,10 @@ function _batchRun(){
     /* the real ground of 3.32: three facts about each place, at half the tile's
        size, then the pieces of real land laid by them, then spread over the tile */
     _bClear(_bRT); C.forEach(q=>{ for(let k=0;k<3;k++){ const j=q.i*3+k; u.uCarveIn.value=3+k; _winCell(q.win,j%8*h,(j>>3)*h,h); } }); u.uCarveIn.value=0;
-    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uSand:{value:null},uFlE:{value:null},uFlN:{value:null},uFlib:{value:null},uOc0:{value:null},uFlod:{value:0},uFine:{value:null},uFs:{value:Array.from({length:8},()=>new THREE.Vector3(0,0,-1))},uAgeMa:{value:0},uKm:{value:1},uHave:{value:0},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
-    const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uIce.value=_iceTex; g.uSand.value=_sandTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
+    if(!_grMat)_grMat=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{uLib:{value:null},uIce:{value:null},uSand:{value:null},uClose:{value:null},uCl:{value:0},uClod:{value:0},uFlE:{value:null},uFlN:{value:null},uFlib:{value:null},uOc0:{value:null},uFlod:{value:0},uFine:{value:null},uFs:{value:Array.from({length:8},()=>new THREE.Vector3(0,0,-1))},uAgeMa:{value:0},uKm:{value:1},uHave:{value:0},uP0:{value:null},uCell:{value:[0,1,2].map(()=>new THREE.Vector2())},uCs:{value:1/8},uVegG:{value:1},uLod:{value:0}},vertexShader:FLAT_VERT,fragmentShader:SHADERS.GRFRAG});
+    const g=_grMat.uniforms; g.uLib.value=_groundTex; g.uIce.value=_iceTex; g.uSand.value=_sandTex; g.uClose.value=_closeTex||_sandTex; g.uP0.value=_bRT.texture; g.uVegG.value=u.uVeg.value;
     if(_floorTex){ [g.uFlE.value,g.uFlN.value,g.uFlib.value,g.uOc0.value]=_floorTex; g.uHave.value=h; g.uAgeMa.value=_groundAge(); }
-    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; if(_floorTex){ const S=_fine?_fineOf(q.t):null; g.uFine.value=_fine&&_fine.tex; for(let i=0;i<8;i++){ const s=S&&S[i], e=s&&_fine&&_fine.on.get(s.id); g.uFs.value[i].set(s?s.c:0,s?s.r:0,e&&e.ok?e.at*2:-1); } }
+    for(const q of C){ for(let k=0;k<3;k++){const j=q.i*3+k; g.uCell.value[k].set((j%8)/8,(j>>3)/8);} g.uKm.value=q.win.dv*20015/h; g.uCl.value=_closeTex&&q.t.L>4?1:0; g.uClod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.06)-0.4); g.uLod.value=Math.max(0,Math.log2(q.win.dv*20015/gn/0.667)-0.5); g.uFlod.value=Math.log2(q.win.dv*20015/gn/4.886)-0.3; if(_floorTex){ const S=_fine?_fineOf(q.t):null; g.uFine.value=_fine&&_fine.tex; for(let i=0;i<8;i++){ const s=S&&S[i], e=s&&_fine&&_fine.on.get(s.id); g.uFs.value[i].set(s?s.c:0,s?s.r:0,e&&e.ok?e.at*2:-1); } }
       _flat(_grMat,_bGr,q.i%4*gn,(q.i>>2)*gn,gn,gn); }
   }
   for(const q of C){
@@ -4975,14 +5018,15 @@ function _bareFirst(list,age){
 /* The fourth plane: the real ground of 3.32, laid over the same window by the
    terrain shader itself (uCarveIn 3 to 5), which has the pieces on the atlas's
    unit for that one draw. Without them the plane says "no change". */
-let _groundTex=null, _iceTex=null, _sandTex=null, _floorTex=null;
+let _groundTex=null, _iceTex=null, _sandTex=null, _floorTex=null, _closeTex=null;
 if(+(_sq.get('ground')??1)>0){
   // and the real ice of 3.39, on a unit of its own; the plane waits for both
   const lib=f=>fetch('imagery/'+f+'?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.blob();})
     .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})).then(bm=>{
       const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
       t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; return t; });
-  Promise.all([lib('ground.webp'),lib('ice.webp'),lib('desert.webp')]).then(t=>{[_groundTex,_iceTex,_sandTex]=t;}).catch(e=>console.warn('ground pieces',e.message));
+  Promise.all([lib('ground.webp'),lib('ice.webp'),lib('desert.webp')]).then(t=>{[_groundTex,_iceTex,_sandTex]=t; return _lean?null:lib('close.webp');}).then(t=>{ if(t){renderer.initTexture(t);_closeTex=t;} })
+    .catch(e=>{ if(_sandTex)_closeTex=undefined; console.warn('ground pieces',e.message); });      // without them the finest level is 5
 }
 /* The real sea floor (3.42): two maps of how today's floor slopes, the library of pieces for crust that is gone, and
    how old the crust is today. Grey pictures, one byte a pixel on the card. About 11 MB, asked for after the rest. */
@@ -5239,7 +5283,7 @@ function loop(now,force){
      second a tick so a tab coming back does not leap through weather phases,
      and it stands still while hidden, while playing, and when the animation
      is off (reduced motion starts it off). */
-  const weatherMoving=!!clouds&&TectonicPolicy.weatherActive(state,document.hidden)&&_surface.mode==='full';
+  const weatherMoving=!!clouds&&TectonicPolicy.weatherActive(state,document.hidden)&&(_surface.mode==='full'||!!_mo.pic);      // and while time moves (3.46): a sky that stood still then looked pasted on
   if(clouds)clouds.material.uniforms.uWeatherTime.value+=TectonicPolicy.weatherStep(rawMs,weatherMoving);
   /* IDLE THROTTLE (WP-10, A5.6). requestAnimationFrame used to redraw the
      whole planet sixty times a second while nothing on it changed -- a paused
@@ -5425,7 +5469,7 @@ function loop(now,force){
   const cloudHold=!_cloudTex&&_cloudPending&&!_cloudRetryAt&&!(loop._cloudFade>0);
   if(_cloudTex)cu.uCloudDetailBlend.value=!(loop._cloudFade>0)?1:Math.min(1,cu.uCloudDetailBlend.value+Math.min(rawMs,100)/1400);
   loop._cloudFade=cloudHold?0:cf0<cloudGoal?Math.min(cloudGoal,cf0+cfd/1400):Math.max(cloudGoal,cf0-cfd/900);
-  cu.uEra.value=state.age;
+  cu.uEra.value=state.age; if(weatherMoving||!stormStep.on)stormStep(cu,rawMs);
   cu.uRainReady.value=(_bound.eA>=0&&_bound.rA===_bound.eA&&_bound.rB===_bound.eB)?1:0;
   if(cloudsMay&&loop._cloudFade>0.001)skyStep(cu);
   const cloudsOn=cloudsMay&&loop._cloudFade>0.001;
@@ -5498,7 +5542,8 @@ function loop(now,force){
        times the visibility fade. The shadow shell rides the same lift as the
        clouds, just beneath them and above the highest displaced peak. The
        map plane has its own uCloud without this attenuation. */
-    const cf=(1.0-0.45*near)*(loop._cloudFade||0);
+    /* From 1,900 km up down to 450 they part (3.46): a cloud field with a point every 10 km is a blur over ground of 150 m. */
+    const cf=(1.0-0.45*near)*(loop._cloudFade||0)*_sm(0.07,0.30,state.zoom-1);
     cu.uCloud.value=cf;
     clouds.visible=clouds.visible&&cf>0.01; cloudShadow.visible=clouds.visible;
     cloudShadow.scale.setScalar(lift*SHADOW_RATIO);
