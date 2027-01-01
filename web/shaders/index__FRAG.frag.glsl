@@ -6773,7 +6773,7 @@ void main(){
        a line. The shares are the cover's own, so the country's mean tone stays. */
     { float hF=gDbgE.z*uVeg, F=smoothstep(0.30,0.90,hF), bd=sqrt(4.0*F*(1.0-F));
       if(bd>0.15){
-        float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=tnF/(0.10+abs(tnF));
+        float eA=max(1.2,1.5*gPxKm)/20015.0, tnF=(gCv2.g*255.0-127.5)/127.5; tnF=sign(tnF)*smoothstep(0.08,0.34,abs(tnF));      // from some 3 m to 60: each tile carves its own flats, and a metre's difference at their border drew a ruled line
         float asp=clamp((carveH(uv+vec2(0.0,eA))-carveH(uv-vec2(0.0,eA)))/(eA*20015.0*2.0)/90.0,-1.0,1.0)*clamp((0.5-uv.y)*9.0,-1.0,1.0);      // + where the ground falls toward the pole
         float pF=0.5+1.10*(0.40*(seamNoise(rqC,88.0,13.0)-0.5)+0.34*(vnoise3(rqC*330.0+15.0)-0.5)+0.26*(vnoise3(rqC*1150.0+35.0)-0.5)+0.20*(vnoise3(rqC*3600.0+5.0)-0.5)*smoothstep(1.6,0.6,gPxKm)+0.17*(vnoise3(rqC*9700.0+9.0)-0.5)*smoothstep(0.7,0.3,gPxKm)+0.13*(vnoise3(rqC*25000.0+3.0)-0.5)*smoothstep(0.3,0.12,gPxKm))-0.15*tnF+0.16*asp*smoothstep(0.03,0.12,sl);
         float eF=0.012+0.010*min(gPxKm,6.0), dF=pF-0.5-(0.5-F)*0.52, wood=0.60*smoothstep(-eF,eF,dF)+0.40*smoothstep(-0.10,0.12,dF), mF=mix(1.13,0.76,F);      // half of it is the line, half the trees thinning out on either side
