@@ -188,7 +188,7 @@ uniform vec4 uCarveWin;
 uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
 float gPl=0.0;        // the fourth plane is here, on land and at sea
 float gIceK=0.0;      // what ice lies here, for GRFRAG's iceTiles (3.39)
-float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5);
+float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5); float gCvA=1.0;
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
    enters the shading normal at (?eroN=), z the share of the sub-grid octaves
@@ -640,7 +640,8 @@ void carveAt(vec2 uv){
   vec2 rim=min(t,1.0-t);
   t.y=clamp(t.y,0.002,0.998)/4.0;
   vec4 a=texture2D(uAtlas,t);
-  gPl=smoothstep(0.0,0.03,min(rim.x,rim.y)); gCvG=texture2D(uAtlas,t+vec2(0.0,3.0/4.0)).rgb;
+  gPl=smoothstep(0.0,0.03,min(rim.x,rim.y)); vec4 g4=texture2D(uAtlas,t+vec2(0.0,3.0/4.0)); gCvG=g4.rgb;
+  gCvA=g4.a;      // this plane holds colours on land and ice and slopes on the sea floor (alpha 0): read between the two it is neither, and painted coast cells blue, purple or olive (3.51)
   gCv=a.a*gPl; if(gCv<0.004) return;
   gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)).rgb;
 }
@@ -4796,7 +4797,7 @@ void main(){
       dryC=mix(dryC, vec3(0.600,0.700,0.775), 0.55*smoothstep(0.55,0.70,pack)*smoothstep(0.15,0.5,rugC)*(1.0-smoothstep(3.0,9.0,iceIm)));
       vec3 iceCol=mix(dryC, ablC, ab);
       if(landIce>0.3) gIceK=2.0+clamp(ab*0.9,0.0,1.0);
-      { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl); }      // close in, the grain of real ice (3.39)
+      { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl*smoothstep(0.97,0.995,gCvA)); }      // close in, the grain of real ice (3.39)
       float crev=smoothstep(0.25,0.75,rugC)*(1.0-iceDeep);
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
       float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
@@ -4970,7 +4971,7 @@ void main(){
     blueI=mix(blueI, snowC*0.985, drift*(1.0-0.35*ash));
     vec3 iceW=mix(snowC, blueI, bareI);
     float bed=dot(col,vec3(0.36,0.40,0.24));
-    { float k=bareI*(1.0-drift); if(z<wl) gIceK=mix(gIceK,-3.0-k,step(0.5,glacSn)); else if(landIce>0.02) gIceK=2.0+k; vec3 q=gCvG*gCvG*3.0/0.90; iceW*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl*step(gIceK<0.0?2.5:1.5,abs(gIceK))); }
+    { float k=bareI*(1.0-drift); if(z<wl) gIceK=mix(gIceK,-3.0-k,step(0.5,glacSn)); else if(landIce>0.02) gIceK=2.0+k; vec3 q=gCvG*gCvG*3.0/0.90; iceW*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl*smoothstep(0.97,0.995,gCvA)*step(gIceK<0.0?2.5:1.5,abs(gIceK))); }
     col=mix(col, iceW, iced*smoothstep(0.0,0.40,uSnowball));     // thick: nothing shows through it
     // dry valleys: bedrock bare in the tropics where the ground is broken or the air driest
     if(z>=wl){
@@ -6424,7 +6425,7 @@ void main(){
        place of every ridge and canyon drawn by formula above. README 5.38. */
     if(gPl>0.0 && uFloor.x>0.0 && uFloor.w>0.5 && uSchem<0.5 && abs(gIceK)<=0.5){     // beside pack ice the tile's fourth plane holds the ice's picture (3.44)
       gFl=gPl*min(uFloor.x,1.0)*smoothstep(-8.0,-70.0,z);
-      vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0;
+      vec2 q=(gCvG.rg*255.0-128.0)/127.0; q*=smoothstep(0.004,0.02,abs(q)); q*=abs(q)*160.0*(1.0-smoothstep(0.005,0.03,gCvA));
       nrm=mix(nrm, nB, gFl); col=mix(col, cB, gFl); gFlS=vec2(q.x,-q.y)*0.001*uFloor.z*gFl;
     }
   }
@@ -6598,7 +6599,7 @@ void main(){
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
-    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w);       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
+    vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w*smoothstep(0.97,0.995,gCvA));       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce)*(1.0-0.80*gRkS*(1.0-gErg));
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
   }
