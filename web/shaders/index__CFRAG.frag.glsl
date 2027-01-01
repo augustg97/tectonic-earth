@@ -212,9 +212,7 @@ const int NST=6;
 uniform vec4 uStA[NST],uStB[NST],uStC[NST];
 void stormAxes(vec3 C,out vec3 e,out vec3 n){ e=normalize(vec3(-C.z,0.0,C.x)); n=cross(e,C); if(n.y<0.0)n=-n; }
 /* The sky round a storm turns with it: a point of the cloud field that has drifted for so many seconds came from here. */
-bool gStorm=true;                      // is any storm near enough to this pixel to carry its sky? asked once, in main() (3.47)
 vec2 stormWind(float lon,float lat,float age){
-  if(!gStorm)return vec2(lon,lat);
   vec3 p=sphere(lon,lat); bool hit=false;
   for(int k=0;k<NST;k++){
     vec4 A=uStA[k],B=uStB[k]; float cd=dot(p,A.xyz); if(B.y<0.01||cd<0.5)continue;
@@ -242,7 +240,7 @@ void fineSky(float lon,float lat,float t,vec2 W){
 vec2 flowWeather(float lon,float lat,float t,float gain,float lo0,vec2 W){
   float T=max(uWind.y,5.0);
   float ph=renewalPhase(lon,lat);
-  float cap=abs(lat)<1.055?0.0:abs(lat)>1.265?1.0:smoothstep(1.08,1.24,abs(lat)+0.05*(wnoise(sphere(lon,lat)*3.0+vec3(2.0,8.0,5.0)).w-0.5)), pole=lat<0.0?-1.0:1.0;
+  float cap=smoothstep(1.08,1.24,abs(lat)+0.05*(wnoise(sphere(lon,lat)*3.0+vec3(2.0,8.0,5.0)).w-0.5)), pole=lat<0.0?-1.0:1.0;
   vec3 P=sphere(lon,lat), blow=vec3(-sin(lon),0.0,cos(lon))*W.x+vec3(-sin(lat)*cos(lon),cos(lat),-sin(lat)*sin(lon))*W.y;
   float lon0=lon,lat0=lat;
   float dU=0.0,hU=0.0;
@@ -491,7 +489,6 @@ void main(){
   }
   vec3 sp=sphere(lon,lat);
   gPx=6371.0*sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp))));
-  gStorm=false; for(int k=0;k<NST;k++)if(uStB[k].y>=0.01&&dot(sp,uStA[k].xyz)>cos(min(2.62*uStA[k].w,PI)))gStorm=true;
   fineSky(lon,lat,t,W);
   vec4 cy=uWind.x>0.0 ? storms(sp,sqrt(max(dot(dFdx(sp),dFdx(sp)),dot(dFdy(sp),dFdy(sp)))),t) : vec4(0.0);
   lo0-=0.16*cy.w; gain*=1.0+0.45*cy.w; gLift+=0.55*cy.w;
