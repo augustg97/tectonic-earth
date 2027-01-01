@@ -40,22 +40,10 @@ static inline f32 powf_(f32 a,f32 b){return expf_(b*logf_(a));}
 static inline f32 log10_(f32 x){return logf_(x)*0.4342944819f;}
 static f64 cos_(f64 x){ f64 q=x*x,t=1,s=1; for(i32 k=1;k<14;k++){t*=-q/((2*k-1)*(2*k));s+=t;} return s; }      // |x| under 2
 
-static const f32 pK[6]={0.022f,0.027f,0.05f,0.05f,0.05f,0.045f},
-  pNoise[6]={0.1f,0.2f,0.25f,0.3f,0.22f,0.14f},
-  pLift[6]={0.2f,0.1f,0.1f,0.1f,0.08f,0.06f},
-  pUp[6]={0.035f,0.065f,0.09f,0.08f,0.05f,0.03f},
-  pCreep[6]={0.24f,0.1f,0.08f,0.08f,0.12f,0.2f},
-  pUn[6]={2,3,3,3,3,3},
-  pKn[6]={1.5f,1.5f,1.5f,1.5f,1.5f,1.5f},
-  pWander[6]={2.5f,1.5f,0.5f,0,0,0},
-  pBend[6]={0,3,8,8,8,8},
-  pFk[6]={1.6f,2.2f,2.4f,2.2f,1.6f,1.2f},
-  pFu[6]={1.4f,2,2.4f,2,1.4f,1},
-  pSk[6]={0,1.4f,2,2,2,1.6f},
-  pFill[6]={0,1,1,1,0,0},
-  pPlain[6]={0,1,1,1,1,1},
-  pTer[6]={0,0.35f,0.7f,0.8f,0.5f,0.3f};
-static const i32 pIt[6]={24,9,7,6,5,4};
+static const f32 pK[4]={0.022f,0.027f,0.050f,0.050f}, pNoise[4]={0.10f,0.20f,0.25f,0.30f}, pLift[4]={0.20f,0.10f,0.10f,0.10f}, pUp[4]={0.035f,0.065f,0.090f,0.080f},
+  pCreep[4]={0.24f,0.10f,0.08f,0.08f}, pUn[4]={2,3,3,3}, pKn[4]={1.5f,1.5f,1.5f,1.5f}, pWander[4]={2.5f,1.5f,0.5f,0}, pBend[4]={0,3,8,8},
+  pFk[4]={1.6f,2.2f,2.4f,2.2f}, pFu[4]={1.4f,2.0f,2.4f,2.0f}, pSk[4]={0,1.4f,2.0f,2.0f}, pFill[4]={0,1,1,1}, pPlain[4]={0,1,1,1}, pTer[4]={0,0.35f,0.7f,0.8f};
+static const i32 pIt[4]={24,9,7,6};
 static const i32 OFF[8]={-N-1,-N,-N+1,-1,1,N-1,N,N+1};
 
 static f32 inp[NN*8], pard[NN], parA[NN]; static i32 parRec[NN]; static u8 px_[NN*12];
@@ -172,14 +160,14 @@ EXPORT("carve") void carve(i32 level,i32 row,i32 col,i32 par){
     if(zi<=0)fix[i]=1; else if(lake>7)hold[i]=1;
     f32 rw=0.05f+1.6f*rain; run_[i]=cellA*wx[i/N]*rw; K[i]=pK[L]*(1.35f-0.7f*inp[i*4+1])*fsqrt(fmaxx(rw,0.34f+0.75f*rw)/rw); }
   for(i32 i=0;i<NN;i++){ i32 q=(i32)I2[i*4+2]; f32 g=(q>>8)/31.5f-1; if(fabs_(g)<0.02f)g=0; gf[i]=g; kd[i]=((q>>4)&15)/15.0f; wd[i]=(q&15)/15.0f; sq[i]=fabs_(g); }
-  { const f32 r0=8.2f/km, wide=fmaxx(1,r0/16); i32 r=imin(16,imax(1,rnd(r0))); blur(z,r,t1,lo); blur(A,r,t1,ltz); blur(sq,r,t1,un);
-    for(i32 i=0;i<NN;i++){ f32 sd=wide*fsqrt(fmaxx(ltz[i]-lo[i]*lo[i],0)), dl=wd[i]*(1-ease(15,60,sd)), w=(1-wd[i])*ease(4,30,z[i]);
+  { i32 r=imax(1,rnd(8.2f/km)); blur(z,r,t1,lo); blur(A,r,t1,ltz); blur(sq,r,t1,un);
+    for(i32 i=0;i<NN;i++){ f32 sd=fsqrt(fmaxx(ltz[i]-lo[i]*lo[i],0)), dl=wd[i]*(1-ease(15,60,sd)), w=(1-wd[i])*ease(4,30,z[i]);
       const f32 fl=0.18f+0.82f*ease(6,26,sd), zc=z[i]>1500?z[i]-0.8f*(1-ease(90,220,sd))*(z[i]-1500):z[i];
       lr[i]=(reliefOf(zc,sd)*(1-0.75f*dl)+w*(30*ease(0.45f,0.80f,inp[i*4+1])+170*un[i]*ease(20,150,z[i])))*fl; K[i]*=0.1f+0.9f*fl; lr[i]*=1-0.65f*kd[i]; K[i]*=1-0.85f*dl; gf[i]*=1-0.45f*ease(450,900,lr[i]); un[i]=I2[i*4+3]; }
     blur(un,par?6:4,t1,ltz); for(i32 i=0;i<NN;i++)ns[i]=un[i]-ltz[i];
     for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x, j=imax(0,y-7)*N+imin(N-1,x+11); f32 q=1-0.6f*fabs_(gf[i]); K[i]*=expf_(5*pKn[L]*ns[j]*q-pFk[L]*gf[i]); un[i]=fmaxx(0,1+5*pUn[L]*ns[i]*q+pFu[L]*gf[i]); }
     if(par)for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x; wX[i]=pBend[L]*ltz[i]; wY[i]=pBend[L]*ltz[imax(0,y-19)*N+imin(N-1,x+17)]; } }
-  blur(zt,imin(16,imax(1,rnd(3.4f/km))),t1,zs);
+  blur(zt,imax(1,rnd(3.4f/km)),t1,zs);
   const i32 px=(col&1)*CORE/2+PAD-PAD/2, py=(row&1)*CORE/2+PAD-PAD/2, M=N/2;
   if(par){ for(i32 y=0;y<N;y++)for(i32 x=0;x<N;x++){ i32 i=y*N+x; f32 gy=py+(y+0.5f)*0.5f-0.5f+wY[i], gx=px+(x+0.5f)*0.5f-0.5f+wX[i]; gy=fminn(fmaxx(gy,0),N-1.001f); gx=fminn(fmaxx(gx,0),N-1.001f);
       i32 y0=(i32)gy, x0=(i32)gx, b=y0*N+x0; f32 fy=gy-y0, fx=gx-x0; pz[i]=(pard[b]*(1-fx)+pard[b+1]*fx)*(1-fy)+(pard[b+N]*(1-fx)+pard[b+N+1]*fx)*fy; } }
