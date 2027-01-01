@@ -85,7 +85,8 @@
         this.cache.set(url, value);
         return Promise.resolve(value);
       }
-      if (this.pending.has(url)) {
+      // One that a seek has just called off is no answer: ask anew (3.48).
+      if (this.pending.has(url) && !this.pending.get(url).cancelled) {
         const job = this.pending.get(url);
         job.priority = Math.max(job.priority, priority);
         // A frame that has become current promotes its queued work.
@@ -171,7 +172,7 @@
           .finally(() => {
             this.active--;
             this.running.delete(job);
-            this.pending.delete(job.url);
+            if (this.pending.get(job.url) === job) this.pending.delete(job.url);
             this.pump();
           });
       }
