@@ -5724,7 +5724,7 @@ void main(){
          of real desert since 3.45 (GRFRAG, desert()): what goes there is only how likely sand is at each place. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
       if(rkOn>0.5 && ergNow<1.0){ float sd=rkA.a+(0.10*(fbm3(mdc*60.0+3.0)-0.5)+0.12*(vnoise3(mdc*190.0+9.0)-0.5))*smoothstep(0.0,0.10,rkA.a);
-        ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.30+0.16*(vnoise3(mdc*420.0+3.0)-0.5),0.62,rugS); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count
+        ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-0.72*smoothstep(0.26,0.82,rugS+0.60*(fbm3(mdc*150.0+63.0)-0.5)+0.45*(fbm3(mdc*620.0+3.0)-0.5)); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count. A hill in the sand thins it in rags and the cut slopes do the rest: the 10 km relief alone cut out a block with straight sides (3.45)
       if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
@@ -11845,7 +11845,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0111';
+const DATA_V='20270101-0113';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
