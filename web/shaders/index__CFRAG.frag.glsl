@@ -391,7 +391,7 @@ vec4 storms(vec3 p,float px,float t){
     if(loose>0.01){
       float lc=mod(id,3.0), cl=lc<0.5?1.0:lc<1.5?9.0:12.0, an=id*2.1+0.6*B.z, c=cos(an), s=sin(an); vec2 g=vec2(c*d.x+s*d.y,-s*d.x+c*d.y)*0.92; if(hs*uStormP[int(cl+0.5)].y<0.0)g.x=-g.x;
       float h=worn(textureLod(uStorms,(vec2(mod(cl,4.0),3.0-floor(cl*0.25+0.001))+0.5+0.5*clamp(g,-0.985,0.985))*0.25,max(0.0,log2(px/E*256.0))).r,q+0.13), g0=0.16+(1.0-loose)*0.80+0.9*smoothstep(0.22,0.90,r+0.9*(fray-0.5));
-      h*=smoothstep(g0-0.16,g0+0.20,h+0.40*(fray-0.5)); den=1.0-(1.0-den)*(1.0-h);
+      h*=smoothstep(g0-0.24,g0+0.32,h+0.40*(fray-0.5)); den=1.0-(1.0-den)*(1.0-h);
     }
     o.x=1.0-(1.0-o.x)*(1.0-den); o.y=max(o.y,tx.y*smoothstep(0.0,0.25,den)*mix(0.5,1.0,str));
     o.z=max(o.z,smoothstep(0.30,0.80,str)*(1.0-smoothstep(0.30,0.88,r+0.5*(fray-0.5))));

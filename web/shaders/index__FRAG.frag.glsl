@@ -1897,7 +1897,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      abyss with distance from the break -- most of the way by ~25 km. */
   float zc=z;
   if(gShelfE>=0.0 && gShelfK<0.0){
-    float away=smoothstep(2.0,26.0,-gShelfK)*smoothstep(40.0,110.0,gWide);
+    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.z);
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
@@ -2327,6 +2327,8 @@ vec2 lakeWarp(vec3 sdir){
     vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.0
              + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1*lro
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
+    /* bays and points of 1 to 4 km: from close to, a small lake was a smooth egg (3.46) */
+    lw+=(vec2(vnoise3(sdir*1500.0+21.0),vnoise3(sdir*1500.0+55.0))-0.5)*uTexel*0.50 + (vec2(vnoise3(sdir*4100.0+9.0),vnoise3(sdir*4100.0+71.0))-0.5)*uTexel*0.22;
     return lw;
 }
 float lakeField(vec2 uv, vec2 lw, float laN, out vec4 wtA, out vec4 wtB){
@@ -3166,18 +3168,18 @@ void main(){
          nothing submarine is in reach the smoothed depth stands in, so the
          estimate degrades to "this pixel's own neighbourhood" rather than to
          "sea level". */
-      float m1=step(r1,wl), m2=step(r2,wl), m3=step(r3,wl), m4=step(r4,wl);
-      float m5=step(r5,wl), m6=step(r6,wl), m7=step(r7,wl), m8=step(r8,wl);
+      /* On a reconstructed floor a tap fades out over its last 420 m (3.46): dropped at the waterline, each of the eight printed the
+         coast once more 30 to 60 km out to sea, as the straight edge of a pale patch. */
+      float bwd=mix(0.5,420.0,uEpoch.z);
+      float m1=1.0-smoothstep(wl-bwd,wl,r1), m2=1.0-smoothstep(wl-bwd,wl,r2), m3=1.0-smoothstep(wl-bwd,wl,r3), m4=1.0-smoothstep(wl-bwd,wl,r4);
+      float m5=1.0-smoothstep(wl-bwd,wl,r5), m6=1.0-smoothstep(wl-bwd,wl,r6), m7=1.0-smoothstep(wl-bwd,wl,r7), m8=1.0-smoothstep(wl-bwd,wl,r8);
       float msum=m1+m2+m3+m4+m5+m6+m7+m8;
       float zref=(gZSm>-9000.0)?gZSm:z;
-      float mAll=msum>0.5 ? (t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8)/msum
-                          : zref;
+      float mAll=(t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8+zref*0.02)/(msum+0.02);
       float q1=rwt(t1,mAll)*m1,q2=rwt(t2,mAll)*m2,q3=rwt(t3,mAll)*m3,q4=rwt(t4,mAll)*m4;
       float q5=rwt(t5,mAll)*m5,q6=rwt(t6,mAll)*m6,q7=rwt(t7,mAll)*m7,q8=rwt(t8,mAll)*m8;
       float qsum=q1+q2+q3+q4+q5+q6+q7+q8;
-      float regional=qsum>1e-4
-        ? (t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8)/qsum
-        : zref;
+      float regional=(t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8+zref*0.01)/(qsum+0.01);
       prom = z - regional;
       shelfHi = regional + 900.0;
       /* The wide gradient stays on the two CARDINAL pairs: a central difference

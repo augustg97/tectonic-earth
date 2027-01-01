@@ -165,7 +165,7 @@ vec3 iceTiles(vec3 mk, float k, float lod, vec3 Nc){
     if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod,D)*(1.0-bare); if(bare>0.02){
       /* and the lines of its flow run on for tens of km, past every piece: noise drawn out along the way it creeps */
       float px=0.286*exp2(lod), s1=0.0, s2=0.0, s3=0.0; for(int i=-6;i<=6;i++){ float j=float(i), w6=0.5+0.5*cos(j*0.4488); s1+=w6*(vnoise3((mk+D*j*0.62)/0.9+11.0)-0.5); s2+=w6*(vnoise3((mk+D*j*1.8)/2.6+37.0)-0.5); s3+=w6*(vnoise3((mk+D*j*5.2)/7.5+71.0)-0.5); }
-      float fl=clamp((s1*(1.0-smoothstep(0.25,0.6,px))+s2*(1.0-smoothstep(0.7,1.8,px))+0.9*s3*(1.0-smoothstep(2.0,5.0,px)))*0.26,-1.0,1.0)*mix(0.35,1.0,smoothstep(0.35,0.65,vnoise3(mk/60.0+5.0)));
+      float fl=clamp((s1*(1.0-smoothstep(0.25,0.6,px))+s2*(1.0-smoothstep(0.7,1.8,px))+0.9*s3*(1.0-smoothstep(2.0,5.0,px)))*0.15,-1.0,1.0)*mix(0.35,1.0,smoothstep(0.35,0.65,vnoise3(mk/60.0+5.0)));
       vec3 pc=mix(vec3(0.895),iceLay(mk+900.0,3.0,30.0,lod+0.7,D),0.42); q+=pc*(1.0+fl*vec3(0.115,0.085,0.062))*bare; }
     return q; }
   float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
