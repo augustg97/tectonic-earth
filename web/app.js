@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0147';
+const DATA_V='20270101-0214';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1297,7 +1297,7 @@ function initGL(){
        precisely", as reported. Scale by height above the surface,
        normalised at the boot zoom (3.05) so the default view feels exactly
        as before; at the 1.35 clamp the drag is ~5x finer. */
-    const zs=.006*Math.max(.06,(state.zoom-.95)/2.10);
+    const zs=.006*Math.max(.02,Math.min((state.zoom-.95)/2.10,(state.zoom-1)*.625));      // nearer than 1.16 by the height alone (3.46)
     state.rot+=wx*zs;
     state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+wy*zs));
     { const t=performance.now(), d=Math.max(4,t-_glide.at)/1000, k=Math.min(1,d/0.05); _glide.vx+=(wx*zs/d-_glide.vx)*k; _glide.vy+=(wy*zs/d-_glide.vy)*k; _glide.at=t; }
@@ -1311,7 +1311,7 @@ function initGL(){
   // The wheel step scales the same way: a fixed step near the surface used
   // to leap past whole zoom levels of visible span.
   cv.addEventListener('wheel',e=>{e.preventDefault();
-    const ws=.0016*Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10);
+    const ws=.0016*Math.max(.03,Math.min(Math.max(.12,((_glide.zoom??state.zoom)-.95)/2.10),((_glide.zoom??state.zoom)-1)*.75));
     _glide.zoom=Math.max(ZOOM_IN,Math.min(5,(_glide.zoom??state.zoom)+e.deltaY*ws)); _glide.z=state.zoom; _glide.vx=_glide.vy=0;},{passive:false});
 }
 
@@ -3998,31 +3998,40 @@ function pyrView(){
 }
 /* Every tile of a level with its middle and its reach, worked out once. */
 const _lattice=[];
+/* A tile's place on the sphere. To level 5 all of a level's are made at once; the levels after it have 330,000 and 1.3 million,
+   so those are made as they are asked for (3.46). */
+function _latMake(L,r,c,R,nc){
+  const la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2)), lo=(c+0.5)/nc*2*Math.PI;
+  return {L,r,c,id:L+'_'+r+'_'+c,x:-cl*Math.cos(lo),y:Math.sin(la),z:cl*Math.sin(lo),rad:1.15*Math.min(1,Math.hypot(ce*Math.PI/nc,Math.PI/R/2))};
+}
 function pyrLattice(L){
   if(_lattice[L])return _lattice[L];
   const T=TectonicCarve, out=[], R=T.rows(L);
-  out.at=[]; for(let r=0;r<R;r++){ out.at.push(out.length); const nc=T.cols(L,r), la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2));
-    for(let c=0;c<nc;c++){ const lo=(c+0.5)/nc*2*Math.PI;
-      out.push({L,r,c,id:L+'_'+r+'_'+c,x:-cl*Math.cos(lo),y:Math.sin(la),z:cl*Math.sin(lo),rad:1.15*Math.min(1,Math.hypot(ce*Math.PI/nc,Math.PI/R/2))}); } }
+  out.at=[]; out.nc=[]; let n=0; for(let r=0;r<R;r++){ out.at.push(n); const nc=T.cols(L,r); out.nc.push(nc); n+=nc; if(L<6)for(let c=0;c<nc;c++)out.push(_latMake(L,r,c,R,nc)); }
+  if(L>5)out.map=new Map();
   return _lattice[L]=out;
+}
+function latAt(L,r,c){
+  const l=pyrLattice(L), i=l.at[r]+c; if(!l.map)return l[i]; let t=l.map.get(i); if(!t)l.map.set(i,t=_latMake(L,r,c,l.at.length,l.nc[r])); return t;
 }
 /* The tiles of a level that touch a box round C, grown by g of its size, nearest the middle first. */
 function pyrIn(L,v,b,g){
-  const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N, lat=pyrLattice(L), R=TectonicCarve.rows(L);
-  const far=Math.hypot(Math.max(Math.abs(b.x0-mx),Math.abs(b.x1+mx)),Math.max(Math.abs(b.y0-my),Math.abs(b.y1+my)))+0.12/L, ang=far>=0.99?2:Math.asin(far), la=Math.asin(Math.max(-1,Math.min(1,C.y)))/Math.PI+0.5;      // only the rows that can touch it (3.41)
-  const r0=Math.max(0,Math.floor((la-ang/Math.PI)*R)), r1=Math.min(R,Math.ceil((la+ang/Math.PI)*R)+1), end=r1<R?lat.at[r1]:lat.length;
-  for(let i=lat.at[Math.min(r0,R-1)];i<end;i++){
-    const t=lat[i]; if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
+  const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N, lat=pyrLattice(L), R=lat.at.length, TAU=2*Math.PI;
+  const far=Math.hypot(Math.max(Math.abs(b.x0-mx),Math.abs(b.x1+mx)),Math.max(Math.abs(b.y0-my),Math.abs(b.y1+my)))+(L<6?0.12/L:0.16/(1<<(L-1))), ang=far>=0.99?2:Math.asin(far), ph=Math.asin(Math.max(-1,Math.min(1,C.y))), la=ph/Math.PI+0.5;      // only the rows that can touch it (3.41)
+  const r0=Math.max(0,Math.min(R-1,Math.floor((la-ang/Math.PI)*R))), r1=Math.min(R,Math.ceil((la+ang/Math.PI)*R)+1), lo=Math.atan2(C.z,-C.x)/TAU+1, hw=ang+Math.abs(ph)>1.5?1:Math.asin(Math.min(1,Math.sin(ang)/Math.cos(ph)))/TAU;      // and only the columns (3.46)
+  for(let r=r0;r<r1;r++){ const nc=lat.nc[r], all=hw*2*nc+3>=nc, c0=all?0:Math.floor((lo-hw)*nc)-1, c1=all?nc:Math.ceil((lo+hw)*nc)+2;
+   for(let c=c0;c<c1;c++){
+    const t=latAt(L,r,c%nc); if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
     const x=t.x*E.x+t.y*E.y+t.z*E.z, y=t.x*N.x+t.y*N.y+t.z*N.z;
     if(x+t.rad<b.x0-mx||x-t.rad>b.x1+mx||y+t.rad<b.y0-my||y-t.rad>b.y1+my)continue;
     out.push([x*x+y*y,t]);
-  }
+  } }
   return out.sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
 }
 /* The finest level the picture can show. Its cells are about as wide as a pixel. Level 5 has no carving of its own: it
    is the terrain shader at 300 m a pixel over its parent's ground (3.41; till then a level 4 tile was drawn twice as
    large there, which did not fit a stack of equal pages). */
-const PYR_TOP=5, PYR_CUT=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
+const PYR_TOP=7, PYR_CUT=4, ZOOM_IN=1.05;     // the nearest the camera goes: 1.05 is about 320 km up, where a cell of level 7 is 76 m (3.46)
 function pyrLevel(px){return Math.max(1,Math.min(PYR_TOP,Math.ceil(1+Math.log2(4.886/(PYR_PER*px))-1e-6)));}
 /* THE STACK (3.41). Every finished tile is a page of one array texture, taken once at the start and used again and
    again. A texture of its own for each, made and thrown away by the hundred, was half of the freezes of a second in a
@@ -4049,7 +4058,7 @@ function _pageFree(n){
   c.sort((a,b)=>a[0]-b[0]); for(const [,t,r] of c.slice(0,n)){ _pyrDrop(t); if(r){r.tiles.delete(t.id);r.n++;} else{ t.a=0;t.k=null; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} } }
   _pyr.dirty=true;
 }
-const _latOf=t=>{const l=pyrLattice(t.L); return l[l.at[t.r]+t.c];};
+const _latOf=t=>latAt(t.L,t.r,t.c);
 function _ghostDrop(t){ if(t.gh){_stack.free.push(t.gh.img); t.gh=null;} }
 function _pyrDrop(t){ _ghostDrop(t); if(t.img){_stack.free.push(t.img); t.img=0;} }
 function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_parDrop(t);} r.tiles.clear(); if(r.low)_lows.push(r.low); if(r.T)_mv.pool.push(r.T.rt); if(r.fwd)_mv.pool.push(r.fwd); r.low=r.T=r.fwd=null; }
@@ -4510,8 +4519,8 @@ function _refOld(){
   if(!A.tiles.size||!CARRY_ON||!A.low){_refFree(A);}
   else{
     const T=TectonicCarve;                            // a corner counts where the tiles that meet there are all present
-    for(const t of A.tiles.values()){ const R=T.rows(t.L), lat=pyrLattice(t.L), nc=T.cols(t.L,t.r); t.k=[1,1,1,1]; t.a=1;
-      for(let j=0;j<4;j++){ const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1); for(let i=0;i<4;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(!A.tiles.has(lat[lat.at[r]+c].id)){t.k[j]=0;break;} } } }
+    for(const t of A.tiles.values()){ const R=T.rows(t.L), nc=T.cols(t.L,t.r); t.k=[1,1,1,1]; t.a=1;
+      for(let j=0;j<4;j++){ const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1); for(let i=0;i<4;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(!A.tiles.has(t.L+'_'+r+'_'+c)){t.k[j]=0;break;} } } }
     _refs.push(A); while(_refs.length>4)_refFree(_refs.shift()); _mo.took++;
   }
   _pyr.tiles=new Map(); _pyr.n++;
@@ -4532,12 +4541,12 @@ function _lowBake(r){
    for it. A share only ever rises. */
 const _pyrTo=(t,now)=>{const k=Math.min(1,(now-t.born)/PYR_FADE); return k*k*(3-2*k);};
 function _pyrCorners(t,now,rest){
-  const T=TectonicCarve, R=T.rows(t.L), lat=pyrLattice(t.L), at=lat.at, nc=T.cols(t.L,t.r), me=_pyrTo(t,now); let all=true;
+  const T=TectonicCarve, R=T.rows(t.L), nc=T.cols(t.L,t.r), me=_pyrTo(t,now); let all=true;
   if(!t.k)t.k=[0,0,0,0];
   for(let j=0;j<4;j++){
     let m=me; const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1);
     if(m>t.k[j])for(let i=0;i<4&&m>0;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(r===t.r&&c===t.c)continue;
-      const q=lat[at[r]+c], o=_pyr.tiles.get(q.id); if(o&&o.img&&(o.a>0||!_pyrHolds(o,_pyr.ref)))m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
+      const q=latAt(t.L,r,c), o=_pyr.tiles.get(q.id); if(o&&o.img&&(o.a>0||!_pyrHolds(o,_pyr.ref)))m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
     if(m>t.k[j])t.k[j]=m;
     if(t.k[j]<1)all=false;
   }
@@ -4567,8 +4576,8 @@ function _gsFill(i,ref,key,tiles){
 }
 /* A tile under four finer ones that all show is not drawn. */
 function _under(tiles,t,top){
-  if(t.L>=top)return false; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2;
-  for(const i of [a,a+1,b,b+1]){ const o=tiles.get(l[i].id); if(!o||!o.img||o.a<1||(o.k&&(o.k[0]+o.k[1]+o.k[2]+o.k[3]<4)))return false; } return true;
+  if(t.L>=top)return false; const L=t.L+1, r=t.r*2, c=t.c*2;
+  for(let i=0;i<4;i++){ const o=tiles.get(L+'_'+(r+(i>>1))+'_'+(c+(i&1))); if(!o||!o.img||o.a<1||(o.k&&(o.k[0]+o.k[1]+o.k[2]+o.k[3]<4)))return false; } return true;
 }
 const _sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);};
 let _fwm=null;
@@ -4665,7 +4674,7 @@ function pyrWindow(){
     const sorted=T=>T.sort((a,b)=>a.L-b.L), base=Math.min(Lv,A&&A.L||Lv);
     /* Under a leaning camera the far ground needs a coarser level than the near. A tile is on top of the older ages as soon as
        it is as fine as the view asks for in ITS place: none of its four children is wanted. */
-    const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const l=pyrLattice(t.L+1), a=l.at[t.r*2]+t.c*2, b=l.at[t.r*2+1]+t.c*2, q=_pyr.stamp; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&l[a].nd!==q&&l[a+1].nd!==q&&l[b].nd!==q&&l[b+1].nd!==q; };
+    const fine=t=>{ if(t.L>=base)return true; if(t.fs===_pyr.stamp)return t.fv; const q=_pyr.stamp, nn=(i,j)=>latAt(t.L+1,t.r*2+i,t.c*2+j).nd!==q; t.fs=q; return t.fv=A.k<0&&_latOf(t).nd===q&&nn(0,0)&&nn(0,1)&&nn(1,0)&&nn(1,1); };
     const act=top=>()=>{ const o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.k&&(t.a>0.003||t.gh)&&!held(t)&&(top===null||fine(t)===top)&&!_under(_pyr.tiles,t,Lv)){t.seen=st; if(t.gh)o.push({L:t.L-0.5,r:t.r,c:t.c,w:t.gh.w||t.w,k:t.gh.k,img:t.gh.img}); o.push(t);} return sorted(o); };
     if(live)_gsFill(n++,A,'',old.length?act(false):act(null));
     for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.hk,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!(r.hid&&r.hid.has(t))&&!_under(r.tiles,t,Lv)))); }
@@ -6070,9 +6079,7 @@ function buildLegend(){
                 minis:[MINIS.size,[...MINIS.values()].filter(m=>m.blob).length,[...MINIS.values()].filter(m=>m.tex).length],files:_miniFiles?Object.keys(_miniFiles).length:0,sheets:[...SHEETS.keys()].filter(sheetReady).map(A5),log:_mo.log,took:_mo.took,rolled:_mo.rolled,rollS:+_mo.rollS.toFixed(1),
                 refs:[...(_pyr.ref?[_pyr.ref]:[]),..._refs].map(r=>({age:r.age,k:r.k,n:r.tiles.size,w:r.w,mov:r.mov,done:r.done,it:r.it})),mode:_surface.mode,tracks:!!DATA.platetrack.older,p:_bound.p<0?null:A5(_bound.p)}; function A5(k){return DATA.timeline[k].age;} },
               /* The ground pyramid: what the view needs, what it has, and how the window stands. */
-              pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--)for(const t of pyrLattice(l)){ const d=p.x*t.x+p.y*t.y+p.z*t.z; if(d<Math.cos(t.rad/1.15))continue;
-                    const T=_pyr.tiles.get(t.id); if(!T||!T.img)continue; const q=TectonicCarve.tileWin(t.L,t.r,t.c), m=(TectonicCarve.N-2*TectonicCarve.PAD)/TectonicCarve.N; let du=Math.atan2(p.z,-p.x)/(2*Math.PI)-(q.u+q.du/2); du-=Math.round(du);
-                    if(Math.abs(du)<=q.du*m/2+1e-6&&Math.abs(Math.asin(p.y)/Math.PI+0.5-(q.v+q.dv/2))<=q.dv*m/2+1e-6){b=l;break;} } if(b===L)fine++; if(b)any++; }
+              pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--){ const g=pyrLattice(l), R=g.at.length, r=Math.min(R-1,Math.floor((Math.asin(p.y)/Math.PI+0.5)*R)), c=Math.floor((Math.atan2(p.z,-p.x)/(2*Math.PI)+1)*g.nc[r])%g.nc[r], T=_pyr.tiles.get(l+'_'+r+'_'+c); if(T&&T.img)b=l; } if(b===L)fine++; if(b)any++; }
                 return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
                         cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,count:_poolN,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
