@@ -12306,7 +12306,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-2130';
+const DATA_V='20270101-2116';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12559,7 +12559,6 @@ function wantedFrames(f){
   else{ahead=behind=lean?LEAN_RADIUS:3;}
   // dir<0 counts the age DOWN, which is forward in time and downward in index
   const dir=state.playing?(state.dir<0?-1:+1):0;
-  if(dir&&_mo.next>=0&&(_mo.next-f.i)*(dir<0?-1:1)>0&&Math.abs(_mo.next-f.i)<10)out.push(_mo.next);      // the age the close ground is being made for, before the ones between
   if(dir){for(let a=1;a<=ahead;a++)out.push(dir<0?f.i-a:f.j+a);
           for(let a=1;a<=behind;a++)out.push(dir<0?f.j+a:f.i-a);}
   else for(let a=1;a<=ahead;a++){out.push(f.i-a);out.push(f.j+a);}
@@ -17054,7 +17053,7 @@ const _hq=new THREE.Quaternion();
 /* Ground for every keyframe was a dissolve every 1.7 s at 3 Myr a second, each one drawn in haste a level or two coarser than
    the view at rest. A picture of the ground holds for 25 Myr, so a new one comes every ten or more, as fine as at rest, whole
    or not at all (3.45.1). */
-const ROLL_MYR=10, ROLL_MAX=+(_sq.get('rollmax')||6);
+const ROLL_MYR=10;
 /* WHAT CRUST WILL PASS UNDER THE VIEW (3.45.1). Ground made for an age is looked at for some fifteen million years after it,
    and in that time India goes a whole screen north: made for what lay under the view when it was begun, it ran out half way
    and the picture went soft from 43 Ma on. So points across the view are asked which crust will be there, and the tiles that
@@ -17086,7 +17085,7 @@ function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
   const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), T=DATA.timeline, v=_pyr.view; if(!v)return;
   _finePump(); _pyrPace(rawMs); _pyrHarvest(rawMs);
-  let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(ROLL_MAX,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
+  let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(state.speed>5?4:6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   let plan=at(e+dir*ahead); if(R&&R.k>=0)while(plan!==e&&(T[plan].age-T[R.k].age)*dir>Math.max(15,state.speed*5)&&(T[plan-dir].age-state.age)*dir>0)plan-=dir; let next=plan; _mo.next=plan; if(!(_sheetKindsResident(plan)&&sheetReady(plan)))for(let a=ahead-1;a>=0;a--){ const k=at(e+dir*a); if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;} }      // or the furthest one whose maps are here
   if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8-state.speed*(_pyr.left<_pyr.need*0.5?3:0.8)){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _mo.free0=now; _refOld(); R=null; }      // the clock has passed it by
   if(R&&R.k>=0&&(T[R.k].age-T[plan].age)*dir>30){ _refOld(); R=null; _mo.free0=now; }      // the clock was moved back from it: the old goal counted as still ahead, and the ground stayed soft all the way there (3.46)
