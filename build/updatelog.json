@@ -10,7 +10,7 @@
     {
      "name": "Time",
      "items": [
-      "The ground takes up to half as much of the graphics card's time in close-up playback, so slow frames over moving plates are rarer.",
+      "Laying the ground on the screen takes less of the graphics card, so slow frames over moving plates are rarer.",
       "Clouds cost less away from storms."
      ]
     }
