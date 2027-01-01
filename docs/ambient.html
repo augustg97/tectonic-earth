@@ -4445,7 +4445,7 @@ void main(){
          round the high ground, and drops it. How it ends, and what it looks like, is the business of whole pieces
          of real desert since 3.45 (GRFRAG, desert()): what goes there is only how likely sand is at each place. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
-      if(rkOn>0.5 && ergNow<1.0){ float sd=rkA.a+(0.10*(fbm3(mdc*60.0+3.0)-0.5)+0.12*(vnoise3(mdc*190.0+9.0)-0.5))*smoothstep(0.0,0.10,rkA.a);
+      if(rkOn>0.5 && ergNow<1.0){ float sd=rkA.a+(0.62*(fbm3(mdc*38.0+3.0)-0.5)+0.34*(fbm3(mdc*150.0+9.0)-0.5))*smoothstep(0.0,0.16,rkA.a)*(1.0-0.55*smoothstep(0.45,0.9,rkA.a));
         ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-0.72*smoothstep(0.26,0.82,rugS+0.60*(fbm3(mdc*150.0+63.0)-0.5)+0.45*(fbm3(mdc*620.0+3.0)-0.5)); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count. A hill in the sand thins it in rags and the cut slopes do the rest: the 10 km relief alone cut out a block with straight sides (3.45)
       if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
@@ -9832,7 +9832,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20261231-339', FIELD_V='20270101-345', IMAGERY_V='20270101-345';
-const DATA_V='20270101-0115';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20270101-0121';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
