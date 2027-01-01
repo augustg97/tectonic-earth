@@ -11819,7 +11819,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0256';
+const DATA_V='20270101-0258';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12720,7 +12720,7 @@ function initGL(){
        precisely", as reported. Scale by height above the surface,
        normalised at the boot zoom (3.05) so the default view feels exactly
        as before; at the 1.35 clamp the drag is ~5x finer. */
-    const zs=.006*Math.max(.02,Math.min((state.zoom-.95)/2.10,(state.zoom-1)*.625));      // nearer than 1.16 by the height alone (3.46)
+    const zs=.006*Math.max(.02,Math.min((state.zoom-.95)/2.10,(state.zoom-1)*.625));      // nearer than 1.16 by the height alone (3.45.1)
     state.rot+=wx*zs;
     state.tilt=Math.max(-1.3,Math.min(1.3,state.tilt+wy*zs));
     { const t=performance.now(), d=Math.max(4,t-_glide.at)/1000, k=Math.min(1,d/0.05); _glide.vx+=(wx*zs/d-_glide.vx)*k; _glide.vy+=(wy*zs/d-_glide.vy)*k; _glide.at=t; }
@@ -15427,7 +15427,7 @@ function pyrView(){
 /* Every tile of a level with its middle and its reach, worked out once. */
 const _lattice=[];
 /* A tile's place on the sphere. To level 5 all of a level's are made at once; the levels after it have 330,000 and 1.3 million,
-   so those are made as they are asked for (3.46). */
+   so those are made as they are asked for (3.45.1). */
 function _latMake(L,r,c,R,nc){
   const la=((r+0.5)/R-0.5)*Math.PI, cl=Math.cos(la), ce=Math.cos(Math.max(0,Math.abs(la)-Math.PI/R/2)), lo=(c+0.5)/nc*2*Math.PI;
   return {L,r,c,id:L+'_'+r+'_'+c,x:-cl*Math.cos(lo),y:Math.sin(la),z:cl*Math.sin(lo),rad:1.15*Math.min(1,Math.hypot(ce*Math.PI/nc,Math.PI/R/2))};
@@ -15446,7 +15446,7 @@ function latAt(L,r,c){
 function pyrIn(L,v,b,g){
   const mx=(b.x1-b.x0)*g, my=(b.y1-b.y0)*g, out=[], C=v.C,E=v.E,N=v.N, lat=pyrLattice(L), R=lat.at.length, TAU=2*Math.PI;
   const far=Math.hypot(Math.max(Math.abs(b.x0-mx),Math.abs(b.x1+mx)),Math.max(Math.abs(b.y0-my),Math.abs(b.y1+my)))+(L<6?0.12/L:0.16/(1<<(L-1))), ang=far>=0.99?2:Math.asin(far), ph=Math.asin(Math.max(-1,Math.min(1,C.y))), la=ph/Math.PI+0.5;      // only the rows that can touch it (3.41)
-  const r0=Math.max(0,Math.min(R-1,Math.floor((la-ang/Math.PI)*R))), r1=Math.min(R,Math.ceil((la+ang/Math.PI)*R)+1), lo=Math.atan2(C.z,-C.x)/TAU+1, hw=ang+Math.abs(ph)>1.5?1:Math.asin(Math.min(1,Math.sin(ang)/Math.cos(ph)))/TAU;      // and only the columns (3.46)
+  const r0=Math.max(0,Math.min(R-1,Math.floor((la-ang/Math.PI)*R))), r1=Math.min(R,Math.ceil((la+ang/Math.PI)*R)+1), lo=Math.atan2(C.z,-C.x)/TAU+1, hw=ang+Math.abs(ph)>1.5?1:Math.asin(Math.min(1,Math.sin(ang)/Math.cos(ph)))/TAU;      // and only the columns (3.45.1)
   for(let r=r0;r<r1;r++){ const nc=lat.nc[r], all=hw*2*nc+3>=nc, c0=all?0:Math.floor((lo-hw)*nc)-1, c1=all?nc:Math.ceil((lo+hw)*nc)+2;
    for(let c=c0;c<c1;c++){
     const t=latAt(L,r,c%nc); if(t.x*C.x+t.y*C.y+t.z*C.z<0.02)continue;
@@ -15459,7 +15459,7 @@ function pyrIn(L,v,b,g){
 /* The finest level the picture can show. Its cells are about as wide as a pixel. Level 5 has no carving of its own: it
    is the terrain shader at 300 m a pixel over its parent's ground (3.41; till then a level 4 tile was drawn twice as
    large there, which did not fit a stack of equal pages). */
-const PYR_TOP=7, PYR_CUT=4, ZOOM_IN=1.05;     // the nearest the camera goes: 1.05 is about 320 km up, where a cell of level 7 is 76 m (3.46)
+const PYR_TOP=5, PYR_CUT=4, ZOOM_IN=1.16;     // the nearest the camera goes: 1.16 is about 1,000 km up
 function pyrLevel(px){return Math.max(1,Math.min(PYR_TOP,Math.ceil(1+Math.log2(4.886/(PYR_PER*px))-1e-6)));}
 /* THE STACK (3.41). Every finished tile is a page of one array texture, taken once at the start and used again and
    again. A texture of its own for each, made and thrown away by the hundred, was half of the freezes of a second in a
@@ -16312,7 +16312,7 @@ function _slotUnder(k,p){              // the plate slot under p at keyframe k, 
 const _hq=new THREE.Quaternion();
 /* Ground for every keyframe was a dissolve every 1.7 s at 3 Myr a second, each one drawn in haste a level or two coarser than
    the view at rest. A picture of the ground holds for 25 Myr, so a new one comes every ten or more, as fine as at rest, whole
-   or not at all (3.46). */
+   or not at all (3.45.1). */
 const ROLL_MYR=10;
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
@@ -16673,7 +16673,7 @@ function loop(now,force){
   // still; bindTextures() below rebinds the live pair, so bakes go first.
   ageStep();
   if(DATA.timeline){const f0=curFrame();if(!(_scrubbing&&_mo.pic))retargetLoads(f0);pumpBakes(f0,rawMs);}
-  if(state.playing!==loop._pl){loop._pl=state.playing;_mo.play0=now;}
+  if(state.playing!==loop._pl){loop._pl=state.playing;_mo.play0=now;loop._v=undefined;}
   if(state.playing){
     /* THE LONGEST STEP (the port's second round). dtT keeps the slider's
        Myr/s honest against the wall clock, but at 10 Myr/s a 300 ms frame
@@ -16682,11 +16682,11 @@ function loop(now,force){
        moves time by more than MAX_STEP_MYR: at the default 3 Myr/s the half-
        second cap already held it there, so only fast playback on slow frames
        slows below the slider, and smoothly. */
-    /* AN EVEN CLOCK (3.46). Time used to stand still while it waited for the next pair's files and then go on at full
+    /* AN EVEN CLOCK (3.45.1). Time used to stand still while it waited for the next pair's files and then go on at full
        speed, and after a slow frame it leapt the whole of it: stop, leap, stop, leap is the stutter of playback close in.
        It now brakes ahead of an edge whose files are not here and picks up speed again after, and a frame slower than
        its neighbours counts as one of them. */
-    const fm=loop._fm=(loop._fm||rawMs)+(Math.min(rawMs,120)-(loop._fm||rawMs))*0.08, dtE=Math.min(rawMs,1.35*fm+6)/1000;
+    const fm=loop._fm=(loop._fm||rawMs)+(Math.min(rawMs,400)-(loop._fm||rawMs))*0.08, dtE=Math.min(rawMs,1.35*fm+6)/1000;
     { const A=DATA.timeline, d=state.dir<0?-1:1, f=curFrame(), out=i=>i<0||i>=A.length, rdy=i=>out(i)||(sheetReady(i)||globe.material!==liteMat);
       let go=1; for(let a=0;a<2&&go===1;a++){ const e=d<0?f.i-a:f.j+a, x=e+d; if(out(e)||out(x))break; if(!rdy(x)||!coreResident(d<0?{i:x,j:e}:{i:e,j:x})){ const t=Math.abs(A[e].age-state.age)/Math.max(0.1,state.speed); go=Math.min(1,0.12+t/0.9); } }
       const v=loop._v===undefined?0.3:loop._v; loop._v=v+(go-v)*(1-Math.exp(-dtE/(go<v?0.16:0.45))); }
