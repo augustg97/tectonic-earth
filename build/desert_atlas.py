@@ -42,7 +42,8 @@ def build():
             bad=(red<=0)|((nir-red)/(nir+red+1e-6)>0.22)|(nir<0.10)|(v.min(0)>0.80); bad=BD(bad,iterations=2)      # fields, water, salt and holes
             m=~bad; f=ga.nb(v,m,3.0); f2=ga.nb(v,m,40.0); near=G(m.astype('f4'),3)>0.05; v=np.where(m,v,np.where(near,f,f2))
             s=sandy(v); k=s>0.75; med=np.array([np.median(v[i][k]) for i in range(3)]); v=v*((SAND/med)**0.6)[:,None,None]      # most of the way to one sand, the rest is the place's own
-            a,coh=grain(v,s); ang.append(a); z=C/S; v=np.stack([zoom(v[i],z,order=1) for i in range(3)]); s=zoom(s,z,order=1)
+            v=np.stack([x+0.55*(x-G(x,9))+0.45*(x-G(x,1.3)) for x in v]); a,coh=grain(v,s);      # the haze of a year's composite, taken off
+            ang.append(a); z=C/S; v=np.stack([zoom(v[i],z,order=1) for i in range(3)]); s=zoom(s,z,order=1)
             out[r*C:(r+1)*C,c*C:(c+1)*C]=np.clip(np.concatenate([v,s[None]]).transpose(1,2,0)*255,0,255).round().astype('u1')
             info[n]=dict(row=r,col=c,lonlat=PL[n],sand=round(float(s.mean()),2),line=round(a*57.3),sure=round(coh,2),filled=round(float(bad.mean()),3)); print(n,info[n])
     p=os.path.join(OUT,'desert.webp'); Image.fromarray(out,'RGBA').save(p,quality=82,method=6,alpha_quality=70,exact=True); b=open(p,'rb').read()

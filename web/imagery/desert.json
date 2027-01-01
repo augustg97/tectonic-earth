@@ -1,7 +1,7 @@
 {
  "asset": "desert.webp",
- "bytes": 1413268,
- "sha256": "be0df618663e9ffddea34bb69a0c803d2a2117af79c5d41746b5f7b5e273b7d1",
+ "bytes": 1760018,
+ "sha256": "15a8c1ff4aae7b864bcd8fe4db2a817b820ef18d94ea1385ebee138a9288aac3",
  "credit": "Contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium",
  "license": "CC BY 4.0",
  "source": "https://esa-worldcover-s2.s3.eu-central-1.amazonaws.com/",
@@ -16,7 +16,7 @@
     31
    ],
    "sand": 0.53,
-   "line": 60,
+   "line": 54,
    "sure": 0.04,
    "filled": 0.004
   },
@@ -28,7 +28,7 @@
     26
    ],
    "sand": 0.69,
-   "line": 58,
+   "line": 57,
    "sure": 0.45,
    "filled": 0.001
   },
@@ -40,8 +40,8 @@
     20.3
    ],
    "sand": 0.78,
-   "line": 27,
-   "sure": 0.3,
+   "line": 28,
+   "sure": 0.29,
    "filled": 0.0
   },
   "nafud": {
@@ -52,8 +52,8 @@
     28
    ],
    "sand": 0.61,
-   "line": 175,
-   "sure": 0.09,
+   "line": 176,
+   "sure": 0.08,
    "filled": 0.028
   },
   "gss": {
@@ -65,7 +65,7 @@
    ],
    "sand": 0.54,
    "line": 105,
-   "sure": 0.44,
+   "sure": 0.45,
    "filled": 0.007
   },
   "rubw": {
@@ -76,8 +76,8 @@
     18.5
    ],
    "sand": 0.67,
-   "line": 43,
-   "sure": 0.33,
+   "line": 42,
+   "sure": 0.36,
    "filled": 0.015
   },
   "rub": {
@@ -89,7 +89,7 @@
    ],
    "sand": 0.68,
    "line": 39,
-   "sure": 0.45,
+   "sure": 0.47,
    "filled": 0.0
   },
   "issa": {
@@ -125,7 +125,7 @@
    ],
    "sand": 0.68,
    "line": 24,
-   "sure": 0.43,
+   "sure": 0.44,
    "filled": 0.0
   },
   "oman": {
@@ -136,8 +136,8 @@
     20.5
    ],
    "sand": 0.52,
-   "line": 177,
-   "sure": 0.08,
+   "line": 176,
+   "sure": 0.09,
    "filled": 0.032
   },
   "taneb": {
@@ -148,7 +148,7 @@
     23.5
    ],
    "sand": 0.78,
-   "line": 147,
+   "line": 146,
    "sure": 0.06,
    "filled": 0.0
   }

@@ -399,7 +399,7 @@ float gFore=0.0;   // metres of flexural deflection, positive = down
 float gAlp=0.0;    // bare-rock fraction above the treeline, set in the land colour block
 /* Sand sea, set in the desert colour block and read by the normal block below
    it: gErg is the erg mask. */
-float gErg=0.0, gErgP=0.0;      // gErgP: how likely sand is here, before any edge is drawn
+float gErg=0.0, gErgP=0.0, gErgD=0.0;      // gErgP: how likely sand is here, before any edge is drawn; gErgD: flat dry country, sand or not
 /* Belt type, from the alpha of _t (build_arc.py): 1 where this belt is a
    magmatic arc -- the overriding plate 150-300 km behind a trench with ocean
    crust going down -- 0 for a fold-and-thrust belt. A _t written without
@@ -4261,6 +4261,7 @@ void main(){
          already asked which ground is low, so past ages only keep sand off the hill itself.) */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp)); sink=mix(sink,1.0-smoothstep(1700.0,2600.0,zp),rkOn*(1.0-ergNow));
       float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;
+      gErgD=desert*(1.0-smoothstep(0.22,0.50,rugS))*(1.0-0.85*rkM.x)*smoothstep(0.30,0.55,seamFbm(mdc,11.0,83.0)+1.2*erg)*(1.0-smoothstep(1500.0,2600.0,zp)); if(gCv>0.0)gErgD*=1.0-gCv*smoothstep(0.10,0.30,length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))));
       gErgP=erg; erg=smoothstep(0.24,0.56,erg); veil=erg;
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
       /* The dunes (3.45). Until here they were lines drawn by formula along the wind, and close in a sand sea was brushed
@@ -6543,9 +6544,9 @@ void main(){
       else{ vec2 tn=vec2(gTrG.x/max(cos((uv.y-0.5)*PI),0.05),gTrG.y*2.0); gl_FragColor=vec4(gTrS, gTrW*gTrRel, length(tn)>0.0?atan(tn.y,tn.x):0.0, 0.4*gShelfS); }     // the last: whether the shelf edge is a real slope here, or a floor so gentle that its distance means nothing
       return;
     }
-    // the last number: how likely sand is, in whole steps, and the line of the dunes as the crust sees it, in the fraction
+    // the last number: how likely sand is and how much this is desert, in whole steps, and the line of the dunes as the crust sees it, in the fraction
     vec3 mQ=matDir(sdir); float wLt=-asin(clamp(sdir.y,-1.0,1.0)), wa=radians(45.0)*clamp(wLt/radians(9.0),-1.0,1.0)+(vnoise3(mQ*5.0+31.0)-0.5)*0.7, sandK=0.0;
-    { vec3 wT=matRot(normalize(Eax*cos(wa)+Nax*sin(wa))), eQ=normalize(cross(mQ,vec3(0.13,0.97,0.21))), nQ=cross(mQ,eQ); sandK=floor(clamp(gErgP*(1.0-smoothstep(0.14,0.40,hG*uVeg)),0.0,1.0)*200.0)+min(fract(atan(dot(wT,nQ),dot(wT,eQ))/PI+2.0),0.999); }
+    { vec3 wT=matRot(normalize(Eax*cos(wa)+Nax*sin(wa))), eQ=normalize(cross(mQ,vec3(0.13,0.97,0.21))), nQ=cross(mQ,eQ); float bQ=1.0-smoothstep(0.14,0.40,hG*uVeg); sandK=floor(clamp(gErgP*bQ,0.0,1.0)*100.0)+128.0*floor(clamp(gErgD*bQ,0.0,1.0)*15.0)+min(fract(atan(dot(wT,nQ),dot(wT,eQ))/PI+2.0),0.999); }
     gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(mQ*6371.0,sandK); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){
