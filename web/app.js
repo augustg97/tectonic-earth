@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0250';
+const DATA_V='20270101-0254';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3204,10 +3204,13 @@ function coreKinds(f){
 function coreResident(f){
   for(const [k,i] of coreKinds(f)){
     const key=k+i; if(_bmMissing.has(key))continue;
-    const e=TEXCACHE.get(key); if(!(e&&e.bm))return false;
+    const e=TEXCACHE.get(key); if(!(e&&e.bm)&&!_inStack(k,i))return false;
   }
   return true;
 }
+/* A small map lives on in its age's stack after its own picture has been let go. Waiting for the picture again, which
+   nobody had asked for, a step back to an age seen before stood on a still for six seconds (3.45.1). */
+function _inStack(k,i){ if(!(k in STK_BANDS))return false; const S=TEXCACHE.get('s'+i); return !!(S&&S.have&&S.have.has(k)); }
 let _fieldHolds=0;   // frames playback waited for the next pair's core (the terrain path's _liteHolds)
 let _bakesStarted=0; // in-app sheet bakes begun (a shipped site should count none)
 const HOLD_MS=3000;  // the longest time waits for a pair's core or a sheet; 1.5 s let a slow machine advance into a still
@@ -3281,6 +3284,7 @@ function bindTextures(){
      (mixf blending, uWarp) stands down -- a stepped world is a still, not an
      interval. On release the exact pair binds and everything resolves. */
   const pairResident=coreReadyOrTired(f);
+  if(!pairResident)for(const [k,i] of coreKinds(f))if(!_inStack(k,i))ensureBitmap(k,i,true);      // also while a neighbour stands in: a map let go since was never asked for again (3.45.1)
   /* A pair whose core is not here yet. Within STILL_RADIUS keyframes, a
      resident neighbour is the better stand-in (detailed, and at most 10 Myr
      off); farther, the preview is (exact age, coarse); with no preview
@@ -3667,7 +3671,7 @@ function _sheetKindsResident(i){
        no _v) is settled too: ensureBitmap returns at once for it without marking it
        missing, so waiting on it here stalled the bake of 1000 Ma for its full
        timeout, and bake_sheets.py for its whole deadline after that (2026-09-25). */
-    if(!(e&&e.bm)&&!_bmMissing.has(key)&&!fieldAbsent(i,k)){ok=false;ensureBitmap(k,i,true);}
+    if(!(e&&e.bm)&&!_bmMissing.has(key)&&!fieldAbsent(i,k)&&!_inStack(k,i)){ok=false;ensureBitmap(k,i,true);}
   }
   return ok;
 }
@@ -4894,8 +4898,9 @@ function pumpRoll(rawMs){
   let R=_pyr.ref; const f=curFrame(), e=dir>0?f.j:f.i, ahead=Math.max(1,Math.min(6,Math.round(state.speed*_mo.rollS/5))), at=k=>Math.max(0,Math.min(n-1,k));
   let next=at(e+dir*ahead); for(const k of [next,at(next-dir),at(next+dir),e])if(_sheetKindsResident(k)&&sheetReady(k)){next=k;break;}      // or one whose maps are here
   if(R&&R.k>=0&&!R.first&&(T[R.k].age-state.age)*dir<-8){ _mo.log.push([T[R.k].age,'late',_pyr.left,Math.round(now-R.born)]); _mo.rollS=Math.min(12,_mo.rollS+1.5); _refOld(); R=null; }      // the clock has passed it by
-  if(!R||R.k<0||(R.first&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){
+  if(!R||R.k<0||(R.first&&now-R.first>1200&&(T[next].age-T[R.k].age)*dir>=ROLL_MYR)){           // the last one has dissolved in by then: retired sooner it was there in one frame (3.45.1)
     if(!_sheetKindsResident(next)||!sheetReady(next)||_refs.some(r=>Math.abs(r.age-T[next].age)<1&&_pyr.left===0))return;
+    if((!R||R.k<0)&&(T[next].age-state.age)*dir<Math.min(8,state.speed*2.5)&&now-(_mo.play0||0)<1500)return;                  // ground for an age that will have gone by when it is done is not worth starting; the next age's maps are on their way
     if(R)_refOld(); R=_refNew({k:next,age:T[next].age,key:'roll'+next,T:_traceStart(T[next].age)});
     const U=liteMat.uniforms, S=SHEETS.get(next); bindStill(next); R.snow=mat.uniforms.uSnowball.value;
     U.sheetA.value=U.sheetB.value=S.tex; U.uSheetPx.value.set(S.w,S.w/2); U.uFull.value.set(1,1); U.uPair.value=1; _lowBake(R);              // showPicture() puts the pair on screen back before the next frame
@@ -4907,7 +4912,7 @@ function pumpRoll(rawMs){
     if(s>=0&&_crustTurn(_bound.p,s,T[R.k].age,_hq)&&_crustTurn(_bound.p,s,state.age,_q1)){ _hq.multiply(_q1.invert()); for(const x of [w.C,w.E,w.N,w.P])x.applyQuaternion(_hq); }
     const m=0.08, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; w.x0-=gx; w.x1+=gx; w.y0-=gy; w.y1+=gy;
     /* as fine as there is time and room for: two of these are in the stack at once */
-    const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?420:90,(_mo.rate||100)*8))); let L=pyrLevel(v.px), need=_pyrNeed(w,L,null,9999); while(L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} if(need.length>cap)need.length=cap;
+    const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?(state.speed>5?260:420):90,(_mo.rate||100)*8))); let L=pyrLevel(v.px), need=_pyrNeed(w,L,null,9999); while(L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} if(need.length>cap)need.length=cap;
     const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
     /* and first of all what no older ground shows: where the view has been turned to */
     const [bare,rest]=_bareFirst(need,T[R.k].age);
@@ -4916,7 +4921,7 @@ function pumpRoll(rawMs){
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
   else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); _mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
   if(!R.up){ R.cover=_refs.some(r=>r.w>0.85); if(_pyr.left===0||!R.cover){ R.up=true; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
-  if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+0.7)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
+  if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+1.6)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
 /* Two lists: the tiles whose place no older ground shows, and those it does. The older ground is looked up where this
    crust lay at its age, by the plate under the middle of the view; the answer is kept with the tile (3.41). */
