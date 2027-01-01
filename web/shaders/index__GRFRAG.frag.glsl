@@ -108,33 +108,11 @@ vec4 desertTiles(vec3 mk, float P, float wa, float lod){
   }
   return acc/sum;
 }
-/* THE GROUND CLOSE TO (3.46). uClose holds thirty-six pieces of wild land 31 km wide at 60 m (build/close_atlas.py), in the
-   rows and columns of uLib: gullies, gravel fans, beds of rock standing on edge, single dunes, the crowns and clearings of a
-   forest. Each is written as how it differs from its own surroundings over 2 km, so it adds to the ground of 3.32 what that
-   cannot hold and changes no colour; CA is how strong each is. Laid as the rest is, points 13 km apart. Levels 5 and 6 only. */
-uniform sampler2D uClose; uniform float uCl, uClod;
-const float CA[36]=float[36](0.037,0.052,0.063,0.061,0.124,0.037,0.168,0.202,0.191,0.094,0.292,0.168,0.215,0.182,0.262,0.210,0.122,0.178,0.214,0.204,0.212,0.203,0.404,0.373,0.283,0.186,0.302,0.255,0.192,0.209,0.215,0.138,0.303,0.384,0.188,0.540);
-vec3 closeTiles(vec3 mk, vec3 c, float T, float h, float dune, float lod){
-  float w[6]; groundKinds(c,T,h,w); float bare=max(1.0-w[5],0.001); for(int j=0;j<5;j++)w[j]/=bare; w[0]=max(w[0],dune); float rest=0.001; for(int j=1;j<5;j++)rest+=w[j]; for(int j=1;j<5;j++)w[j]*=(1.0-w[0])/rest;
-  float rag=(vnoise3(mk/5.3+61.0)-0.5)*0.5+(vnoise3(mk/1.7+83.0)-0.5)*0.35, mp=smoothstep(0.30,0.70,w[5]*(1.0-dune)+0.55*rag*step(0.02,w[5]));
-  vec3 wob=vec3(vnoise3(mk/3.1+3.0),vnoise3(mk/3.1+17.0),vnoise3(mk/3.1+31.0))-0.5; wob+=0.5*(vec3(vnoise3(mk/1.1+5.0),vnoise3(mk/1.1+23.0),vnoise3(mk/1.1+37.0))-0.5);
-  const float S=13.0; vec3 p=mk/S+700.0, pw=p+wob*0.36, b=floor(pw), up=normalize(mk), e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), acc=vec3(0.0); float sum=1e-12;
-  for(int i=0;i<27;i++){
-    vec3 id=b+vec3(mod(float(i),3.0),mod(floor(float(i)/3.0),3.0),floor(float(i)/9.0))-1.0;
-    vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr; float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g=max(g*g,1e-11);
-    float k=hash3(id+71.7), a=hash3(id+93.1), z=hash3(id+113.5)*6.0, sa=sin(a*6.2832), ca=cos(a*6.2832); vec3 d=(p-ctr)*S/30.72;
-    vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5; u=1.0-abs(1.0-mod(u,2.0)); float m=0.003*exp2(lod); u=clamp(u,m,1.0-m);
-    int row=4; float at=0.0; for(int j=0;j<5;j++){ at+=w[j]; if(k<at){row=j;break;} }
-    for(int v=0;v<2;v++){ float mv=g*(v==0?1.0-mp:mp); if(mv<0.004*g)continue; int j=v==0?row:5; float col=pieceCol(j,z,a,c,T,h);
-      acc+=(texture2DLodEXT(uClose,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb-0.5)*2.0*CA[j*6+int(col)]*mv; sum+=mv; }
-  }
-  return max(vec3(0.15),1.0+acc/sum);
-}
 /* REAL ICE (3.39). The same way of laying: points about 60 km apart, each with a
    piece turned its own way. A piece carries its own cracks and floes at their true
    size, so where two meet one simply ends, along a ragged line. row counts from
    the top of the library; km is how wide its pieces are. */
-vec3 iceLay(vec3 mk, float row, float S, float lod, vec3 D){
+vec3 iceLay(vec3 mk, float row, float S, float lod){
   vec3 wob=vec3(vnoise3(mk/19.0+3.0),vnoise3(mk/19.0+17.0),vnoise3(mk/19.0+31.0))-0.5;
   wob+=0.6*(vec3(vnoise3(mk/5.0+5.0),vnoise3(mk/5.0+23.0),vnoise3(mk/5.0+37.0))-0.5);
   vec3 p=mk/S+300.0, pw=p+wob*0.42, b=floor(pw), up=normalize(mk), acc=vec3(0.0); float sum=1e-25;
@@ -143,10 +121,7 @@ vec3 iceLay(vec3 mk, float row, float S, float lod, vec3 D){
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
     float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g; g*=g; g*=g; g=max(g,1e-20);
     float c=min(floor(hash3(id+71.7)*4.0),3.0), k=row<0.5?100.0:row<1.5?(c<0.5?55.0:c>2.5?44.0:46.0):row<2.5?(c<0.5||c>2.5?110.0:c<1.5?59.0:46.0):(c<0.5?33.0:c<1.5?42.0:c<2.5?31.0:27.0);
-    /* ICE FLOWS ONE WAY (3.46). Flow lines and drifts turned at random read as a scribble once one could stand close: a piece that has
-       them lies along D, give or take ten degrees. */
-    float a=hash3(id+93.1); bool al=row>1.5&&!(row>2.5&&c>1.5&&c<2.5); a=al?(a<0.5?a*0.7-0.175:3.1416+(a-0.5)*0.7-0.175)+(row>2.5&&c>0.5&&c<1.5?-0.35:0.0):a*6.2832; float sa=sin(a), ca=cos(a);
-    vec3 e=al?normalize(cross(D,up)):normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/k;
+    float a=hash3(id+93.1)*6.2832, sa=sin(a), ca=cos(a); vec3 e=normalize(cross(up,vec3(0.13,0.97,0.21))), n=cross(up,e), d=(p-ctr)*S/k;
     float l=max(0.0,lod+log2(110.0/k));
     vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5+(r.xy-0.5)*0.2; u=1.0-abs(1.0-mod(u,2.0));     // past its edge a piece is mirrored
     float m=0.004*exp2(l); u=clamp(u,m,1.0-m);
@@ -157,14 +132,11 @@ vec3 iceLay(vec3 mk, float row, float S, float lod, vec3 D){
 /* what the ice here is, from the second fact's fourth number: under 0 the sea's (its closeness, from -1 loose to -2
    closed; -3 to -4 a sea glacier, bare toward -4), over 1.5 the land's (2 snow to 3 bare). Pictures, where the
    ground below writes ratios: FRAG knows which it reads. */
-vec3 iceTiles(vec3 mk, float k, float lod, vec3 Nc){
-  /* the way the ice creeps: the sea's toward the equator, the land's along lines that bend over hundreds of km */
-  vec3 up=normalize(mk), D=k<0.0&&dot(Nc,Nc)>0.5?Nc:normalize(cross(up,vec3(vnoise3(mk/900.0+3.0),vnoise3(mk/900.0+29.0),vnoise3(mk/900.0+53.0))-0.5+vec3(0.02,0.11,0.05)));
-  float tw=(vnoise3(mk/310.0+61.0)-0.5)*1.3+(vnoise3(mk/95.0+19.0)-0.5)*0.45; D=normalize(D-up*dot(D,up)); D=D*cos(tw)+cross(up,D)*sin(tw);
+vec3 iceTiles(vec3 mk, float k, float lod){
   if(k<-2.5||k>1.5){ float bare=k<0.0?-k-3.0:k-2.0; vec3 q=vec3(0.0);
-    if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod,D)*(1.0-bare); if(bare>0.02)q+=iceLay(mk+900.0,3.0,30.0,lod,D)*bare; return q; }
+    if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod)*(1.0-bare); if(bare>0.02)q+=iceLay(mk+900.0,3.0,30.0,lod)*bare; return q; }
   float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
-  if(f<0.99)q+=iceLay(mk,1.0,38.0,lod,D)*(1.0-f); if(f>0.01)q+=iceLay(mk+500.0,0.0,70.0,lod,D)*f; return q;
+  if(f<0.99)q+=iceLay(mk,1.0,38.0,lod)*(1.0-f); if(f>0.01)q+=iceLay(mk+500.0,0.0,70.0,lod)*f; return q;
 }
 /* THE SEA'S FLOOR (3.42, README 5.38). uFlE and uFlN hold how today's floor
    slopes to the east and to the north (build/sea_floor.py, from GEBCO), read at
@@ -244,14 +216,11 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
 void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
   vec3 q=vec3(1.0);
-  if(b.a>1.5||b.a<-0.5){ vec3 mi=uHave>0.0?crustFine(vUv,uHave):c.xyz, Nc=vec3(0.0);
-    if(b.a<-2.5){ vec3 y1=crustAt(vUv+vec2(0.0,0.12)), y0=crustAt(vUv-vec2(0.0,0.12)); Nc=y1-y0; Nc=dot(Nc,Nc)>1e-6&&length(Nc)<uKm*60.0?normalize(Nc):vec3(0.0); }
-    q=iceTiles(mi,b.a,max(0.0,uLod+1.22),Nc); }
-  else if(b.a>0.5){ float dune=0.0; gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
+  if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
+  else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
     float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
       vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
-      q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); dune=w; }
-    if(uCl>0.0)q*=mix(vec3(1.0),closeTiles(c.xyz,b.rgb,a.x,a.y,dune,uClod),uCl); }
+      q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); } }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }

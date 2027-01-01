@@ -56,7 +56,6 @@ canvas{display:block}
 #about li b{color:var(--ink);font-weight:600}
 #about .note{margin-top:12px;font-size:10.5px;color:var(--dim2);border-top:1px solid var(--line);padding-top:10px}
 #title .sub{font-size:11px;color:var(--dim2);letter-spacing:.06em;margin-top:3px}
-#title .ver{font-size:9.5px;color:var(--dim2);letter-spacing:.06em;margin-top:2px;opacity:.8}
 #readout{pointer-events:auto;text-align:right;font-variant-numeric:tabular-nums;background:linear-gradient(to left,rgba(10,13,18,.55),rgba(10,13,18,0));padding:6px 4px 8px 40px;border-radius:10px}
 #age{font-size:30px;font-weight:300;letter-spacing:.01em;line-height:1}
 #eraName{font-size:13px;color:var(--accent);letter-spacing:.08em;text-transform:uppercase;margin-top:5px;font-weight:600}
@@ -465,7 +464,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
   #info{left:14px;right:auto;bottom:150px;width:calc(100vw - 28px);max-height:40vh}
   #age{font-size:24px}
   /* clear the drawer button, which was sitting on top of 'TEC' */
-  #title{padding-left:46px} #title h1{font-size:14px} #title .sub,#title .ver{display:none}
+  #title{padding-left:46px} #title h1{font-size:14px} #title .sub{display:none}
   /* the bottom bar is the one thing that must stay usable, so it wraps rather
      than pushing the camera cluster off the edge */
   #ctlrow{flex-wrap:wrap;gap:8px;row-gap:10px}
