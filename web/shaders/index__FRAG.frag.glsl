@@ -4261,7 +4261,7 @@ void main(){
          already asked which ground is low, so past ages only keep sand off the hill itself.) */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp)); sink=mix(sink,1.0-smoothstep(1700.0,2600.0,zp),rkOn*(1.0-ergNow));
       float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;
-      gErgD=desert*(1.0-smoothstep(0.22,0.50,rugS))*(1.0-0.85*rkM.x)*smoothstep(0.30,0.55,seamFbm(mdc,11.0,83.0)+1.2*erg)*(1.0-smoothstep(1500.0,2600.0,zp)); if(gCv>0.0)gErgD*=1.0-gCv*smoothstep(0.10,0.30,length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))));
+      gErgD=desert*(1.0-smoothstep(0.22,0.50,rugS))*(1.0-0.9*smoothstep(0.55,0.72,rkM.x+0.55*(fbm3(mdc*260.0+5.0)-0.5)+0.30*(vnoise3(mdc*1100.0)-0.5)))*smoothstep(0.30,0.55,seamFbm(mdc,11.0,83.0)+1.2*erg)*(1.0-smoothstep(1500.0,2600.0,zp)); if(gCv>0.0)gErgD*=1.0-gCv*smoothstep(0.10,0.30,length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))));
       gErgP=erg; erg=smoothstep(0.24,0.56,erg); veil=erg;
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
       /* The dunes (3.45). Until here they were lines drawn by formula along the wind, and close in a sand sea was brushed
