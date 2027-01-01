@@ -17,11 +17,15 @@ Paste this whole file as the first message of a new session.
   frame, the waterline, varied cards),
   §5.1b the future series (the plate engine, the future's names), §5.13 the rain anchor and the herringbone, §5.12 close zoom and colour, §5.10
   mountains (the erosion relief), §5.5 lakes, §5.6 the biota subsystem, §6 the gate and the build
-  commands, §7 traps (7.157-7.158 are 3.48's, 7.154-7.156 are 3.47's, 7.150-7.153 are 3.46's, 7.148-7.149 are 3.45.1's, 7.144-7.147 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
+  commands, §7 traps (7.159-7.161 are 3.49's, 7.157-7.158 are 3.48's, 7.154-7.156 are 3.47's, 7.150-7.153 are 3.46's, 7.148-7.149 are 3.45.1's, 7.144-7.147 are 3.45's, 7.140-7.143 are 3.44's, 7.137-7.139 are 3.43's, 7.136 is 3.42.2's, 7.133-7.135 are 3.42.1's, 7.130-7.132 are 3.42's, 7.128-7.129 are 3.41.1's, 7.125-7.127 are 3.41's, 7.121-7.124 are 3.40's, 7.118-7.120 are 3.39's, 7.115-7.117 are 3.38's, 7.114 is 3.37's, 7.111-7.113 are 3.36's, 7.109-7.110 are 3.35's, 7.108 is 3.34's, 7.106–7.107 are 3.33's, 7.105 is 3.32.1's, 7.104 is 3.32's; 7.102–7.103, 7.101, 7.99–7.100, 7.94–7.98, 7.92–7.93, 7.88–7.91, 7.83–7.87, 7.81–7.82, 7.73–7.80, 7.66–7.72, 7.57–7.65, 7.48–7.56 and 7.43–7.47 the rounds before), §9
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: faults and memory (3.48, 2027-01-01)
+## The latest round: no more waiting for the card (3.49, 2027-01-01)
+
+README §5.46, traps 7.159-7.161. Second release of the speed plan, and the fix for browsers without WebAssembly (the M5 Max): `web/carvegpu.js` cuts the valleys as WebGPU compute. Any change of `carve.c` has to be made in `carve.js` and `carvegpu.js` too; `build/carve_test.js` and `build/carvegpu_test.js` compare them. Still open: at 10 Myr/s close in the ground comes 5 to 12 Myr late. An age needs 300 to 480 tiles and about 3 s and is begun 2 s ahead; the cap of four tiles a frame holds in 80% of the frames (16 a frame brings it to 3 Myr late, at 41 frames a second in place of 48). 3.50, a clean zoom, is built on branch work and being measured.
+
+## The round before: faults and memory (3.48, 2027-01-01)
 
 README §5.45, traps 7.157-7.158. First of the four releases of the speed plan (https://claude.ai/artifact/N4FiPBB99kxuyzcqsXXLSt): 3.49 no more waiting for the card, 3.50 a clean zoom, 3.51 sharper whole-globe pictures from a second repository. `app.js` and `loader.js` only.
 
