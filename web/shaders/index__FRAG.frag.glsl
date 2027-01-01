@@ -2383,13 +2383,18 @@ void main(){
     gMatOff=(dirFromUv(wA(uv))-dirFromUv(uv))*uMatOffK;
     // the seam: distance read smoothly from four nearest cells, the far slot from this one
     vec2 sp=vec2(fract(wA(uv).x)*1024.0,wA(uv).y*512.0)-0.5, sf=fract(sp), sk=floor(sp)+0.5;
-    float sDst=mix(mix(texture2D(plateA,sk/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,0.0))/vec2(1024.0,512.0)).b, sf.x),
-                 mix(texture2D(plateA,(sk+vec2(0.0,1.0))/vec2(1024.0,512.0)).b, texture2D(plateA,(sk+vec2(1.0,1.0))/vec2(1024.0,512.0)).b, sf.x), sf.y);
-    gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
+    vec2 pz=vec2(1024.0,512.0); vec4 p0=texture2D(plateA,sk/pz), p1=texture2D(plateA,(sk+vec2(1.0,0.0))/pz), p2=texture2D(plateA,(sk+vec2(0.0,1.0))/pz), p3=texture2D(plateA,(sk+vec2(1.0,1.0))/pz);
+    float sDst=mix(mix(p0.b,p1.b,sf.x),mix(p2.b,p3.b,sf.x),sf.y); gMatW=0.5*(1.0-smoothstep(0.02,0.80,sDst));
+    /* THE EDGE OF THE PLATES (3.46). Crust that belongs to no plate any more (slot 47) has no seam in the map, and its border ran as a
+       staircase of 39 km steps. How far each place is over to the other side is read from the four nearest cells. */
+    int sE=-1; { vec4 pr=floor(vec4(p0.r,p1.r,p2.r,p3.r)*255.0+0.5), pwt=vec4((1.0-sf.x)*(1.0-sf.y),sf.x*(1.0-sf.y),(1.0-sf.x)*sf.y,sf.x*sf.y), pd=step(0.5,abs(pr-float(slot)))*pwt; float over=dot(pd,vec4(1.0));
+      if(over>0.01&&(slot==47||max(max(pr.x*step(1e-4,pd.x),pr.y*step(1e-4,pd.y)),max(pr.z*step(1e-4,pd.z),pr.w*step(1e-4,pd.w)))>46.5)){ float wE=smoothstep(0.05,0.95,over); if(wE>gMatW){ gMatW=wE;
+        float best=max(max(pd.x,pd.y),max(pd.z,pd.w)); sE=int((pd.x>=best?pr.x:pd.y>=best?pr.y:pd.z>=best?pr.z:pr.w)+0.5); } } }
     if(gMatW>0.004){
       /* which plate lies across the seam changes along a raster line where three meet: that choice is read a little way off, a different way at each place (3.45) */
       vec3 sj=dirFromUv(uv); vec4 pj=texture2D(plateA,wA(uv)+(vec2(vnoise3(sj*120.0+2.0),vnoise3(sj*120.0+32.0))-0.5)*vec2(0.011,0.022)+(vec2(vnoise3(sj*420.0+2.0),vnoise3(sj*420.0+32.0))-0.5)*vec2(0.004,0.008));
       int s2=int(pj.r*255.0+0.5)==slot ? int(pj.g*255.0+0.5) : int(texture2D(plateA,wA(uv)).g*255.0+0.5);
+      if(sE>=0)s2=sE;
       vec4 q2=uPlateQ[clamp(s2,0,47)];
       vec3 a2=normalize(q2.xyz+vec3(0.0,0.0,1e-9)), d2=normalize(dirFromUv(uv)+gMatOff);
       gM2=d2*cos(q2.w)+cross(a2,d2)*sin(q2.w)+a2*(dot(a2,d2)*(1.0-cos(q2.w)));
@@ -6872,6 +6877,14 @@ void main(){
       vec2 hw=0.065*exp2(1.50*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
       float px=max(gPxKm,0.02), thin=(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd);   // it ends in its estuary, not across it
       vec2 dd=vec2(ra.x,rb.x), kf=vec2(1.0-mixf,mixf);
+      /* Close to, a river is no ribbon (3.46): it swells and narrows from reach to reach, its banks are ragged, and a great
+         one runs round wooded islands. */
+      float rvC=1.0-smoothstep(0.35,1.1,px), rvI=0.0;
+      if(rvC>0.0){
+        float r1=vnoise3(rm*640.0+91.0)-0.5, r2=vnoise3(rm*2300.0+67.0)-0.5, r3=vnoise3(rm*7100.0+29.0)-0.5;
+        dd=max(vec2(0.0),dd+rvC*hw*(1.15*r1+0.75*r2+0.40*r3));
+        vec2 rq=dd/max(hw,vec2(0.05)); rvI=rvC*dot(smoothstep(vec2(1.5),vec2(2.5),vec2(ra.y,rb.y))*(1.0-smoothstep(vec2(0.62),vec2(0.86),rq)),kf)*smoothstep(0.575,0.625,vnoise3(rm*1500.0+13.0)+0.16*r3+0.10*r2);
+      }
       vec2 fill=min(vec2(1.0), hw/px*mix(2.4,9.0,smoothstep(0.4,6.0,px)));
       float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
       float frag=vnoise3(rm*420.0+9.0);
@@ -6891,7 +6904,7 @@ void main(){
       sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
       col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
       vec2 bw_=0.05+0.45*hw; float bankK=dot(clamp((hw+bw_-dd)/max(0.1,px)+0.5,vec2(0.0),vec2(1.0))*min(vec2(1.0),2.0*bw_/px),kf)*(1.0-smoothstep(0.8,2.4,px));
-      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0))));
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0)))*mix(1.0,mix(0.9,0.38,uVeg*(1.0-dryR)),rvC));      // under a forest the bars are few
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
          river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
@@ -6902,7 +6915,8 @@ void main(){
       float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
       float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
-      col=mix(col, wat, clamp(water,0.0,1.0)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
+      wat*=1.0+rvC*0.16*(vnoise3(rm*3100.0+53.0)-0.5);
+      col=mix(col, wat, clamp(water,0.0,1.0)*(1.0-0.92*rvI)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
     }
   }
 
