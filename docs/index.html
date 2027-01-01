@@ -3374,7 +3374,7 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      abyss with distance from the break -- most of the way by ~25 km. */
   float zc=z;
   if(gShelfE>=0.0 && gShelfK<0.0){
-    float away=smoothstep(2.0,26.0,-gShelfK)*mix(smoothstep(40.0,110.0,gWide),1.0,0.75*uEpoch.z);
+    float away=smoothstep(2.0,26.0,-gShelfK)*smoothstep(40.0,110.0,gWide);
     zc=mix(z, min(z,-3200.0), 0.85*away*smoothstep(-150.0,-900.0,z));
   }
   float t=clamp((zc + 5500.0)/4500.0, 0.0, 1.0);
@@ -3804,8 +3804,6 @@ vec2 lakeWarp(vec3 sdir){
     vec2 lw = (vec2(fbm3(sdir*90.0)-0.5,      fbm3(sdir*90.0+37.0)-0.5)*4.0
              + vec2(fbm3(sdir*220.0+7.0)-0.5, fbm3(sdir*220.0+61.0)-0.5)*2.1*lro
              + vec2(fbm3(sdir*540.0+13.0)-0.5,fbm3(sdir*540.0+83.0)-0.5)*0.95*lro) * uTexel*lrs;
-    /* bays and points of 1 to 4 km: from close to, a small lake was a smooth egg (3.46) */
-    lw+=(vec2(vnoise3(sdir*1500.0+21.0),vnoise3(sdir*1500.0+55.0))-0.5)*uTexel*0.50 + (vec2(vnoise3(sdir*4100.0+9.0),vnoise3(sdir*4100.0+71.0))-0.5)*uTexel*0.22;
     return lw;
 }
 float lakeField(vec2 uv, vec2 lw, float laN, out vec4 wtA, out vec4 wtB){
@@ -3827,17 +3825,16 @@ float lakeField(vec2 uv, vec2 lw, float laN, out vec4 wtA, out vec4 wtB){
 vec3 gSmL=vec3(0.0);
 float smallLakes(vec3 m, float T, float Rf, float zp){
   float hum=Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)), cold=smoothstep(9.0,-1.0,T)*smoothstep(-16.0,-9.0,T), dry=1.0-smoothstep(0.20,0.50,hum), flat_=1.0-smoothstep(0.05,0.16,gRugG);
-  float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0)), nowS=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);      // today's warm plains have the lakes they have on the map, and no craters that are not there (3.46)
-  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold)*(1.0-0.85*nowS))+(1.0-flat_)*cold*0.30;
+  float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0));
+  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold))+(1.0-flat_)*cold*0.30;
   if(dens<0.02||gErgP>0.04)return 0.0;
   const float C=26.0; vec3 p=m*6371.0/C, b=floor(p-0.5); float best=0.0;
   vec3 wv=(vec3(vnoise3(m*1300.0+3.0),vnoise3(m*1300.0+33.0),vnoise3(m*1300.0+63.0))-0.5)*3.4+(vec3(vnoise3(m*4100.0+3.0),vnoise3(m*4100.0+33.0),vnoise3(m*4100.0+63.0))-0.5)*1.1;
-  vec3 wv2=(vec3(vnoise3(m*620.0+11.0),vnoise3(m*620.0+41.0),vnoise3(m*620.0+71.0))-0.5)*8.5;      // arms and bays, for the larger ones: with the fine bends alone they were smooth eggs (3.46)
   for(int i=0;i<8;i++){
     vec3 id=b+vec3(mod(float(i),2.0),mod(floor(float(i)/2.0),2.0),floor(float(i)/4.0)), r=vec3(hash3(id+3.3),hash3(id+23.1),hash3(id+51.7));
     if(hash3(id+77.7)>dens)continue; vec3 c=(id+0.25+0.5*r)*C; float rc=length(c); if(abs(rc-6371.0)>0.62*C)continue; c*=6371.0/rc;
-    float h=hash3(id+101.3), crater=step(0.94+0.1*nowS,hash3(id+131.9))*step(cold,0.5), rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_)); if(rad<0.45*gPxKm)continue;
-    vec3 up=m, ax=normalize(cross(up,r-0.5)+1e-5), d=m*6371.0-c+(wv*min(1.35,rad/2.2)+wv2*smoothstep(1.8,4.5,rad))*(1.0-crater); d-=up*dot(d,up); float al=dot(d,ax), st=mix(1.0+1.8*hash3(id+151.1),1.0,crater); d-=ax*al*(1.0-1.0/st);
+    float h=hash3(id+101.3), crater=step(0.94,hash3(id+131.9))*step(cold,0.5), rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_)); if(rad<0.45*gPxKm)continue;
+    vec3 up=m, ax=normalize(cross(up,r-0.5)+1e-5), d=m*6371.0-c+wv*(1.0-crater)*min(1.0,rad/2.2); d-=up*dot(d,up); float al=dot(d,ax), st=mix(1.0+1.8*hash3(id+151.1),1.0,crater); d-=ax*al*(1.0-1.0/st);
     float q=(rad-length(d))*mix(5.0,14.0,max(crater,h))+7.0; if(q>best){best=q; if(q>4.0)gSmL=vec3(1.0,hash3(id+171.0),hash3(id+191.0));}
   }
   if(gCv>0.05) best-=clamp(cvS(gCv2.g,500.0)*0.10,-2.0,9.0)*step(0.1,best);       // it lies in the hollows
@@ -4646,18 +4643,18 @@ void main(){
          nothing submarine is in reach the smoothed depth stands in, so the
          estimate degrades to "this pixel's own neighbourhood" rather than to
          "sea level". */
-      /* On a reconstructed floor a tap fades out over its last 420 m (3.46): dropped at the waterline, each of the eight printed the
-         coast once more 30 to 60 km out to sea, as the straight edge of a pale patch. */
-      float bwd=mix(0.5,420.0,uEpoch.z);
-      float m1=1.0-smoothstep(wl-bwd,wl,r1), m2=1.0-smoothstep(wl-bwd,wl,r2), m3=1.0-smoothstep(wl-bwd,wl,r3), m4=1.0-smoothstep(wl-bwd,wl,r4);
-      float m5=1.0-smoothstep(wl-bwd,wl,r5), m6=1.0-smoothstep(wl-bwd,wl,r6), m7=1.0-smoothstep(wl-bwd,wl,r7), m8=1.0-smoothstep(wl-bwd,wl,r8);
+      float m1=step(r1,wl), m2=step(r2,wl), m3=step(r3,wl), m4=step(r4,wl);
+      float m5=step(r5,wl), m6=step(r6,wl), m7=step(r7,wl), m8=step(r8,wl);
       float msum=m1+m2+m3+m4+m5+m6+m7+m8;
       float zref=(gZSm>-9000.0)?gZSm:z;
-      float mAll=(t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8+zref*0.02)/(msum+0.02);
+      float mAll=msum>0.5 ? (t1*m1+t2*m2+t3*m3+t4*m4+t5*m5+t6*m6+t7*m7+t8*m8)/msum
+                          : zref;
       float q1=rwt(t1,mAll)*m1,q2=rwt(t2,mAll)*m2,q3=rwt(t3,mAll)*m3,q4=rwt(t4,mAll)*m4;
       float q5=rwt(t5,mAll)*m5,q6=rwt(t6,mAll)*m6,q7=rwt(t7,mAll)*m7,q8=rwt(t8,mAll)*m8;
       float qsum=q1+q2+q3+q4+q5+q6+q7+q8;
-      float regional=(t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8+zref*0.01)/(qsum+0.01);
+      float regional=qsum>1e-4
+        ? (t1*q1+t2*q2+t3*q3+t4*q4+t5*q5+t6*q6+t7*q7+t8*q8)/qsum
+        : zref;
       prom = z - regional;
       shelfHi = regional + 900.0;
       /* The wide gradient stays on the two CARDINAL pairs: a central difference
@@ -9605,7 +9602,7 @@ vec4 storms(vec3 p,float px,float t){
     if(loose>0.01){
       float lc=mod(id,3.0), cl=lc<0.5?1.0:lc<1.5?9.0:12.0, an=id*2.1+0.6*B.z, c=cos(an), s=sin(an); vec2 g=vec2(c*d.x+s*d.y,-s*d.x+c*d.y)*0.92; if(hs*uStormP[int(cl+0.5)].y<0.0)g.x=-g.x;
       float h=worn(textureLod(uStorms,(vec2(mod(cl,4.0),3.0-floor(cl*0.25+0.001))+0.5+0.5*clamp(g,-0.985,0.985))*0.25,max(0.0,log2(px/E*256.0))).r,q+0.13), g0=0.16+(1.0-loose)*0.80+0.9*smoothstep(0.22,0.90,r+0.9*(fray-0.5));
-      h*=smoothstep(g0-0.24,g0+0.32,h+0.40*(fray-0.5)); den=1.0-(1.0-den)*(1.0-h);
+      h*=smoothstep(g0-0.16,g0+0.20,h+0.40*(fray-0.5)); den=1.0-(1.0-den)*(1.0-h);
     }
     o.x=1.0-(1.0-o.x)*(1.0-den); o.y=max(o.y,tx.y*smoothstep(0.0,0.25,den)*mix(0.5,1.0,str));
     o.z=max(o.z,smoothstep(0.30,0.80,str)*(1.0-smoothstep(0.30,0.88,r+0.5*(fray-0.5))));
@@ -9959,7 +9956,7 @@ vec3 iceTiles(vec3 mk, float k, float lod, vec3 Nc){
     if(bare<0.98)q+=iceLay(mk,2.0,64.0,lod,D)*(1.0-bare); if(bare>0.02){
       /* and the lines of its flow run on for tens of km, past every piece: noise drawn out along the way it creeps */
       float px=0.286*exp2(lod), s1=0.0, s2=0.0, s3=0.0; for(int i=-6;i<=6;i++){ float j=float(i), w6=0.5+0.5*cos(j*0.4488); s1+=w6*(vnoise3((mk+D*j*0.62)/0.9+11.0)-0.5); s2+=w6*(vnoise3((mk+D*j*1.8)/2.6+37.0)-0.5); s3+=w6*(vnoise3((mk+D*j*5.2)/7.5+71.0)-0.5); }
-      float fl=clamp((s1*(1.0-smoothstep(0.25,0.6,px))+s2*(1.0-smoothstep(0.7,1.8,px))+0.9*s3*(1.0-smoothstep(2.0,5.0,px)))*0.15,-1.0,1.0)*mix(0.35,1.0,smoothstep(0.35,0.65,vnoise3(mk/60.0+5.0)));
+      float fl=clamp((s1*(1.0-smoothstep(0.25,0.6,px))+s2*(1.0-smoothstep(0.7,1.8,px))+0.9*s3*(1.0-smoothstep(2.0,5.0,px)))*0.26,-1.0,1.0)*mix(0.35,1.0,smoothstep(0.35,0.65,vnoise3(mk/60.0+5.0)));
       vec3 pc=mix(vec3(0.895),iceLay(mk+900.0,3.0,30.0,lod+0.7,D),0.42); q+=pc*(1.0+fl*vec3(0.115,0.085,0.062))*bare; }
     return q; }
   float c=clamp(-k-1.0,0.0,1.0), f=smoothstep(0.50,0.75,c+(vnoise3(mk/26.0+7.0)-0.5)*0.5+(vnoise3(mk/8.0+2.0)-0.5)*0.25); vec3 q=vec3(0.0);
@@ -11919,7 +11916,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0524';
+const DATA_V='20270101-0442';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12569,14 +12566,12 @@ function _stormSea(la,lo){      // how much of the ground under it is deep water
   for(const [x,y] of [[0,0],[2.2,0],[-2.2,0],[0,2.2],[0,-2.2]]){ const X=lo/D2R+x/Math.max(0.3,Math.cos(la)), Y=la/D2R+y, h=elevAtLL(a,X,Y)*(1-f.t)+elevAtLL(b,X,Y)*f.t; s+=1-Math.min(1,Math.max(0,(h+2500)/2800)); }
   return s/5;
 }
-function stormStep(cu){
-  /* by the weather's own clock: at rest the globe draws every few frames only, and storms timed by the frame ran at a third of the clouds' pace */
-  const wt=cu.uWeatherTime.value, ms=1000*Math.max(stormStep.on?0:0.016,wt-(stormStep.wt??wt)); stormStep.wt=wt;
+function stormStep(cu,ms){
   if(!_stormTex)return; const lerp=(a,b,x)=>a+(b-a)*x, st=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x);}, n=cu.uStormN.value.x;
   const T=cu.uTemp.value, hot=Math.min(1,Math.max(0,(T+0.55)/1.4)), icy=Math.min(1,Math.max(0,(-0.55-T)/0.4)), snow=cu.uSnowball.value, age=state.age;
-  const moved=Math.abs(age-(stormStep.age??age)); stormStep.age=age; const dt=Math.min(0.25,ms/1000), life=dt+Math.min(moved*0.8,dt*0.6);      // a running timeline hurries them along, a leap does not
+  const moved=Math.abs(age-(stormStep.age??age)); stormStep.age=age; const dt=Math.min(0.1,ms/1000), life=dt+Math.min(moved*0.8,dt*0.6);      // a running timeline hurries them along, a leap does not
   if(!(dt>0))return; const may=lerp(0.50,0.85,hot)*(1-0.7*icy)*(1-st(0.15,0.75,snow)), spin=Math.sqrt(Math.min(1.06,Math.max(0.78,1-0.208*age/1000)));
-  const first=!stormStep.on, hurry=(stormStep.rush=Math.max(0,Math.min(4,stormStep.rush||0)+(moved>1.5?1.2:0)-dt))>0?2.4:1;
+  const first=!stormStep.on, hurry=(stormStep.rush=Math.max(0,(stormStep.rush||0)+(moved>1.5?1.2:0)-dt))>0?2.4:1;
   /* a birth: one try a place every second or two, all of them at the start, part of the way through their lives */
   for(let k=0;k<6;k++){ let s=STORMS[k]; if(s&&!s.dead)continue; if(!first&&s&&(s.wait-=life)>0)continue;
     const miss=()=>{ STORMS[k]={dead:true,wait:3+9*_srand()}; }; if(_srand()>may||k>=6*may+0.5){miss();continue;}
@@ -12766,7 +12761,7 @@ function initGL(){
       uCloudDetail:{value:_cloudNeutral}, uCloudDetailBlend:{value:0}, uCloudFine:{value:+(_sq.get('cfine')??1)},
       uStorms:{value:_cloudNeutral}, uStormN:{value:new THREE.Vector2(0,0)},
       uStormP:{value:Array.from({length:16},()=>new THREE.Vector4(0.12,1,0,0))},
-      uStA:{value:six()}, uStB:{value:Array.from({length:6},()=>new THREE.Vector4())}, uStC:{value:six()},      // the storms now alive (stormStep)
+      uStA:{value:six()}, uStB:{value:six()}, uStC:{value:six()},      // the storms now alive (stormStep)
       uCloud:{value:0}, uShadow:{value:0}, uCloudMap:{value:0},
       // the weather (3.17): wind speed (0 = the 3.16 rigid drift), renewal cycle s, orographic cloud, stratocumulus
       uWind:{value:new THREE.Vector4(+(_sq.get('wind')??1),+(_sq.get('wcyc')??60),+(_sq.get('orog')??1),+(_sq.get('scu')??1))}},
@@ -15796,7 +15791,7 @@ function _pyrRead(t){
 function _pyrHarvest(rawMs){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
   const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:state.playing?rawMs<19?5:3:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
-  for(let took=0;_pyr.reads.length&&performance.now()-t0<most&&!(_pace.n&&took>=1+_pace.n);took++){
+  while(_pyr.reads.length&&performance.now()-t0<most){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
     const g=q.g; if(live&&!g.got){ g.got=_stage.pop()||new Float32Array(READ_N*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,g.got,0,g.n*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
@@ -16056,15 +16051,9 @@ function _pyrRaise(A,now){
   for(const t of A.tiles.values())if(t.img&&!(t.a>0)&&(up||t.L<=lv))t.born=now; A.lvS=lv; A.up=up; _pyr.dirty=true;
 }
 /* How many pixels a frame may draw. About 15 ms of the card on the Mac: a bigger burst in one frame is a hitch, and _pyrBehind() keeps it fed. */
-const _pace={ms:20,n:0};
 function _pyrPace(rawMs){
   const still=!state.playing&&performance.now()-(loop._sigAt||0)>250, m=_bigGpu?still?MACHINE.top?1.5e6:1e6:state.playing?6e5:4e5:1.5e5;      // nothing moves but the weather: a frame may take longer, and the ground is there sooner (3.41)
   if(rawMs>(still?55:30))_pyr.px=_pyr.px*0.75; else if(rawMs<(still?36:20))_pyr.px=_pyr.px*1.12; _pyr.px=Math.max(m,Math.min(still&&MACHINE.top?2.2e6:1.6e6,_pyr.px));
-  /* In playback there is a date: the ground has to be whole by the time the clock is at its age. So much a frame as that takes and a quarter more, and
-     never more than four tiles' worth while older ground stands under it; done as fast as the card could, it was ready ten million years early and every
-     fifth frame took twice as long (3.46). */
-  const R=_pyr.ref; if(state.playing&&R&&R.k>=0&&R.cover){ const one=TectonicCarve.N*TectonicCarve.N*1.3, due=R.first?3:Math.max(0.4,(DATA.timeline[R.k].age-state.age)*(state.dir<0?-1:1)/state.speed+0.3);
-    _pace.ms+=(Math.min(60,Math.max(8,rawMs))-_pace.ms)*0.05; _pace.n=Math.max(1.3,Math.min(4,1.25*_pyr.left*_pace.ms/1000/due)); _pyr.px=Math.min(_pyr.px,one*_pace.n); } else _pace.n=0;
 }
 /* Go down the list as far as this frame allows. Returns how many are still to come; _pyr.left counts those the view needs. */
 function _pyrWork(want,now){
@@ -16540,9 +16529,9 @@ function pumpRoll(rawMs){
     R.bare=bare.length; R.want=bare.concat(rest,_pyrSpare(w,L,Math.max(0,cap-need.length)));
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
-  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
+  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); _mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
   if(!R.up){ R.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
-  if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,Math.min((now-R.born)/1000,1.4*_pyr.need/Math.max(40,_mo.rate||100))+1.6));      /* the time it would have taken in haste */ _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
+  if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,(now-R.born)/1000+1.6)); _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
 /* Two lists: the tiles whose place no older ground shows, and those it does. The older ground is looked up where this
    crust lay at its age, by the plate under the middle of the view; the answer is kept with the tile (3.41). */
@@ -17013,7 +17002,7 @@ function loop(now,force){
   const cloudHold=!_cloudTex&&_cloudPending&&!_cloudRetryAt&&!(loop._cloudFade>0);
   if(_cloudTex)cu.uCloudDetailBlend.value=!(loop._cloudFade>0)?1:Math.min(1,cu.uCloudDetailBlend.value+Math.min(rawMs,100)/1400);
   loop._cloudFade=cloudHold?0:cf0<cloudGoal?Math.min(cloudGoal,cf0+cfd/1400):Math.max(cloudGoal,cf0-cfd/900);
-  cu.uEra.value=state.age; if(weatherMoving||!stormStep.on)stormStep(cu);
+  cu.uEra.value=state.age; if(weatherMoving||!stormStep.on)stormStep(cu,rawMs);
   cu.uRainReady.value=(_bound.eA>=0&&_bound.rA===_bound.eA&&_bound.rB===_bound.eB)?1:0;
   if(cloudsMay&&loop._cloudFade>0.001)skyStep(cu);
   const cloudsOn=cloudsMay&&loop._cloudFade>0.001;
