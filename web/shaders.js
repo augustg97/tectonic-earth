@@ -9024,9 +9024,9 @@ float vDec(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
    point every 40 km: where a plate was being crushed the verdict changed inside every cell of it, and the land came apart in a
    grid of dots while time ran. The corners of the tile's mesh judge it now, over 110 km, and it runs smoothly between them. */
 float keptAt(vec3 x){
-  vec2 un=mvUv(x), of=vec2(0.0); if(uWarp>0.5&&uPair>0.004) of=mvOff(un,mvWay(dispA,un).xy*uPair);
   vec3 E=mvE(x)*0.009, N=mvN(x)*0.009, a[4];
-  for(int i=0;i<4;i++){ vec4 r=mvRead(trc,mvUv(normalize(x+(i<2?E:N)*((i&1)==0?1.0:-1.0)))+of); a[i]=normalize(r.xyz+vec3(0.0,1e-9,0.0)); }
+  /* each of the four goes its own way back to the keyframe: with the middle's way for all, the crushing of the whole interval counted from its first moment, and the land went soft in one frame as time crossed a keyframe (3.45.1) */
+  for(int i=0;i<4;i++){ vec2 un=mvUv(normalize(x+(i<2?E:N)*((i&1)==0?1.0:-1.0))); if(uWarp>0.5&&uPair>0.004) un+=mvOff(un,mvWay(dispA,un).xy*uPair); vec4 r=mvRead(trc,un); a[i]=normalize(r.xyz+vec3(0.0,1e-9,0.0)); }
   vec3 e=(a[0]-a[1])/0.018, n=(a[2]-a[3])/0.018; float a1=dot(e,e), a2=dot(e,n), a3=dot(n,n), dt=sqrt(max(a1*a3-a2*a2,0.0));
   return (1.0-smoothstep(1.10,1.55,(a1+a3)/max(2.0*dt,1e-6)))*(1.0-smoothstep(1.6,2.6,max(dt,1.0/max(dt,1e-3))));
 }
