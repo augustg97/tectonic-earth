@@ -8,6 +8,7 @@ uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag, uLoose; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
+varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine;      // the way back, from the mesh's corners (index__TVERT)
 /*@motion*/
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 /* Ground that has been drawn out or sheared since its picture was taken would show it as combed streaks: how far the
@@ -23,12 +24,17 @@ void main(){
   if(uLoose>0.5&&vKp>0.999) discard;                // other ground lies over this place at full strength: this one, or the older
   vec2 q=vQ, ru=vRect.xy+q*vRect.zw; float w=uW, here=-1.0, ok=1.0;
   if(uMov>0.5){
-    vec3 x=normalize(vP); vec2 un=mvUv(x), ua=un, ub=un; float gm=mixf;
-    if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
-    vec4 at=mvRead(trc,ua); vec3 ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); w*=(uLoose>0.5?vLo:vKp)*kept(ap,x);
-    ru=mvUv(ap); float du=ru.x-vRect.x-0.5*vRect.z; du-=floor(du+0.5); q=vec2(du/vRect.z+0.5,(ru.y-vRect.y)/vRect.w);
-    ok=step(0.5,at.w)*step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
-    if(uStrict>0.0){ float h=shoreMix(decElev(texture2D(elevA,ua).r),decElev(texture2D(elevB,ub).r),gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
+    w*=uLoose>0.5?vLo:vKp; if(w<0.002) discard;
+    vec3 x=normalize(vP), ap; vec2 un, ua, ub; float gm=mixf;
+    if(vFine>0.9999){ un=vUn; ua=un+vOf.xy; ub=un+vOf.zw; gm=vGm; ap=normalize(vAp); q=vQb; ru=vRect.xy+q*vRect.zw; }
+    else{
+      un=mvUv(x); ua=un; ub=un;
+      if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
+      vec4 at=mvRead(trc,ua); ap=normalize(at.xyz+vec3(0.0,1e-9,0.0)); ok=step(0.5,at.w);
+      ru=mvUv(ap); float du=ru.x-vRect.x-0.5*vRect.z; du-=floor(du+0.5); q=vec2(du/vRect.z+0.5,(ru.y-vRect.y)/vRect.w);
+    }
+    w*=kept(ap,x); ok*=step(0.0,min(q.x,q.y))*step(max(q.x,q.y),1.0);
+    if(uStrict>0.0){ float ea=decElev(texture2D(elevA,ua).r), eb=decElev(texture2D(elevB,ub).r), h=ea*eb>=0.0?mix(ea,eb,gm):shoreMix(ea,eb,gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
   }
   vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
   if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
