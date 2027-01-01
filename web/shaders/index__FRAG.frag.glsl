@@ -1333,7 +1333,7 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
       vec3 pj=pi+0.9*vec3(vnoise3(pi*1.9+3.0),vnoise3(pi*1.9+23.0),vnoise3(pi*1.9+43.0));          // bent, or each would be an egg
       e=max(e,(vnoise3(pj)-mix(0.64,0.83,far)-0.22*(1.0-arch))*Li*1.25); pi=TR*pi*2.2+5.1; Li/=2.2;
     }
-    s=max(s,e);
+    s=max(s,mix(s,e,smoothstep(-6.0,-1.5,e)));      // only where there is an islet: the distance to the coast stays what it was between them
   }
   return s-sd;
 }
@@ -6547,7 +6547,7 @@ void main(){
     }
     // the last number: how likely sand is and how much this is desert, in whole steps, and the line of the dunes as the crust sees it, in the fraction
     vec3 mQ=matDir(sdir); float wLt=-asin(clamp(sdir.y,-1.0,1.0)), wa=radians(45.0)*clamp(wLt/radians(9.0),-1.0,1.0)+(vnoise3(mQ*5.0+31.0)-0.5)*0.7, sandK=0.0;
-    { vec3 wT=matRot(normalize(Eax*cos(wa)+Nax*sin(wa))), eQ=normalize(cross(mQ,vec3(0.13,0.97,0.21))), nQ=cross(mQ,eQ); float bQ=1.0-smoothstep(0.14,0.40,hG*uVeg); sandK=floor(clamp(gErgP*bQ,0.0,1.0)*100.0)+128.0*floor(clamp(gErgD*bQ,0.0,1.0)*15.0)+min(fract(atan(dot(wT,nQ),dot(wT,eQ))/PI+2.0),0.999); }
+    { vec3 wT=matRot(normalize(Eax*cos(wa)+Nax*sin(wa))), eQ=normalize(cross(mQ,vec3(0.13,0.97,0.21))), nQ=cross(mQ,eQ); float bQ=1.0-smoothstep(0.14,0.40,hG*uVeg); sandK=floor(clamp(gErgP*bQ,0.0,1.0)*100.0)+128.0*floor(clamp(gErgD*bQ,0.0,1.0)*15.0)+min(fract(atan(dot(wT,nQ),dot(wT,eQ))/(2.0*PI)+2.0),0.999); }
     gl_FragColor=uCarveIn<3.5 ? vec4(T,hG,gErg,rugC) : uCarveIn<4.5 ? vec4(cG,abs(gIceK)>0.5?gIceK:z<wl?0.0:1.0) : vec4(mQ*6371.0,sandK); return;
   }
   if(z>=wl && uSchem<0.5 && uGround.x>0.5){

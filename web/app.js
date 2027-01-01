@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0130';
+const DATA_V='20270101-0132';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -3729,10 +3729,10 @@ function _bakeStrips(){
 let _joinMat=null;
 async function sheetFromGround(i){
   if(_pyr.warm===undefined)pyrWarm(); if(!_sheetKindsResident(i))return {pending:true}; if(!_pyr.warm||_groundTex===null||_floorTex===null||!_iceTex||!_sandTex)return {pending:true,warm:_pyr.warm,ground:!!_groundTex,floor:!!_floorTex,ice:!!_iceTex,sand:!!_sandTex};
-  if(!_stack&&!_stackInit())return {error:'no stack'}; const T=TectonicCarve, age=DATA.timeline[i].age, old=SHEETS.get(i); if(old&&!old.rt)_sheetDrop(i); const s=SHEETS.get(i)||_sheetSlot(i,[i]); if(!s)return {error:'no slot'};
+  if(!_stack&&!_stackInit())return {error:'no stack'}; if(_stack.cap<pyrLattice(1).length)return {error:'the stack holds '+_stack.cap+' tiles and a planet is '+pyrLattice(1).length}; const T=TectonicCarve, age=DATA.timeline[i].age, old=SHEETS.get(i); if(old&&!old.rt)_sheetDrop(i); const s=SHEETS.get(i)||_sheetSlot(i,[i]); if(!s)return {error:'no slot'};
   _pyr.sheet=true; _refOld(); for(const r of _refs)_refFree(r); _refs.length=0; const R=_refNew({k:i,age,key:'sheet'+i}), want=pyrLattice(1).slice(), st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of want)t.nd=st; _pyr.want=want;
   const t0=performance.now(); for(;;){
-    bindStill(i); _finePump(); _pyrHarvest(16); _pyr.px=2.2e6; _pyr.mark=_pyr.clock+1; _pyrWork(want,performance.now()); await new Promise(r=>setTimeout(r,0));
+    bindStill(i); _finePump(); _pyrHarvest(16); _pyr.px=2.2e6; _pyr.finer=true; _pyr.mark=_pyr.clock+1; _pyrWork(want,performance.now()); await new Promise(r=>setTimeout(r,0));
     if(!want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img||t.plain;}))break; if(performance.now()-t0>18e5){_pyr.sheet=false;return {error:'ground never finished',left:_pyr.left};} }
   if(!_joinMat)_joinMat=new THREE.ShaderMaterial({glslVersion:THREE.GLSL3,depthTest:false,depthWrite:false,uniforms:{tiles:{value:null},r:{value:new THREE.Vector4()},q:{value:new THREE.Vector4()},d:{value:new THREE.Vector2()}},
     vertexShader:'uniform vec4 r;out vec2 v;void main(){v=uv;gl_Position=vec4((r.xy+uv*r.zw)*2.0-1.0,0.0,1.0);}',
@@ -4383,10 +4383,11 @@ function _pyrAhead(v,now){
   _ah.box={x0:v.x0*q+sx,x1:v.x1*q+sx,y0:v.y0*q+sy,y1:v.y1*q+sy}; return _ah;
 }
 function _pyrSpare(v,L,room){
-  const out=[], add=(l,g,n)=>{ if(l>=1&&l<=PYR_TOP&&out.length<room)for(const t of pyrIn(l,v,v,g).slice(0,n||9999))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
-  const round=l=>{ if(out.length>=room)return; const C=v.C; for(const t of pyrLattice(l).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
+  const out=[], add=(l,g,n)=>{ if(l>=1&&l<=PYR_TOP&&out.length<room)for(const t of pyrIn(l,v,v,g).slice(0,n||9999))if(out.length<room&&t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
+  const round=l=>{ if(out.length>=room)return; const C=v.C; for(const t of pyrLattice(l).slice().sort((a,b)=>(b.x-a.x)*C.x+(b.y-a.y)*C.y+(b.z-a.z)*C.z))if(out.length<room&&t.nd!==_pyr.stamp&&t.sp!==_pyr.stamp){t.sp=_pyr.stamp;out.push(t);} };
   /* a margin, then the whole planet at the coarsest level, so that however the globe is turned there is ground of this
      age (3.41), then closer and wider */
+  // a tile past the room is left unmarked: marked as wanted, it kept its page for good and the globe never came to rest (3.45)
   add(L,0.12); round(1); add(L-1,0.5); add(L+1,-0.25); add(L,0.35); add(L-1,1.2); add(L+2,-0.36); if(L>2)add(L-2,2.5); if(L===2)round(2); add(L,0.8);
   return out.slice(0,room);
 }
@@ -4536,7 +4537,7 @@ function _pyrCorners(t,now,rest){
   for(let j=0;j<4;j++){
     let m=me; const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1);
     if(m>t.k[j])for(let i=0;i<4&&m>0;i++){ const r=r1-(i>>1); if(r<0||r>=R)continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n; if(r===t.r&&c===t.c)continue;
-      const q=lat[at[r]+c], o=_pyr.tiles.get(q.id); if(o&&o.img)m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
+      const q=lat[at[r]+c], o=_pyr.tiles.get(q.id); if(o&&o.img&&(o.a>0||!_pyrHolds(o,_pyr.ref)))m=Math.min(m,_pyrTo(o,now)); else if(!rest||q.nd===_pyr.stamp)m=0; }
     if(m>t.k[j])t.k[j]=m;
     if(t.k[j]<1)all=false;
   }

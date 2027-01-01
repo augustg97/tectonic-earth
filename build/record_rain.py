@@ -67,7 +67,7 @@ def change(a, pick=None):
         C = C + k * (s / (n + floor)).reshape(M.H, M.W)
     return np.clip(C, -2.3, 2.0) * M.ss(5, 35, a) 
 
-def after(S, C): return np.maximum(S["r"], .012 * (C > 0)) * np.exp(C)
+def after(S, C): return np.maximum(S["r"], .009 * (C > .05)) * np.exp(C)
 def dryness(S, r): return 1 - M.ss(.10, .42, r / (.46 * np.clip((S["T"] + 12) / 34, .16, 1.35)))
 
 def apply(a):
@@ -104,11 +104,11 @@ def main():
                 print("%-8s %3d-%3d  salt on dry ground %.2f -> %.2f   coal on dry %.2f -> %.2f   (%d, %d)" % (n, lo, hi, f(0, 2), f(0, 3), f(1, 2), f(1, 3), (s[:, 1] == 0).sum(), (s[:, 1] == 1).sum()))
         for r in R[::8]: print("%4d Ma  dry share of land %.2f -> %.2f" % r[2])
         return
-    todo = [a for a in ages if mark.get(M.nm(a)) != RS._digest(os.path.join(M.FLD, M.nm(a) + "_r.webp"))]
+    todo = [a for a in dict.fromkeys(ages) if mark.get(M.nm(a)) != RS._digest(os.path.join(M.FLD, M.nm(a) + "_r.webp"))]
     if "--check" in sys.argv: print("%d due: %s" % (len(todo), todo)); return
     with ProcessPoolExecutor(4) as ex:
-        for a, d in zip(todo, ex.map(apply, todo)): mark[M.nm(a)] = d; print(a, end=" ", flush=True)
-    json.dump(mark, open(MARK, "w"), indent=0, sort_keys=True)
+        for a, d in zip(todo, ex.map(apply, todo)): 
+            mark[M.nm(a)] = d; json.dump(mark, open(MARK, "w"), indent=0, sort_keys=True); print(a, end=" ", flush=True)      # after each age: an interrupted run must not correct an age twice
     for path in (RS.MARK, os.path.join(B.HERE, "warm_rain.json")):           # the passes before this one leave these files be
         j = json.load(open(path)) if os.path.exists(path) else {}; j.update({M.nm(a) + ("_r.webp" if path == RS.MARK else ""): mark[M.nm(a)] for a in ages if M.nm(a) in mark}); json.dump(j, open(path, "w"), indent=0, sort_keys=True)
 

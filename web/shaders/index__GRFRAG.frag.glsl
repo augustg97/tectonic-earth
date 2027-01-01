@@ -218,7 +218,7 @@ void main(){
   vec3 q=vec3(1.0);
   if(b.a>1.5||b.a<-0.5) q=iceTiles(c.xyz,b.a,max(0.0,uLod+1.22));
   else if(b.a>0.5){ gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
-    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*3.14159265,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
+    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
       vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
       q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); } }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
