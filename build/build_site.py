@@ -28,8 +28,6 @@ def _arg(name):
     return ""
 FIELD_BASE = _arg("--field-base")
 SHEET_BASE = _arg("--sheet-base")
-# The pictures of 8192 (3.51) never sit in this repository: their manifest does, and the page fetches them from the map repository.
-SHEET_BIG_BASE = _arg("--sheet-big-base") or "https://augustg97.github.io/tectonic-earth-maps/sheets8192/"
 
 # THE VALIDATORS RUN BEFORE THE DEPLOY, not after it. Every one of them is
 # read-only and the whole set takes a few seconds; the alternative is finding out
@@ -184,7 +182,7 @@ def inline_page(html):
     html = html.replace(tag, "<style>\n" + css + "</style>")
     # loader.js (the request broker and the pure time policy) must run before
     # app.js, which reads TectonicLoader/TectonicPolicy at its top level.
-    for js in ("loader.js", "shaders.js", "carve.js", "carvegpu.js", "bc7.js", "app.js"):
+    for js in ("loader.js", "shaders.js", "carve.js", "carvegpu.js", "app.js"):
         tag = '<script src="%s"></script>' % js
         assert html.count(tag) == 1, js
         body = open(os.path.join(WEB, js)).read()
@@ -315,16 +313,9 @@ for _sub in ("sheets", "sheets2048", "sheets1024"):
             shutil.copytree(ssrc, sdst)
             print(f"{_sub}: {len(os.listdir(sdst)) - 1} world sheets, {_w} wide")
 
-_big = os.path.join(WEB, "sheets8192", "manifest.json")
-if os.path.exists(_big):
-    os.makedirs(os.path.join(SITE, "sheets8192"), exist_ok=True)
-    shutil.copy2(_big, os.path.join(SITE, "sheets8192", "manifest.json"))
-    print("sheets8192: manifest only; the files are served from " + SHEET_BIG_BASE)
-else:
-    SHEET_BIG_BASE = ""
-if FIELD_BASE or SHEET_BASE or SHEET_BIG_BASE:
-    stamp = ("<script>window.FIELD_BASE=%s;window.SHEET_BASE=%s;window.SHEET_BIG_BASE=%s;</script>"
-             % (json.dumps(FIELD_BASE), json.dumps(SHEET_BASE), json.dumps(SHEET_BIG_BASE)))
+if FIELD_BASE or SHEET_BASE:
+    stamp = ("<script>window.FIELD_BASE=%s;window.SHEET_BASE=%s;</script>"
+             % (json.dumps(FIELD_BASE), json.dumps(SHEET_BASE)))
     for page in ("index.html", "ambient.html"):
         p = os.path.join(SITE, page)
         html = open(p).read()
