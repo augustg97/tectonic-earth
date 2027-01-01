@@ -17,6 +17,7 @@ web/fields/
 web/sheets/
 web/sheets2048/
 web/sheets1024/
+web/sheets8192/*.avif
 web/frames/
 web/artifact.html
 web/bluemarble.jpg
