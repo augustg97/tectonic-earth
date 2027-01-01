@@ -419,7 +419,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-1634';
+const DATA_V='20270101-1546';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -721,7 +721,7 @@ function retargetLoads(f){
    decoded bitmap, which one frame can absorb, while a crossing used to demand
    eighteen at once. Direction-aware -- playback warms the keyframe ahead;
    paused warms both neighbours, which is what scrubbing wants. */
-const _upQ=[], UP_BIG=new Set(['e','w','d','o']);
+const _upQ=[];
 function queueUploads(f){
   if(!DATA.timeline||!renderer.initTexture)return;
   if(_scrubbing)return;   // the queue was flushed; bindTex owns the decode slots
@@ -782,11 +782,8 @@ function queueUploads(f){
     if(typeof elevField==='function'){elevField(Math.max(0,f.i-1));elevField(Math.min(DATA.timeline.length-1,f.j+1));}
     return;
   }
-  /* Playback burns keyframes faster, so a frame may take more than one; but never two of the large ones (8 MB each: heights, water,
-     sea floor, its age), which made every tenth frame twice as long. Two small ones, or a large one alone (3.49). */
-  let drains=(state.playing&&!liteNow)?2:1; const top=drains;
+  let drains=(state.playing&&!liteNow)?2:1;         // playback burns keyframes faster; the sheet path spreads them thinner
   while(_upQ.length&&drains>0){
-    if(drains<top&&UP_BIG.has(_upQ[0].k))break;
     const q=_upQ.shift();
     if(Math.abs(q.i-f.i)>_mapReach(f.i))continue;   // stale after a far jump
     const e=TEXCACHE.get(q.k+q.i);
@@ -798,7 +795,7 @@ function queueUploads(f){
       }
     } else if(!e||!e.t){
       const t=getTex(q.k,q.i);                      // null until decoded
-      if(t){renderer.initTexture(t);if(UP_BIG.has(q.k))drains=0;else drains--;}
+      if(t){renderer.initTexture(t);drains--;}
     }
   }
 }
@@ -4035,26 +4032,6 @@ _pyrTune();
    once without its cut valleys, with everything else a tile has, and while the view rests half the workers cut on and the
    valleys fade in. The same if cutting turns out that slow for any other reason. ?slow=1 shows it. */
 const SLOW_WHY=_sq.has('slow')?'asked':typeof WebAssembly==='undefined'?'no WebAssembly':'';
-/* THE VALLEYS CUT BY THE GRAPHICS CARD (3.49). Such a browser still has WebGPU as a rule, and web/carvegpu.js is the whole of
-   carve.c as WebGPU compute: the same valleys, some milliseconds a tile. It takes the place of the workers and looks like one
-   of them to the page. Until it stands the ground is drawn uncut as above; when it is ready the view is cut and fades over.
-   No WebGPU, or its device lost three times, and the slow way stays. ?gpucut=1 uses it anywhere, ?gpucut=0 never. */
-const _cg={want:_sq.get('gpucut')==='1'||!!SLOW_WHY&&_sq.get('gpucut')!=='0',G:null,tries:0,why:'',n:0};
-async function _cgInit(){
-  if(!_cg.want||_cg.G||_cg.tries>=3)return; _cg.tries++;
-  try{
-    if(!navigator.gpu||typeof TectonicCarveGPU==='undefined')throw new Error('no WebGPU'); const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'}); if(!a)throw new Error('no adapter');
-    const d=await a.requestDevice(), t0=performance.now(), G=await TectonicCarveGPU.make(d); _cg.ms=Math.round(performance.now()-t0); _cg.G=G; _cg.why='';
-    d.lost.then(e=>{ if(_cg.G!==G)return; _cg.G=null; _cg.why='device lost'; for(const w of [..._pyr.pool])if(w.gpu)w.onerror({message:'device lost'}); _pyr.fell=0; _pyr.slow=!!SLOW_WHY; _workersSet(_cg.was); setTimeout(_cgInit,3000); });
-    _cg.was=_cg.was||_workers; for(const w of _pyr.pool)if(!w.load)w.terminate(); _pyr.pool.length=0; _workers=1; _pyr.pool.push(_pyrWorker()); _pyr.slow=false; _pyr.dirty=true;
-  }catch(e){ _cg.why=e.message; console.info('ground is not cut on the card:',e.message); }
-}
-/* What stands in for a worker: two tiles in hand, so that the card has the next one when it is done with one. */
-function _cgWorker(G){
-  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;}}; let busy=0, end=0;
-  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; w.onmessage({data:{id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS}}); go(); },e=>{ busy--; w.onerror(e); }); } };
-  return w;
-}
 const _pyr={pass:0,slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
             jobs:new Map(),jobN:0,pool:[],flight:0,reads:[],pbos:[],dirty:false,laid:0,cut:0,drawn:0,t0:0,ms:0,ref:null,left:0};
 const _tv=new THREE.Vector3(), _to=new THREE.Vector3();
@@ -4173,7 +4150,7 @@ function _refFree(r){ for(const t of r.tiles.values()){_pyrDrop(t);_pxDrop(t);_p
 /* Everything goes: the graphics card has lost it. */
 function pyrLost(){
   _pyr.flight=Math.max(0,_pyr.flight-_pyr.reads.length);      // those will never come back, and counted for good they stopped the cutting (3.44)
-  _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); for(const q of _pyr.reads)if(q.g.wg&&!q.g.dead){q.g.dead=true;if(q.g.got)_wgDone(q.g);} _wg.pend=_wg.prog=null; _pyr.reads.length=0; _pyr.pbos.length=0; _pyrQ.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
+  _refs.length=0; _pyr.ref=null; _pyr.tiles=new Map(); _pyr.jobs.clear(); _pyr.reads.length=0; _pyr.pbos.length=0; _pyrQ.length=0; _stack=null; _lows.length=0; _mv.pool.length=0; _gs.scene=_gs.rt=_gs.now.low=_air2.rt=null; _gs.nowKey=''; _gs.g=[]; _gs.key=''; _gs.any=false; _pyr.dirty=true;
   for(const e of SLOTS.values())if(e.tex)e.tex.needsUpdate=true; for(const m of MINIS.values())m.tex=null;
 }
 /* How long each stage takes, for APP.pyramid().prof: [times, mean ms, longest ms]. */
@@ -4187,7 +4164,7 @@ const _slabs=[], _pars=[], _pxs=[];
 /* How many parcels are out at once: three a worker, but thirty workers with ninety between them had 300 MB on the move, and the
    browser stopped the page for a quarter of a second every second or two to look through it. The card draws a hundred tiles a
    second, the workers cut three hundred, so a few more than there are workers is enough (3.42.1). */
-const _afloat=()=>_cg.G?24:Math.min(3*_workers,Math.max(24,MACHINE.top?2*_workers:_workers+10));      // on a strong machine the workers stood idle between parcels (3.45)
+const _afloat=()=>Math.min(3*_workers,Math.max(24,MACHINE.top?2*_workers:_workers+10));      // on a strong machine the workers stood idle between parcels (3.45)
 function _slabBack(b){ if(_slabs.length<_afloat())_slabs.push(b); }
 function _pxDrop(t){ if(t.px&&t.px!==_flatPx&&_pxs.length<48)_pxs.push(t.px); t.px=null; }
 function _parDrop(t){ if(t.par){ if(_pars.length<48)_pars.push(t.par); t.par=null; } }
@@ -4196,16 +4173,15 @@ function _parDrop(t){ if(t.par){ if(_pars.length<48)_pars.push(t.par); t.par=nul
    the one stand on twelve cores; on two cores they take six times as long. Slow cores count for their share. */
 const POOL_TRY=12; let _poolN=null;
 function _poolCount(){
-  if(_cg.G||SLOW_WHY)return;
   _poolN={one:0,got:[]}; while(_pyr.pool.length<POOL_TRY)_pyr.pool.push(_pyrWorker()); _pyr.pool[0].postMessage({probe:1});
 }
 function _poolProbe(ms){
   const p=_poolN; if(!p.one){ p.one=ms; if(ms<8){_workersSet(_workers);return;} for(const w of _pyr.pool.slice(0,POOL_TRY))w.postMessage({probe:1}); return; }      // a clock too coarse to tell
   p.got.push(p.one/ms); if(p.got.length===POOL_TRY){ p.cores=+p.got.reduce((a,b)=>a+Math.min(1,b),0).toFixed(1); _workersSet(Math.max(_workers,Math.round(p.cores)-1)); }
 }
-function _workersSet(n){ if(_cg.G){_cg.was=n;return;} _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
+function _workersSet(n){ _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
 function _pyrWorker(){
-  const w=_cg.G?_cgWorker(_cg.G):new Worker('carve.js?v='+CARVE_V); w.load=0;
+  const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
@@ -4248,76 +4224,8 @@ function _winCell(win,x,y,s){
   for(const k of [-1,0,1])if(win.u<k+1&&win.u+win.du>k){_winMesh.position.x=k;renderer.render(_winScene,_bCam);}      // the window may cross the date line
 }
 function _bClear(rt){ rt.scissorTest=false; rt.viewport.set(0,0,rt.width,rt.height); renderer.setRenderTarget(rt); renderer.clear(); }
-/* READING WITHOUT WAITING (3.49). The ground is drawn on the card and its heights read back for the valleys to be cut, and in
-   Chrome up to 160 getBufferSubData() stands still for everything the card has in hand, though the answer has long been here:
-   5 to 20 ms a read in playback, 30 with the card full, and the long freezes (README 5.46). WebGPU hands the same bytes over
-   with no wait. So where that wait is measured and the browser has WebGPU, the tiles' numbers are packed as bytes into a corner
-   of this page's own canvas just before the frame is drawn over it, copied from there, and mapped when they come, some
-   100 ms on. The first parcel is read both ways and compared; one wrong bit, a lost device or a canvas too small, and the
-   plain way is taken. ?gpuread=0 never, ?gpuread=1 at once. */
-const _wg={on:false,off:_sq.get('gpuread')==='0'||!navigator.gpu,asked:false,sure:false,d:null,tx:null,tw:0,th:0,pool:[],pend:null,gl:null,prog:null,waits:[],n:0,bad:0};
-function _wgWaited(ms){
-  if(_wg.off||_wg.asked)return; const W=_wg.waits; W.push(ms); if(W.filter(x=>x>20).length>1){_wgInit();return;} if(W.length<24)return; const m=W.sort((a,b)=>a-b)[12]; W.length=0; if(m>2.5)_wgInit();      // two long ones are enough: with the card full the other 22 took half a minute to come
-}
-async function _wgInit(){
-  if(_wg.off||_wg.asked)return; _wg.asked=true;
-  try{
-    const gl=renderer.getContext(), at=gl.getContextAttributes(); if(!at||!at.premultipliedAlpha||!at.alpha||(gl.drawingBufferColorSpace||'srgb')!=='srgb')throw new Error('canvas');
-    const a=await navigator.gpu.requestAdapter(); if(!a)throw new Error('no adapter'); const d=await a.requestDevice(); _wg.d=d; _wg.on=true;
-    d.lost.then(()=>_wgStop('device lost'));
-  }catch(e){ _wgStop(e.message); }
-}
-function _wgStop(why){ if(!_wg.off)console.info('ground is read the plain way:',why); _wg.on=false; _wg.off=true; _wg.d=null; _wg.tx=null; _wg.pool.length=0; }
-/* How many tiles the corner holds: each is four times as wide as it is high. */
-function _wgRoom(){ const gl=renderer.getContext(), n=TectonicCarve.N; return Math.min(3,Math.floor(gl.drawingBufferWidth/(4*n)))*Math.min(5,Math.floor(gl.drawingBufferHeight/n)); }
-function _wgProg(gl){
-  if(_wg.gl===gl&&_wg.prog)return; const sh=(t,x)=>{const o=gl.createShader(t);gl.shaderSource(o,x);gl.compileShader(o);return o;}, p=gl.createProgram();
-  gl.attachShader(p,sh(gl.VERTEX_SHADER,`#version 300 es
-void main(){ gl_Position=vec4(gl_VertexID==1?3.0:-1.0,gl_VertexID==2?3.0:-1.0,0.0,1.0); }`));
-  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,`#version 300 es
-precision highp float; precision highp int; precision highp sampler2D;
-uniform sampler2D tile; uniform ivec2 org,from; out vec4 o;
-void main(){ ivec2 q=ivec2(gl_FragCoord.xy)-org; uint b=floatBitsToUint(texelFetch(tile,from+ivec2(q.x>>2,q.y),0)[q.x&3]);
-  o=vec4(float(b&255u),float((b>>8)&255u),float((b>>16)&255u),float(b>>24))/255.0; }`));
-  gl.linkProgram(p); if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error('packing shader');
-  _wg.gl=gl; _wg.prog=p; _wg.vao=gl.createVertexArray(); _wg.u={tile:gl.getUniformLocation(p,'tile'),org:gl.getUniformLocation(p,'org'),from:gl.getUniformLocation(p,'from')};
-}
-/* Just before the frame is drawn: it covers the corner again in the same task, so nobody sees it. */
-function _wgPack(){
-  const g=_wg.pend; _wg.pend=null; if(!g)return; if(!_wg.on||!_bRT||_wgRoom()<g.n){_wgPlain(g);renderer.resetState();return;}
-  const gl=renderer.getContext(), n=TectonicCarve.N, d=_wg.d, tall=Math.min(5,Math.floor(gl.drawingBufferHeight/n)), cols=Math.ceil(g.n/tall), rows=Math.min(tall,g.n), W=cols*4*n, H=rows*n, size=n*n*16;
-  try{
-    _wgProg(gl); renderer.setRenderTarget(null); gl.bindFramebuffer(gl.FRAMEBUFFER,null);
-    for(const c of [gl.BLEND,gl.DEPTH_TEST,gl.DITHER,gl.SCISSOR_TEST,gl.STENCIL_TEST,gl.CULL_FACE])gl.disable(c); gl.colorMask(true,true,true,true); gl.depthMask(false);
-    gl.useProgram(_wg.prog); gl.bindVertexArray(_wg.vao); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D,renderer.properties.get(_bRT.texture).__webglTexture); gl.bindSampler(0,null); gl.uniform1i(_wg.u.tile,0);
-    g.es.forEach((e,i)=>{ const x=Math.floor(i/tall)*4*n, y=(i%tall)*n; gl.viewport(x,y,4*n,n); gl.uniform2i(_wg.u.org,x,y); gl.uniform2i(_wg.u.from,e.at[0],e.at[1]); gl.drawArrays(gl.TRIANGLES,0,3); });
-    gl.bindVertexArray(null); gl.depthMask(true); gl.enable(gl.DITHER);
-    if(!_wg.tx||_wg.tw<W||_wg.th<H){ if(_wg.tx)_wg.tx.destroy(); _wg.tw=Math.max(W,_wg.tw); _wg.th=Math.max(H,_wg.th); _wg.tx=d.createTexture({size:[_wg.tw,_wg.th],format:'rgba8unorm',usage:GPUTextureUsage.COPY_SRC|GPUTextureUsage.COPY_DST|GPUTextureUsage.RENDER_ATTACHMENT}); }
-    d.queue.copyExternalImageToTexture({source:gl.canvas,origin:[0,gl.drawingBufferHeight-H],flipY:true},{texture:_wg.tx,premultipliedAlpha:true,colorSpace:'srgb'},[W,H]);
-    const at=_wg.pool.findIndex(b=>b.size>=g.n*size), b=at<0?d.createBuffer({size:g.n*size,usage:GPUBufferUsage.COPY_DST|GPUBufferUsage.MAP_READ}):_wg.pool.splice(at,1)[0], c=d.createCommandEncoder();
-    /* a tile to a stretch of the buffer, so that each is whole in itself: flipped, the texture's first row is the corner's lowest */
-    for(let i=0;i<g.n;i++)c.copyTextureToBuffer({texture:_wg.tx,origin:[Math.floor(i/tall)*4*n,(i%tall)*n]},{buffer:b,offset:i*size,bytesPerRow:16*n,rowsPerImage:n},[4*n,n]);
-    d.queue.submit([c.finish()]); g.wb=b; g.sent=performance.now();
-    if(!_wg.sure){ const f=new Float32Array(n*n*4), e=g.es[g.n-1]; renderer.setRenderTarget(_bRT); gl.readPixels(e.at[0],e.at[1],n,n,gl.RGBA,gl.FLOAT,f); g.chk=new Uint32Array(f.buffer); }
-    b.mapAsync(GPUMapMode.READ,0,g.n*size).then(()=>{
-      if(g.dead){b.unmap();_wg.pool.push(b);return;} const got=new Float32Array(b.getMappedRange(0,g.n*size)); _pt('handed',performance.now()-g.sent); _wg.n++;
-      if(g.chk){ const u=new Uint32Array(got.buffer,(g.n-1)*size,n*n*4); let bad=0; for(let i=0;i<u.length;i++)if(u[i]!==g.chk[i])bad++; g.chk=null; if(bad){_wg.bad=bad; g.err=true; b.unmap(); _wgStop(bad+' wrong numbers'); return;} _wg.sure=true; }
-      g.got=got;
-    }).catch(e=>{ g.err=true; if(!g.dead)_wgStop(e.message); });
-  }catch(e){ g.err=true; _wgStop(e.message); }
-  renderer.resetState();
-}
-/* No frame came between, or the way is shut: the plain one. */
-function _wgPlain(g){
-  const gl=renderer.getContext(), n=TectonicCarve.N; if(!_bRT){g.err=true;return;} const prev=renderer.getRenderTarget(); renderer.setRenderTarget(_bRT);
-  g.b=gl.createBuffer(); g.b.size_=g.n*n*n*16; gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); gl.bufferData(gl.PIXEL_PACK_BUFFER,g.b.size_,gl.STREAM_READ);
-  g.es.forEach((e,i)=>gl.readPixels(e.at[0],e.at[1],n,n,gl.RGBA,gl.FLOAT,i*n*n*16)); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
-  const f=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); g.es.forEach((e,i)=>{e.s=f;e.last=i===g.n-1;}); g.wg=false; g.odd=true; gl.flush(); renderer.setRenderTarget(prev);
-}
-function _wgDone(g){ if(g.wb){ if(g.got)g.wb.unmap(); if(_wg.on&&!g.err&&_wg.pool.length<12)_wg.pool.push(g.wb); else g.wb.destroy(); } g.got=null; g.wb=null; }
 function _batchRun(){
   const D=_bq.draw, R=_bq.read; _bq.draw=[]; _bq.read=[]; _bq.cells=0; _bq.full=false; if(!D.length&&!R.length)return;
-  if(_wg.pend){ const g=_wg.pend; _wg.pend=null; _wgPlain(g); }
   const T=TectonicCarve, n=T.N, h=n/2, gn=_bGr?_bGr.width/4:_bigGpu?n:h, u=mat.uniforms, gl=renderer.getContext(), prev=renderer.getRenderTarget(), ac=renderer.autoClear, now=performance.now();
   const flat8=(w,hh)=>{const r=new THREE.WebGLRenderTarget(w,hh,{depthBuffer:false,stencilBuffer:false}),x=r.texture;x.minFilter=x.magFilter=THREE.LinearFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;return r;};
   if(!_bRT){
@@ -4365,10 +4273,9 @@ function _batchRun(){
   [u.uMapProj.value,u.uDisp.value,u.uTime.value,u.uAtlas.value,u.uAtlasOn.value,u.uCarveOn.value,u.uCarveIn.value]=keep; _bRT.scissorTest=false;
   /* Eight to a buffer (3.46). Every fetch from the card makes the page wait for it, half a millisecond and more while it is busy, and that wait,
      tile by tile, was all that held the ground of playback back. Eight at once cost hardly more than one. */
-  const G=[], wn=_wg.on&&!_pyr.sheet?Math.min(R.length,_wgRoom()):0; if(R.length>wn)renderer.setRenderTarget(_bRT);
-  if(wn){ const g={wg:true,n:wn,got:null,left:wn,es:[]}; for(let i=0;i<wn;i++){R[i].g=g;R[i].k=i;} _wg.pend=g; }
+  const G=[]; if(R.length)renderer.setRenderTarget(_bRT);
   const per=_pace.n?Math.max(2,Math.min(3,Math.ceil(_pace.n))):READ_N, room=n*n*16*per;      // in playback as many as one frame takes over: one short wait a frame (_pyrHarvest)
-  for(let i=wn;i<R.length;i+=per){
+  for(let i=0;i<R.length;i+=per){
     const at=_pyr.pbos.findIndex(b=>b.size_===room), g={b:at<0?gl.createBuffer():_pyr.pbos.splice(at,1)[0],n:Math.min(per,R.length-i),got:null,left:0}; g.left=g.n; G.push(g); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); if(!g.b.size_){g.b.size_=room;gl.bufferData(gl.PIXEL_PACK_BUFFER,g.b.size_,gl.STREAM_READ);}
     for(let k=0;k<g.n;k++){ const q=R[i+k]; gl.readPixels(q.at[0],q.at[1],n,n,gl.RGBA,gl.FLOAT,k*n*n*16); q.g=g; q.k=k; }
     gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
@@ -4392,7 +4299,7 @@ function _batchRun(){
     for(const q of D){ const t=q.t; if(t.re){t.re=false;t.red=true;} if(t.img===q.page){ t.plain=q.plain; if(!t.deep)_pxDrop(t); _pyr.drawn++; _pyr.dirty=true; continue; } _ghostDrop(t); if(t.img&&t.a>0.5&&t.k)t.gh={img:t.img,k:t.k.slice(),w:t.w}; else _pyrDrop(t); t.img=q.page; t.plain=q.plain; _pyr.drawn++; if(!t.deep)_pxDrop(t); if(!q.plain)t.state=3; t.a=0; t.k=null; t.born=now; _pyr.dirty=true; }
   }
   _cellMat.uniforms.yl.value.set(0,1);
-  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
+  if(R.length){ const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); R.forEach((q,i)=>_pyr.reads.push({t:q.t,g:q.g,k:q.k,s,last:i===R.length-1})); gl.flush(); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
 function _pyrRead(t){
@@ -4407,15 +4314,13 @@ function _pyrHarvest(rawMs){
   const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:state.playing?rawMs<19?5:3:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
   /* A fetch waits for all the card has in hand, so one in every frame of playback waits a little each time; one in every third waited for three frames' work at once (3.46). */
   for(let took=0,fetched=0;_pyr.reads.length&&performance.now()-t0<most&&!(_pace.n&&took>=1+_pace.n);took++){
-    const q=_pyr.reads[0];
-    if(q.g.wg){ if(q.g.err){ _pyr.reads.shift(); q.t.state=0; _pyr.flight--; _pyr.dirty=true; if(--q.g.left===0)_wgDone(q.g); continue; } if(!q.g.got)return; }      // not here yet; or it never will be, and the tile is asked for again
-    else{ const s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return; }
+    const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     if(!q.g.got&&_pyr.tiles.get(q.t.id)===q.t&&_pace.n&&fetched++)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
-    const g=q.g; if(live&&!g.got){ g.got=g.odd?new Float32Array(g.n*n*n*4):_stage.pop()||new Float32Array(READ_N*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); const w0=performance.now(); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,g.got,0,g.n*n*n*4); { const ms=performance.now()-w0; _pt('read back',ms); if(timeMoving()||performance.now()-(loop._sigAt||0)<250)_wgWaited(ms); } gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
-    let last=null; const own=live?g.got.subarray(q.k*n*n*4,(q.k+1)*n*n*4):null; if(--g.left===0){ if(g.wg)last=g; else if(g.odd)gl.deleteBuffer(g.b); else{ _pyr.pbos.push(g.b); if(g.got)_stage.push(g.got); } }
-    if(!live){_pyr.flight--;if(last)_wgDone(last);continue;}
-    const slab=_slabs.pop()||new ArrayBuffer(T.SLAB.size), inp=new Float32Array(slab,0,n*n*4); inp.set(own); if(last)_wgDone(last);
+    const g=q.g; if(live&&!g.got){ g.got=_stage.pop()||new Float32Array(READ_N*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,g.b); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,g.got,0,g.n*n*n*4); gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null); }
+    const own=live?g.got.subarray(q.k*n*n*4,(q.k+1)*n*n*4):null; if(--g.left===0){ _pyr.pbos.push(g.b); if(g.got)_stage.push(g.got); }
+    if(!live){_pyr.flight--;continue;}
+    const slab=_slabs.pop()||new ArrayBuffer(T.SLAB.size), inp=new Float32Array(slab,0,n*n*4); inp.set(own);
     let land=false; for(let i=0;i<n*n*4;i+=4)if(inp[i]>0){land=true;break;}
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
@@ -4536,7 +4441,7 @@ function _pyrCopy(tex){
 function pyrWarm(){
   setTimeout(floorLoad,_groundTex?0:1500);
   if(!TILE_ON||_pyr.warm!==undefined||!renderer.capabilities.isWebGL2||!renderer.compileAsync){_pyr.warm=1;return;}
-  _pyr.warm=0; _cgInit(); const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
+  _pyr.warm=0; const t0=performance.now(), rt=new THREE.WebGLRenderTarget(8,8,{type:THREE.FloatType,depthBuffer:false}), prev=renderer.getRenderTarget(), one=new THREE.Scene();
   one.add(new THREE.Mesh(mapMesh.geometry,mat)); renderer.setRenderTarget(rt);
   renderer.compileAsync(one,orthoCam,scene).catch(()=>{}).then(()=>{_pyr.warmMs=Math.round(performance.now()-t0);rt.dispose(); if(!_bigGpu)_cardProbe(); if(_stackInit())_warmDraws(); _pyr.warm=1;
     if(CARVE_ON&&MACHINE.said.cores<=8)setTimeout(_poolCount,50);
@@ -4626,7 +4531,7 @@ function pumpPyramid(rawMs){
   if(_pyr.failed&&!_stack)return;
   if(state.playing&&pyrHere()&&_bakeJob===null){pumpRoll(rawMs);return;}
   const v=_pyr.view, A=_pyr.ref; if(!A&&_pyr.wait&&pyrWanted())_pyr.busy=true; if(!pyrHere())_pyrIdle([]); if(!pyrWanted()||_bakeJob!==null||_surface.mode!=='full'||!v||!A)return;
-  _pyrPace(rawMs); if(!_wg.asked&&_sq.get('gpuread')==='1')_wgInit();
+  _pyrPace(rawMs);
   _finePump(); const p0=performance.now(); _pyrHarvest(rawMs);
   const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), rest=now-(loop._sigAt||0)>400, H=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
   const sig=[A.id,L,v.px.toFixed(4),v.x0.toFixed(3),v.y1.toFixed(3),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
@@ -5421,7 +5326,7 @@ function perfHud(now){
     '  sheets '+[...SHEETS].filter(([i,s])=>s.ready).map(([i])=>i).join(',')+
     (_bakeJob?('  baking '+_bakeJob.i+' '+_bakeJob.row+'/'+SHEET_STRIPS):'')+'  '+footprintKm().toFixed(1)+' km/px'+
     String.fromCharCode(10)+'close ground level '+(_pyr.level||0)+'  to come '+_pyr.left+' of '+(_pyr.need||0)+'  drawn '+_pyr.drawn+'  begun '+_refN+' times  last view '+(_pyr.ms/1000).toFixed(1)+' s'+(_pyr.failed?'  FAILED':'')+'  held '+(_stack?_stack.cap-_stack.free.length+'/'+_stack.cap:'-')+
-    String.fromCharCode(10)+'machine '+MACHINE.gpu+'  browser says '+(MACHINE.said.cores||'?')+' cores '+(MACHINE.said.mem||'?')+' GB  workers '+_pyr.pool.length+'  a tile '+(_prof.cut1?_prof.cut1[1].toFixed(0):'-')+' ms'+(_cg.G?' (cut on the card)':_pyr.slow?' SLOW'+(SLOW_WHY?' ('+SLOW_WHY+(_cg.why?', '+_cg.why:'')+')':''):'')+'  build '+((_pyr.warmMs||0)/1000).toFixed(1)+' s'+(_pyr.card?'  card '+_pyr.card+' ms':'')+'  '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio+
+    String.fromCharCode(10)+'machine '+MACHINE.gpu+'  browser says '+(MACHINE.said.cores||'?')+' cores '+(MACHINE.said.mem||'?')+' GB  workers '+_pyr.pool.length+'  a tile '+(_prof.cut1?_prof.cut1[1].toFixed(0):'-')+' ms'+(_pyr.slow?' SLOW'+(SLOW_WHY?' ('+SLOW_WHY+')':''):'')+'  build '+((_pyr.warmMs||0)/1000).toFixed(1)+' s'+(_pyr.card?'  card '+_pyr.card+' ms':'')+'  '+innerWidth+'x'+innerHeight+'@'+devicePixelRatio+
     String.fromCharCode(10)+'network '+(LOADER.stats.bytes/1048576).toFixed(0)+' MB  a file '+Math.round(LOADER.stats.msEMA)+' ms  failed '+LOADER.stats.failed+'  waiting '+(LOADER.active+LOADER.queue.length)+'  open '+Math.round((window.__readyAt||0)/100)/10+' s  '+(/Firefox\/\d+|Edg\/\d+|Chrome\/\d+|Version\/[\d.]+(?= Safari)/.exec(navigator.userAgent)||['?'])[0]+
     String.fromCharCode(10)+'(click to copy)';
   if(txt!==_phLast){_phEl.textContent=txt;_phLast=txt;}
@@ -5735,7 +5640,7 @@ function loop(now,force){
     cam.up.copy(up).multiplyScalar(Math.sin(t)).addScaledVector(horiz,Math.cos(t));
     cam.lookAt(C);
     globe.rotation.x=0;atmo.rotation.copy(globe.rotation);
-    { const w0=performance.now(); pyrWindow(); _pt('window',performance.now()-w0); } if(_wg.pend)_wgPack(); drawScene(cam,weatherMoving); pumpPyramid(rawMs);
+    { const w0=performance.now(); pyrWindow(); _pt('window',performance.now()-w0); } drawScene(cam,weatherMoving); pumpPyramid(rawMs);
   }else{
     layoutMap();
     liteMat.uniforms.uTileOn.value=0;                   // the globe's window is not the map's
@@ -6351,12 +6256,8 @@ function buildLegend(){
                 minis:[MINIS.size,[...MINIS.values()].filter(m=>m.blob).length,[...MINIS.values()].filter(m=>m.tex).length],files:_miniFiles?Object.keys(_miniFiles).length:0,sheets:[...SHEETS.keys()].filter(sheetReady).map(A5),log:_mo.log,took:_mo.took,rolled:_mo.rolled,rollS:+_mo.rollS.toFixed(1),
                 refs:[...(_pyr.ref?[_pyr.ref]:[]),..._refs].map(r=>({age:r.age,k:r.k,n:r.tiles.size,w:r.w,mov:r.mov,done:r.done,it:r.it})),mode:_surface.mode,tracks:!!DATA.platetrack.older,p:_bound.p<0?null:A5(_bound.p)}; function A5(k){return DATA.timeline[k].age;} },
               /* The ground pyramid: what the view needs, what it has, and how the window stands. */
-              /* What keeps the ground from coming to rest: the tiles that have not risen, with their corners and what stands at them. */
-              pyrStuck(){ const A=_pyr.ref, o=[]; for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&o.length<6){ const T=TectonicCarve, nc=T.cols(t.L,t.r), nb=[]; for(let j=0;j<4;j++){ const lo=(t.c+(j&1))/nc, r1=t.r+(j>>1); for(let i=0;i<4;i++){ const r=r1-(i>>1); if(r<0||r>=T.rows(t.L))continue; const n=T.cols(t.L,r), c=((Math.floor(lo*n+(i&1?-1e-4:1e-4))%n)+n)%n, q=latAt(t.L,r,c), x=_pyr.tiles.get(q.id); nb.push([j,q.id,q.nd===_pyr.stamp?'wanted':'',x?(x.img?'drawn':'no picture')+' state '+x.state+(x.sea?' sea':''):'none',x&&_pyrHolds(x,A)?'held':''].join(' ')); } }
-                  o.push({id:t.id,a:t.a,k:t.k,held:_pyrHolds(t,A),since:Math.round(performance.now()-t.born),nb:nb.filter(x=>!/drawn state \d( sea)? $/.test(x))}); }
-                return {dirty:_pyr.dirty,busy:_pyr.busy,left:_pyr.left,level:[_pyr.level,_gs.L],ref:A&&{k:A.k,up:A.up,up1:A.up1,cover:A.cover,done:A.done,low:!!A.low,lvS:A.lvS},refs:_refs.map(r=>({age:r.age,rise:r.rise,w:r.w,n:r.tiles.size})),since:Math.round(performance.now()-(loop._sigAt||0)),laid:_pyr.laid,drawn:_pyr.drawn,tiles:o}; },
               pyramid(){const v=_pyr.view, L=_pyr.level||0; let fine=0,any=0; if(v&&L)for(const p of v.pts){ let b=0; for(let l=L;l>0&&!b;l--){ const g=pyrLattice(l), R=g.at.length, r=Math.min(R-1,Math.floor((Math.asin(p.y)/Math.PI+0.5)*R)), c=Math.floor((Math.atan2(p.z,-p.x)/(2*Math.PI)+1)*g.nc[r])%g.nc[r], T=_pyr.tiles.get(l+'_'+r+'_'+c); if(T&&T.img)b=l; } if(b===L)fine++; if(b)any++; }
-                return {gpucut:{on:!!_cg.G,n:_cg.n,built:_cg.ms,why:_cg.why},gpuread:{on:_wg.on,off:_wg.off,sure:_wg.sure,n:_wg.n,bad:_wg.bad},prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
+                return {prof:Object.fromEntries(Object.entries(_prof).map(([k,p])=>[k,[p[0],+p[1].toFixed(1),+p[2].toFixed(0)]])),on:pyrWanted(),busy:_pyr.busy,failed:_pyr.failed,level:L,left:_pyr.left,need:_pyr.need,fine:v?fine/v.pts.length:0,any:v?any/v.pts.length:0,tiles:_pyr.tiles.size,stack:_stack?[_stack.cap,_stack.free.length]:null,refs:_refs.length,
                         cut:_pyr.cut,drawn:_pyr.drawn,laid:_pyr.laid,flight:_pyr.flight,workers:_pyr.pool.length,most:_workers,count:_poolN,card:_pyr.card,machine:MACHINE,budget:Math.round(_pyr.px),ms:Math.round(_pyr.ms),warm:_pyr.warmMs,win:_gs.rt?[_gs.rt.width,_gs.rt.height]:null};},
               ground(){return _ground?{active:!!_ground.active,w:_ground.w,h:_ground.h,samples:_ground.samples,full:_ground.full,strips:_ground.strips,
                                         MB:Math.round(_ground.w*_ground.h*4*(1+_ground.samples)/1048576),on:GROUND_ON}:{active:false,on:GROUND_ON};},
