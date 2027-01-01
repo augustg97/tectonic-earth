@@ -1083,6 +1083,30 @@ August: "we still have significant stuttering and flickering when moving across 
 
 **Steps.** `jumpTo()` bound the new age's maps before the ground on screen had noted where its crust was, so that ground fell back on plate turns; `ageStep()` goes first. And see trap 7.148.
 
+### 5.43 Down to the ground, and storms with lives (3.46, 2027-01-01)
+
+The last of the thirteen improvements, and two asks of August's: storms that "form and dissolve naturally and blend naturally w the clouds around them", and a version number under the title.
+
+**Two levels more.** The carving and the tiles go on to level 6, 153 m a cell (`LEVELS` in `carve.c` and `carve.js`, `PYR_TOP`), and the camera to zoom 1.05, 320 km up (`ZOOM_IN`). The radii of the carving's blurs are held to 16 cells at the finer levels, where they covered most of a tile for nothing.
+
+**Ground at 60 m.** The pieces of 3.32 hold nothing finer than 670 m. `build/close_atlas.py` cuts thirty-six places of 31 km from the same Sentinel-2 composite into `web/imagery/close.webp` (3.1 MB, fetched after the other pieces and never on a slow machine). Each is kept as how it differs from its own surroundings over 2 km, so it adds gullies, fans, tilted beds and tree crowns and changes no colour. `closeTiles()` in `index__GRFRAG` lays them from level 5 on by the rule that picks the larger piece there. Without the file the finest level is 5.
+
+**A storm is a thing now** (`stormStep()` in `app.js`, `storms()` in `index__CFRAG`). Storms were worked out at each pixel from the clock and the age, so one that lost its warm sea was gone in a frame, and the clouds round it took no notice of it. Six places now each hold a storm with a life: born over warm open sea, it drifts with the trades and then the westerlies, and its strength eases up and down and dies over land, over cold water or of age. It is loose and ragged at both ends of its life, winds the clouds round it in as it turns (`stormWind()`), and takes their place only at its heart. The weather goes on while time moves; it used to stand still.
+
+**Clouds close to.** The fine wear on a cloud's edge was carried by the wind for a minute of the weather clock and combed into threads; it has a life of twelve seconds now and is worked out once a pixel (`fineSky()`). From 1,900 km up down to 450 the clouds part: a field with a point every 10 km is a blur over ground of 150 m.
+
+**The version** stands under "Deep-time plate reconstruction". `build_site.py` writes it from the newest entry of the update log.
+
+**Ground that keeps up with India.** While time runs close in, the ground for the next age has to be read back from the graphics card, cut in the workers and drawn before the age arrives. Nine tenths of the page's time for it went into `getBufferSubData`, 0.8 ms a tile, and the workers stood idle: India's ground for 45 Ma came at 40 Ma and the land was soft in between. Eight tiles now share a buffer and one fetch (`READ_N`, `_batchRun()`, `_pyrHarvest()`). On the Mac Studio the same ground is whole by 46 Ma, and 54 to 32 Ma plays sharp at about 40 frames a second.
+
+**Lakes read one way.** `lakeField()` in `index__FRAG` reads the lake map both for the picture and for the heights the carving cuts from. Two readings had left flat, ruled aprons round the lakes. Large lakes carry no salt pan before the last few million years.
+
+**Where crust leaves the plates** (slot 47) the plate map has no seam, and its 39 km cells showed as a staircase on the sea floor at 150 Ma. The edge is now read from the four nearest cells.
+
+**Ice laid along its flow.** The pieces of real ice in `index__GRFRAG` are turned to the direction the ice moves (`iceLay()`), and bare blue ice has flow lines. Turned at random they read as scribble. Melt ponds are no longer square.
+
+**The Nile has a green delta** at the latest ages. The close tiles draw it; `build/paint_delta.py` put it into today's world sheets, so nothing changes color when the tiles land. The next bake of the sheets makes that script needless.
+
 ## 6. Build and deploy
 
 ```bash
@@ -1160,6 +1184,7 @@ python tibet.py                            # Tibet as a plateau, 15-40 Ma, once 
 python ice_field.py --part 0/3             # the ice maps _i (shares run in parallel); then refresh_manifest.py
 python build_icefront.py                   # after ice_field.py: icefront.webp and .json, the travelling ice edge
 python ice_atlas.py --fetch                # the sixteen pieces of real ice; without --fetch, from the cache
+python close_atlas.py --fetch              # thirty-six pieces of 31 km at 60 m for the closest levels (3.46); without --fetch, from the cache
 python dry_basins.py                       # today's dry ground below sea level, into phan_0000_w
 python ground.py                           # coasts, shelves and plains the source left blank, 150-1000 Ma, into the shipped _e, once and last (web/ground.json remembers; 3.27, §5.22). Then rederive_fields.py --ages ...
 python warm_rain.py                        # rain for warm poles and the future's middle latitudes, into the shipped _r, once (build/warm_rain.json; 3.29, §5.24)
@@ -2274,6 +2299,22 @@ ask for it itself; `_inStack()` counts a map that lives on in its stack as here.
 
 A sparse list with its own `map` property stops being an array that anyone can `.map()`. The lattice's store is `.lazy`.
 
+### 7.150 Weather worked out from the clock alone
+
+A storm that is a function of place, clock and age has no memory: wherever a threshold is crossed it is there or gone in one frame, and a jump in age re-deals them all. What should be born and die needs a state that is carried from frame to frame.
+
+### 7.151 Noise carried by a wind that differs from place to place
+
+Fine detail looked up at "where this air came from" is drawn out a little more every second, and after a minute it is hair. Give it a short life and change two of them over.
+
+### 7.152 One fetch from the card a tile
+
+Each `getBufferSubData` makes the page wait for the card, and the wait is long while the card is drawing: 0.8 ms a tile in playback against 0.2 ms at rest. A test on a page at rest hides it. Fetch several tiles at once.
+
+### 7.153 Noise drawn out along a direction
+
+Averaging noise at steps along a flow makes lines only when the step is shorter than the noise's own cell. A longer step makes a row of beads.
+
 ## 8. Sources
 
 | role | source |
@@ -2291,6 +2332,7 @@ A sparse list with its own `map` property stops being an array that anyone can `
 | Clouds | NASA *Blue Marble: Clouds* — NASA/Goddard Space Flight Center, image by Reto Stöckli; `cloud_combined_8192.tif`, published 11 February 2002, a multi-day composite; reduced to `web/imagery/nasa-clouds-4096.jpg` (provenance and hashes in `nasa-clouds.json`); usage per science.nasa.gov/earth/faq |
 | Storms | NOAA GOES-R series ABI, Level 2 cloud and moisture imagery, bands 3 and 13, sixteen tropical cyclones 2018-2024; public domain; scans named in `web/imagery/storms.json` |
 | Real ground | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 256 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/ground.json` |
+| Real ground, closest | ESA WorldCover Sentinel-2 composite 2021, thirty-six places of 31 km at 60 m; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/close.json` |
 | Sea floor, today's crust | GEBCO Compilation Group (2024), GEBCO 2024 Grid, doi:10.5285/1c44ce99-0a0d-5f4f-e063-7086abc0ea0f; public domain; read from the open copy on source.coop; slopes in `web/imagery/floor_*.webp` and `web/floor/` |
 | Ground colour | ESA WorldCover Sentinel-2 composite 2021, 179 places averaged over squares of 28 km, in `build/ground_color.npz`; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0. The display curve was matched to Google Earth pictures by eye and by 17 samples; no such picture is shipped |
 | Real deserts | ESA WorldCover Sentinel-2 composite 2021, twelve places of 600 km; contains modified Copernicus Sentinel data [2021] processed by ESA WorldCover consortium; CC BY 4.0; places in `web/imagery/desert.json` |
