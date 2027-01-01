@@ -74,7 +74,7 @@ const MACHINE=(()=>{
 /* The floor matters: a bound PAIR accounts ~300 MB at 8 bytes/px, and a
    budget below that would evict the very textures being drawn -- permanent
    thrash. 360 keeps one pair plus a little headroom on small devices. */
-const TEX_BUDGET=(MACHINE.mem<8?360:950)*1048576;
+const TEX_BUDGET=(MACHINE.mem<8?360:800)*1048576;      // 800 holds eight ages since each is held once (3.48); 950 held six
 /* Decode-ahead order is by VISUAL IMPORTANCE, not array order: elevation and
    rainfall define the frame, displacement and material coordinates define
    how time LOOKS between frames (uWarp/uMat), and the rest refine. The
@@ -140,6 +140,13 @@ const _bmMissing=new Set();   // kind+i whose file genuinely 404s (legit: not ev
    every settled fetch as tried, so one dropped packet made a field
    permanently missing until reload. */
 const LOADER=new TectonicLoader({concurrency:6,maxBytes:8*1048576});
+/* The pictures that are fetched once and used for the whole visit (ground, ice, desert, sea floor, storms, the ice's edge).
+   One dropped connection left the planet without them until a reload: now they are asked for again after 3, 12 and 48 s,
+   unless the server says there is no such file (3.48). */
+function grab(url,tries=4){
+  return fetch(url).then(r=>{if(r.ok)return r; const e=new Error(url+' '+r.status); e.status=r.status; throw e;})
+    .catch(e=>{ if(tries<2||e.status===404||e.status===410)throw e; return new Promise(go=>setTimeout(go,3000*4**(4-tries))).then(()=>grab(url,tries-1)); });
+}
 const _fieldRetryAt=new Map();   // kind+i -> performance.now() before which a transient failure is left alone
 let _decodeEMA=0;                // ms an elevation-sized createImageBitmap takes here (sizes the playback look-ahead)
 function fieldBlob(i,kind,priority){return LOADER.get(fieldSrc(fieldFile(i,kind)),priority,i);}
@@ -177,6 +184,10 @@ function _cacheEvict(keepKey){
 }
 /* Decode one field into the residency window (idempotent, off-thread). The
    fetch is a cache hit whenever the prefetch pump has been past this file. */
+/* How many keyframes off a map is still worth keeping. Four; but playback makes ground for an age five or six ahead
+   (pumpRoll), and its maps were decoded, thrown away as too far off and decoded again, frame after frame, until the clock
+   came nearer: 287 of 493 at 10 Myr/s, and the ground late for want of them (3.48). */
+function _mapReach(cur){ return state.playing&&_mo.next>=0?Math.max(4,Math.abs(_mo.next-cur)):4; }
 function ensureBitmap(kind,i,force){
   if(!_BITMAPS)return Promise.resolve();
   /* During a scrub only ELEVATION decodes: crust shape is what "change over
@@ -210,7 +221,7 @@ function ensureBitmap(kind,i,force){
         const nb=nearestResidentE(cur);
         lim=Math.max(4,nb<0?1e9:Math.abs(nb-cur));   // closer than what's shown
       }
-      if(Math.abs(i-cur)>lim){bm.close&&bm.close();return;}
+      if(Math.abs(i-cur)>Math.max(lim,_mapReach(cur))){bm.close&&bm.close();return;}
       const e={bm,t:null,u:0,b:bm.width*bm.height*8};
       TEXCACHE.set(key,e);_texBytes+=e.b;_cacheTouch(e);
       _cacheEvict(key);
@@ -222,6 +233,13 @@ function ensureBitmap(kind,i,force){
 function fieldImage(kind,i){
   if(_BITMAPS){const e=TEXCACHE.get(kind+i);return(e&&e.bm)||null;}
   return (kind==='e'?ELI:kind==='r'?RNI:kind==='w'?WLI:kind==='d'?SFI:kind==='o'?OCI:kind==='v'?VLI:kind==='p'?PLI:kind==='i'?ICI:kind==='t'?TCI:kind==='b'?BMI:kind==='g'?GMI:kind==='f'?FRI:kind==='q'?FQI:kind==='x'?FXI:MOI)[i]||null;
+}
+/* Once a map is on the card its unpacked picture is dead weight, 33 MB for the heights alone, and every age was held twice
+   (3.48). What stays in its place says how large it was. Two kinds are read by the page itself (_m, _p) and keep theirs.
+   A lost context has nothing to fill such a texture from again: stacksLost() lets them go and they are decoded anew. */
+function _bmShed(e){
+  const b=e.bm; if(!b||b.gone||!b.close)return; const w=b.width, h=b.height; b.close(); e.bm={width:w,height:h,gone:true,close(){}};
+  const less=e.b-w*h*(e.one?1:4); if(less>0){e.b-=less;_texBytes-=less;}
 }
 function getTex(kind,i){
   const key=kind+i;
@@ -252,7 +270,10 @@ function getTex(kind,i){
     t.minFilter=nearest?THREE.NearestFilter:THREE.LinearFilter;
     t.magFilter=nearest?THREE.NearestFilter:THREE.LinearFilter;
     t.generateMipmaps=false; t.wrapS=THREE.RepeatWrapping; t.wrapT=THREE.ClampToEdgeWrapping;
+    /* Heights and rain are grey, and every shader reads their red alone: one byte a point on the card where four lay (3.48). */
+    if((kind==='e'||kind==='r')&&_sq.get('red')!=='0'){t.format=THREE.RedFormat;t.unpackAlignment=1;e.one=true;}
     t.needsUpdate=true;
+    if(_BITMAPS&&kind!=='m'&&kind!=='p')t.onUpdate=()=>_bmShed(e);
     e.t=t;
   }
   _cacheTouch(e);
@@ -396,7 +417,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-1002';
+const DATA_V='20270101-1432';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -594,7 +615,7 @@ const frameSettled=i=>FIELD_KINDS.every(([k])=>_fieldTried.has(k+i));
    macOS, invisible to RSS) for as long as a reference lives. */
 window.__MEM=()=>{
   let n=0,bytes=0,legacy=0;
-  for(const[k,v]of TEXCACHE){if(v.bm){n++;bytes+=v.bm.width*v.bm.height*4;}}
+  for(const[k,v]of TEXCACHE){if(v.bm&&!v.bm.gone){n++;bytes+=v.bm.width*v.bm.height*4;}}
   for(const[,get]of FIELD_KINDS){for(const im of get()){if(im&&im.width)legacy++;}}
   let sheetBytes=0; for(const s of SHEETS.values())if(s.tex&&s.w)sheetBytes+=s.w*s.w/2*4*(s.rt?1:(s.src?2.33:1.33));   // a shipped sheet: its mipmapped texture, plus the bitmap while its strips are still copying; a baked one: the target
   return {tried:_fieldTried.size,bitmaps:n,pinnedMB:Math.round(bytes/1048576),
@@ -670,7 +691,7 @@ function pumpPrefetch(){
 }
 document.addEventListener('visibilitychange',()=>{
   last=performance.now();   // a hidden tab's clock must not leap on return (dtT is capped anyway)
-  if(!document.hidden)pumpPrefetch();});
+  if(!document.hidden){pumpPrefetch();pumpMinis();}});
 function startPrefetch(){_prefetchOn=true;pumpPrefetch();}
 /* THE BROKER FOLLOWS THE VIEWER. Whenever the pair, the playback direction
    or the speed changes, the window of keyframes the broker may still work
@@ -762,7 +783,7 @@ function queueUploads(f){
   let drains=(state.playing&&!liteNow)?2:1;         // playback burns keyframes faster; the sheet path spreads them thinner
   while(_upQ.length&&drains>0){
     const q=_upQ.shift();
-    if(Math.abs(q.i-f.i)>4)continue;                // stale after a far jump
+    if(Math.abs(q.i-f.i)>_mapReach(f.i))continue;   // stale after a far jump
     const e=TEXCACHE.get(q.k+q.i);
     if(q.k in STK_BANDS){
       const S=TEXCACHE.get('s'+q.i);
@@ -979,7 +1000,7 @@ let _extraBytes=0;   // the preview and cloud bitmaps and textures, outside the 
 function loadPreview(){
   if(_previewJob||_sq.has('nopreview')||!_BITMAPS)return;
   const maxW=Math.min(renderer.capabilities.maxTextureSize,MACHINE.mem<8?2048:4096);
-  _previewJob=LOADER.get('imagery/timeline-preview.webp?v='+IMAGERY_V,2,null)
+  _previewJob=grab('imagery/timeline-preview.webp?v='+IMAGERY_V).then(r=>r.blob())
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none',
       resizeWidth:maxW,resizeHeight:maxW/2,resizeQuality:'high'}))
     .then(bm=>{
@@ -1081,8 +1102,8 @@ let _stormTex=null,_stormJob=null;
 function loadStorms(){
   if(_stormTex||_stormJob||!_cloudTex||!_BITMAPS)return;
   _stormJob=Promise.all([
-      fetch('imagery/storms.json?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error('storms.json '+r.status);return r.json();}),
-      LOADER.get('imagery/storms.webp?v='+IMAGERY_V,1,null)
+      grab('imagery/storms.json?v='+IMAGERY_V).then(r=>r.json()),
+      grab('imagery/storms.webp?v='+IMAGERY_V).then(r=>r.blob())
         .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))])
     .then(([meta,bm])=>{
       const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace;
@@ -1102,7 +1123,8 @@ function initGL(){
      then reads in the SAME task, which the spec guarantees without preserve.
      MSAA stays: the globe interior is shaded per-pixel either way, but the
      silhouette against the stars and the overlay LINES visibly need it. */
-  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:false});
+  try{ renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:false}); }
+  catch(e){ cardGone('The browser gave this page no graphics card. Quit the browser and open it again.'); throw e; }
   renderer.setPixelRatio(renderScale());
   scene=new THREE.Scene();
   cam=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.01,100);
@@ -1189,13 +1211,13 @@ function initGL(){
      old picture until it has loaded. 2048x2048 RGBA, mipmapped, repeat. */
   mat.uniforms.uAtlas.value=new THREE.DataTexture(new Uint8Array([128,128,128,255]),1,1,THREE.RGBAFormat);
   mat.uniforms.uAtlas.value.needsUpdate=true;
-  fetch('atlas.webp?v='+FIELD_V).then(r=>{if(!r.ok)throw 0;return r.blob();})
+  grab('atlas.webp?v='+FIELD_V).then(r=>r.blob())
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{const t=new THREE.Texture(bm);t.flipY=false;t.colorSpace=THREE.NoColorSpace;
       t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;
       t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.RepeatWrapping;t.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
       t.needsUpdate=true;mat.uniforms.uAtlas.value=t;mat.uniforms.uAtlasOn.value=_sq.has('noatlas')?0:1;
-      for(const s of SHEETS.values())s.ready=false;   // sheets baked without it are stale
+      for(const s of SHEETS.values())if(s.rt)s.ready=false;   // sheets baked here without it are stale; the shipped ones were made with it
     }).catch(()=>{});
   // Neutral fallback for the ocean-structure field: mid-grey is "no data" (age
   // 0.5, spreading vector 0 -> aniso 0), so a keyframe whose _o failed to load
@@ -1262,6 +1284,9 @@ function initGL(){
   mapClouds=new THREE.Mesh(mapMesh.geometry,mmat);
   mapClouds.renderOrder=2; mapClouds.visible=false; mapClouds.layers.set(CLOUD_LAYER); scene.add(mapClouds);
   cam.layers.enableAll(); orthoCam.layers.enableAll();
+  /* Mostly the card comes back in a second or two. After a few losses the browser keeps it, and the page was white without a word (3.47). */
+  let _gone=0; cv.addEventListener('webglcontextlost',()=>{ clearTimeout(_gone); _gone=setTimeout(()=>cardGone('The graphics card was taken away and did not come back. Reload the page; if that fails, quit the browser and open it again.'),6000); });
+  cv.addEventListener('webglcontextrestored',()=>{ clearTimeout(_gone); if(_goneShown)$('#load').classList.add('done'); });
   // a lost context takes the cache with it; it is rebuilt on demand
   cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
@@ -1269,9 +1294,9 @@ function initGL(){
     _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
   });
   /* A stack is put together on the card and has nothing to be filled from again but its parts (3.44). */
-  const stacksLost=()=>{ for(const [k,e] of [...TEXCACHE])if(e.have){ e.t.dispose(); _texBytes-=e.b; TEXCACHE.delete(k); } };
+  const stacksLost=()=>{ for(const [k,e] of [...TEXCACHE])if(e.have||e.bm&&e.bm.gone){ if(e.t)e.t.dispose(); _texBytes-=e.b; TEXCACHE.delete(k); } };
   cv.addEventListener('webglcontextlost',stacksLost);
-  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); for(const i of [...SHEETS.keys()])_sheetDrop(i); _bakeJob=null; if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -3669,7 +3694,7 @@ function pumpSheetStrips(rawMs,urgent){
       createImageBitmap(s.src,0,y0,s.src.width,y1-y0,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
         .then(strip=>{
           s.inflight--;
-          if(SHEETS.get(i)!==s){strip.close();return;}          // dropped while the strip was cut
+          if(SHEETS.get(i)!==s||renderer.getContext().isContextLost()){strip.close();return;}          // dropped while the strip was cut; or the card is away, and its return empties them all
           const last=(s.done===s.strips-1);
           s.tex.generateMipmaps=last;
           const gl=renderer.getContext(); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);
@@ -3991,9 +4016,9 @@ const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeo
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
-const PYR_FADE=360; let PYR_CAP,PYR_PARS,PYR_LAG,PYR_PER,PYR_DEEP;
+const PYR_FADE=360; let PYR_CAP,PYR_PARS,PYR_LAG,PYR_PER,PYR_DEEP,PYR_IDLE;
 /* What a strong card and a modest one are asked for: tiles held, parents' ground kept, how late the card may run, pixels a cell. */
-function _pyrTune(){ const top=_bigGpu&&MACHINE.top; PYR_CAP=top?1600:_bigGpu?1050:300; PYR_PARS=_bigGpu?400:120; PYR_LAG=_bigGpu?45:30; PYR_PER=top?1.06:_bigGpu?1.3:1.8; PYR_DEEP=_bigGpu?90:24; }
+function _pyrTune(){ const top=_bigGpu&&MACHINE.top; PYR_CAP=top?1600:_bigGpu?1050:300; PYR_PARS=_bigGpu?400:120; PYR_LAG=_bigGpu?45:30; PYR_PER=top?1.06:_bigGpu?1.3:1.8; PYR_DEEP=_bigGpu?90:24; PYR_IDLE=_bigGpu?90:30; }
 _pyrTune();
 /* WHERE CUTTING IS SLOW (3.42.1). A browser can be told to run without its compiler, by an employer's policy or a lockdown
    mode: WebAssembly is then missing altogether, and a tile takes a worker ten seconds in place of a tenth of one. The
@@ -4087,12 +4112,15 @@ function pyrLevel(px){return Math.max(1,Math.min(_closeTex?PYR_TOP:_lean||_close
 /* THE STACK (3.41). Every finished tile is a page of one array texture, taken once at the start and used again and
    again. A texture of its own for each, made and thrown away by the hundred, was half of the freezes of a second in a
    zoom; and a stack can be drawn in one call however many tiles there are. */
+/* No card, no planet: say so, where the page would otherwise stand still at 0% or turn white. */
+var _goneShown=false; function cardGone(t){ const l=$('#load'); if(!l)return; _goneShown=true; l.classList.remove('done'); const a=l.querySelector('.ring'), b=l.querySelector('.lt'), c=l.querySelector('.lp'); if(a)a.style.display='none'; if(b)b.textContent='No graphics card'; if(c)c.textContent=t; }
 let _stack=null;
 function _stackInit(){
-  if(_stack)return _stack; const gl=renderer.getContext(), n=TectonicCarve.N, st=renderer.state; let cap=Math.min(PYR_CAP,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), h=null;
+  if(_stack)return _stack; const gl=renderer.getContext(), n=TectonicCarve.N; if(gl.isContextLost())return null;      // not now is not never: asked for while the card was away, the stack was given up and close ground stayed away until a reload (3.47)
+  const st=renderer.state; let cap=Math.min(PYR_CAP,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), h=null;
   for(let i=0;i<20&&gl.getError();i++);
   for(;cap>=60;cap>>=1){ h=gl.createTexture(); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,h); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,5,gl.RGBA8,n,n,cap); if(!gl.getError())break; st.unbindTexture(); gl.deleteTexture(h); h=null; }
-  if(!h){_pyr.failed=true;return null;}
+  if(!h){_pyr.failed=_pyr.noRoom=true;return null;}
   const P=(k,v)=>gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); P(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); P(gl.TEXTURE_MAG_FILTER,gl.LINEAR); P(gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   const an=gl.getExtension('EXT_texture_filter_anisotropic'); if(an)P(an.TEXTURE_MAX_ANISOTROPY_EXT,_bigGpu?4:1);
   const tex=new THREE.DataArrayTexture(null,n,n,cap); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
@@ -4148,10 +4176,14 @@ function _poolProbe(ms){
 function _workersSet(n){ _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
 function _pyrWorker(){
   const w=new Worker('carve.js?v='+CARVE_V); w.load=0;
-  w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
+  w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
-  w.onerror=e=>{ console.warn('carve worker',e&&e.message); _pyr.failed=true; };
+  /* One that falls over is replaced and its tiles are asked for again; only four in a row without a tile between them
+     mean that carving does not work here (3.48). Until then the first fall ended it for good. */
+  w.onerror=e=>{ console.warn('carve worker',e&&e.message); if(w.gone)return; w.gone=true; w.terminate(); const i=_pyr.pool.indexOf(w); if(i>=0)_pyr.pool.splice(i,1);
+    for(const [id,t] of [..._pyr.jobs])if(t.wk===w){ _pyr.jobs.delete(id); t.state=0; t.wk=null; _pyr.dirty=true; } _pyr.flight=Math.max(0,_pyr.flight-w.load);
+    _pyr.fell=(_pyr.fell||0)+1; if(_pyr.fell>=4)_pyr.failed=true; };
   return w;
 }
 /* ---- a tile's inputs, read back without waiting for the graphics card ---- */
@@ -4287,7 +4319,7 @@ function _pyrHarvest(rawMs){
     const p=T.parentOf(t.L,t.r,t.c), pt=p&&_pyr.tiles.get(p.join('_')), par=pt&&pt.par;
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
-    w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; _pyr.jobs.set(id,t);
+    w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; t.wk=w; _pyr.jobs.set(id,t);
     if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
   }
 }
@@ -4422,14 +4454,22 @@ function _pyrDraw(t,plain){           // asks for it: _batchRun() draws it with 
   const page=_page()||(t.img&&t.plain?t.img:0); if(!page){_bq.full=true;return 0;}      // no page left: in its own place
   const T=TectonicCarve; _bq.cells++; if(plain)t.on=null; _bq.draw.push({t,page,plain:!!plain,win:T.tileWin(t.L,t.r,t.c)}); return T.N*T.N*(t.px?1.3:1);
 }
-function _pyrTrim(){
+/* A tile cut for a view that has been left keeps 1.2 MB and is never drawn: 634 MB after 24 s of turning. The oldest go
+   beyond a few that a turn back may want (3.48). */
+function _pyrIdle(want){
+  let idle=[]; for(const t of _pyr.tiles.values())if(t.px&&t.px!==_flatPx&&!t.img&&!t.deep&&t.state===3)idle.push(t); if(idle.length<=PYR_IDLE)return;
+  const in_=new Set(want.map(q=>q.id)); idle=idle.filter(t=>!in_.has(t.id)); if(idle.length<=PYR_IDLE)return;
+  idle.sort((a,b)=>a.used-b.used); for(const t of idle.slice(0,idle.length-PYR_IDLE))_pxDrop(t);
+}
+function _pyrTrim(want=_pyr.want){
+  _pyrIdle(want);
   /* Which parents' ground to let go: what no tile still to be cut is waiting
      for, then what the last in line wait for. By age or level alone, a busy
      background let go of the very ones the view needed, and it was never
      finished (3.38). */
   const ps=[..._pyr.tiles.values()].filter(t=>t.par); if(ps.length<=PYR_PARS+20)return;
   const T=TectonicCarve, rank=new Map(); let k=0;
-  for(const q of _pyr.want){ const t=_pyr.tiles.get(q.id); if(q.L<2||(t&&(t.img||t.px||t.sea)))continue; let p=T.parentOf(q.L,q.r,q.c); while(p){ const id=p.join('_'); if(rank.has(id))break; rank.set(id,k++); p=T.parentOf(p[0],p[1],p[2]); } }
+  for(const q of want){ const t=_pyr.tiles.get(q.id); if(q.L<2||(t&&(t.img||t.px||t.sea)))continue; let p=T.parentOf(q.L,q.r,q.c); while(p){ const id=p.join('_'); if(rank.has(id))break; rank.set(id,k++); p=T.parentOf(p[0],p[1],p[2]); } }
   const at=t=>rank.has(t.id)?rank.get(t.id):1e9; for(const t of ps.sort((a,b)=>at(b)-at(a)||b.L-a.L||a.used-b.used).slice(0,ps.length-PYR_PARS))_parDrop(t);
 }
 /* LOOKING AHEAD (3.37). A view takes a few hundred tiles, and even compiled the
@@ -4488,7 +4528,7 @@ function pumpPyramid(rawMs){
   _pyrPace(rawMs);
   _finePump(); const p0=performance.now(); _pyrHarvest(rawMs);
   const now=performance.now(); _pt('harvest',now-p0); const L=pyrLevel(v.px), rest=now-(loop._sigAt||0)>400, H=_pyrAhead(v,now); _pyr.mark=_pyr.clock+1; _pyr.level=L;
-  const sig=[A.id,L,v.px.toFixed(4),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
+  const sig=[A.id,L,v.px.toFixed(4),v.x0.toFixed(3),v.y1.toFixed(3),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
   let want=_pyr.want;
   if(sig!==_pyr.sig||H.on){
     _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=_pyrNeed(v,L,null,Math.floor(_stack.cap*0.74)); for(const t of need)t.nd=st; _pyr.need=need.length;
@@ -4498,7 +4538,7 @@ function pumpPyramid(rawMs){
       const mid=(T)=>T.map(t=>{const x=t.x*v.E.x+t.y*v.E.y+t.z*v.E.z-X, y=t.x*v.N.x+t.y*v.N.y+t.z*v.N.z-Y; return [x*x+y*y,t];}).sort((a,b)=>a[0]-b[0]).map(q=>q[1]);
       for(const t of need)if(t.L===1)put(t);
       for(let l=1;l<=Math.max(L,La);l++){ mid(l<=La?pyrIn(l,v,H.box,0):[]).forEach(put); if(H.q>0.8)mid(need.filter(t=>t.L===l)).forEach(put); }
-      need.forEach(put); if(want.length>_stack.cap*0.8)want.length=Math.floor(_stack.cap*0.8);
+      need.forEach(put); const most=Math.floor(_stack.cap*0.8); for(let k=most;k<want.length;k++)want[k].sp=0; if(want.length>most)want.length=most;      // one that is not asked for has no claim on a page (3.48)
     }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(_stack.cap*0.9)-need.length))):need;
     /* RIGHT AFTER THE TIMELINE STOPS (3.41) the view still shows the ground of the age before, carried along, and looks whole.
        What it lacks is the ground round about, which a turn of the globe brings in: that goes first, then the coarsest level
@@ -4793,10 +4833,10 @@ const _mo={at:-1e9,age:null,pic:null,lvl:new Map(),pk:1,busy:false,li:0,rollS:3,
 function timeMoving(){return state.playing||_scrubbing||performance.now()-_mo.at<160;}
 async function loadMinis(){
   if(_sq.has('nominis')||!_BITMAPS)return;
-  try{const r=await fetch(MINI_BASE+'manifest.json?v='+SHEET_V); if(!r.ok)return; const m=await r.json(); _miniFiles=m&&m.files||null; setTimeout(pumpMinis,1500);}catch(e){}
+  try{const r=await grab(MINI_BASE+'manifest.json?v='+SHEET_V); const m=await r.json(); _miniFiles=m&&m.files||null; setTimeout(pumpMinis,1500);}catch(e){}
 }
 function pumpMinis(){
-  if(!_miniFiles)return;
+  if(!_miniFiles||document.hidden)return;                 // a hidden tab fetches nothing; visibilitychange takes it up again
   const n=DATA.timeline.length, lim=_lean||navigator.connection&&navigator.connection.saveData?20:n;
   while(_miniBusy<(_pairIn()?4:1)){                      // one at a time while the age on screen still waits for its own files (3.41.1)
     const c=curFrame().i; let i=-1;
@@ -4814,7 +4854,7 @@ let _iceFront=null, _iceBend=null;
 function iceClock(B,i,t){ const q=B&&B[i]; if(!q)return t; const x=Math.min(15.999,Math.max(0,t*16)), k=Math.floor(x), a=k?q[k-1]:0, b=k<15?q[k]:1; return a+(b-a)*(x-k); }
 async function loadIceFront(){
   if(_sq.get('front')==='0'||!_BITMAPS)return;
-  try{ const [r,j]=await Promise.all([fetch('icefront.webp?v='+DATA_V),fetch('icefront.json?v='+DATA_V)]); if(!r.ok||!j.ok)return; _iceBend=await j.json(); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
+  try{ const [r,j]=await Promise.all([grab('icefront.webp?v='+DATA_V),grab('icefront.json?v='+DATA_V)]); _iceBend=await j.json(); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'});
     const t=new THREE.Texture(bm,undefined,undefined,undefined,undefined,undefined,THREE.RedFormat); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.generateMipmaps=false; t.minFilter=t.magFilter=THREE.LinearFilter; t.unpackAlignment=1; t.needsUpdate=true;
     const c=document.createElement('canvas'); c.width=1024; c.height=512; const x=c.getContext('2d',{willReadFrequently:true}); x.drawImage(bm,0,0,1024,512); _iceCells=x.getImageData(0,0,1024,512).data; _iceFront=t; }catch(e){}
 }
@@ -5021,7 +5061,7 @@ function pumpRoll(rawMs){
     R.bare=bare.length; R.want=bare.concat(rest,_pyrSpare(w,L,Math.max(0,cap-need.length)));
   }
   if(!R.want.some(q=>{const t=_pyr.tiles.get(q.id);return !t||!t.img;})){_pyr.left=0;R.done=true;}
-  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate||_pyr.flight>=_afloat()-1)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
+  else{ const d0=_pyr.drawn; bindStill(R.k); _pyr.mark=_pyr.clock+1; _pyr.finer=false; _pyrWork(R.want,now); _pyrTrim(R.want); const r=(_pyr.drawn-d0)*1000/Math.max(8,rawMs); if(!_pace.n||_pace.n>=4||r>_mo.rate||_pyr.flight>=_afloat()-1)_mo.rate=(_mo.rate||100)+(r-(_mo.rate||100))*0.02; /* what the card can do, so not while it is held back */ R.done=_pyr.left===0; }                                                         // bindTextures() puts the pair on screen back before the next frame
   if(!R.up){ R.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); if(_pyr.left===0||!R.cover){ R.up=true; if(R.cover)R.rise=now; for(const t of R.tiles.values())if(t.img&&!(t.a>0))t.born=now; _pyr.dirty=true; } }
   if(R.done&&!R.first){ R.first=now; _mo.rolled++; _mo.rollS=Math.max(1.2,Math.min(12,Math.min((now-R.born)/1000,1.4*_pyr.need/Math.max(40,_mo.rate||100))+1.6));      /* the time it would have taken in haste */ _mo.log.push([T[R.k].age,_pyr.need,R.L,Math.round(now-R.born),+state.age.toFixed(1)]); if(_mo.log.length>30)_mo.log.shift(); }
 }
@@ -5046,7 +5086,7 @@ function _bareFirst(list,age){
 let _groundTex=null, _iceTex=null, _sandTex=null, _floorTex=null, _closeTex=null;
 if(+(_sq.get('ground')??1)>0){
   // and the real ice of 3.39, on a unit of its own; the plane waits for both
-  const lib=f=>fetch('imagery/'+f+'?v='+IMAGERY_V).then(r=>{if(!r.ok)throw new Error(f+' '+r.status);return r.blob();})
+  const lib=f=>grab('imagery/'+f+'?v='+IMAGERY_V).then(r=>r.blob())
     .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'})).then(bm=>{
       const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;
       t.minFilter=THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=true; t.needsUpdate=true; return t; });
@@ -5057,7 +5097,7 @@ if(+(_sq.get('ground')??1)>0){
    how old the crust is today. Grey pictures, one byte a pixel on the card. About 11 MB, asked for after the rest. */
 function floorLoad(){
   if(floorLoad.on||!(mat.uniforms.uFloor.value.x>0)||_lean)return; floorLoad.on=true;
-  const big=renderer.capabilities.maxTextureSize>=8192, one=(src,o,wrap)=>fetch(src).then(r=>{if(!r.ok)throw new Error(src+' '+r.status);return r.blob();}).then(b=>createImageBitmap(b,Object.assign({colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'},o))).then(bm=>{
+  const big=renderer.capabilities.maxTextureSize>=8192, one=(src,o,wrap)=>grab(src).then(r=>r.blob()).then(b=>createImageBitmap(b,Object.assign({colorSpaceConversion:'none',premultiplyAlpha:'none',imageOrientation:'flipY'},o))).then(bm=>{
     const t=new THREE.Texture(bm); t.flipY=false; t.colorSpace=THREE.NoColorSpace; if(!wrap[1])t.format=THREE.RedFormat; t.wrapS=wrap[0]?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping; t.wrapT=THREE.ClampToEdgeWrapping;
     t.minFilter=wrap[1]?THREE.LinearFilter:THREE.LinearMipmapLinearFilter; t.magFilter=THREE.LinearFilter; t.generateMipmaps=!wrap[1]; t.unpackAlignment=1; t.onUpdate=()=>{bm.close&&bm.close();}; t.needsUpdate=true; return t; });
   const q=f=>'imagery/'+f+'?v='+IMAGERY_V, s=big?{}:{resizeWidth:4096,resizeHeight:2048,resizeQuality:'high'};
@@ -5072,7 +5112,7 @@ function _fineInit(){
   gl.texStorage3D(gl.TEXTURE_2D_ARRAY,1,gl.R8,FINE_W,FINE_W,FINE_N*2); for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); st.unbindTexture();
   const tex=new THREE.DataArrayTexture(null,FINE_W,FINE_W,FINE_N*2); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
   _fine={tex,h,on:new Map(),free:Array.from({length:FINE_N},(_,i)=>i),got:null,up:[],n:0,fly:0};
-  fetch('floor/index.json?v='+IMAGERY_V).then(r=>r.json()).then(j=>{_fine.got=new Set(j.have);}).catch(e=>{_fine.got=new Set();console.warn('sea floor sheets',e.message);}); return _fine;
+  grab('floor/index.json?v='+IMAGERY_V).then(r=>r.json()).then(j=>{_fine.got=new Set(j.have);}).catch(e=>{_fine.got=new Set();console.warn('sea floor sheets',e.message);}); return _fine;
 }
 /* The sheets under a tile: where its crust is today, at nine points of it. */
 const _fq=new THREE.Quaternion(), _fv=new THREE.Vector3();
@@ -5301,6 +5341,8 @@ function loop(now,force){
      where it was rather than leaping. */
   const dt=Math.min(.05,rawMs/1000), dtT=Math.min(.5,rawMs/1000);last=now;
   if(_ambientFrame){requestAnimationFrame(loop);return;}   // the ambient page is up: idle beneath it
+  /* No card, no frame (3.47): every copy would go into nothing and be ticked off as done, and the planet came back grey. */
+  if(renderer.getContext().isContextLost()){ if(!force)requestAnimationFrame(loop); return; }
   _frameNo++;
   /* THE WEATHER CLOCK (the Atlas port): a third clock, apart from the age and
      from the sea-sheen's uTime. It runs while the app is paused with clouds
