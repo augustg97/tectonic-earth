@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0219';
+const DATA_V='20270101-0250';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -2374,6 +2374,7 @@ function openInfo(o){
 function jumpTo(age){
   state.age=Math.max(-250,Math.min(1000,age));
   state.playing=false;syncPlay();syncSlider();
+  ageStep();                                   // before the new age's maps are bound: the ground on screen still has to note where its crust was (3.45.1)
   bindTextures();buildBoundaries();buildHotspots();buildVectors();updateReadout();
   markSidebarCurrent();markGlaciationList();markClimateEventList();markInterchangeList();
 }
@@ -4007,8 +4008,8 @@ function _latMake(L,r,c,R,nc){
 function pyrLattice(L){
   if(_lattice[L])return _lattice[L];
   const T=TectonicCarve, out=[], R=T.rows(L);
-  out.at=[]; out.nc=[]; let n=0; for(let r=0;r<R;r++){ out.at.push(n); const nc=T.cols(L,r); out.nc.push(nc); n+=nc; if(L<6)for(let c=0;c<nc;c++)out.push(_latMake(L,r,c,R,nc)); }
-  if(L>5)out.lazy=new Map();
+  out.at=[]; out.nc=[]; let n=0; for(let r=0;r<R;r++){ out.at.push(n); const nc=T.cols(L,r); out.nc.push(nc); n+=nc; if(L<5)for(let c=0;c<nc;c++)out.push(_latMake(L,r,c,R,nc)); }
+  if(L>4)out.lazy=new Map();
   return _lattice[L]=out;
 }
 function latAt(L,r,c){
@@ -4218,7 +4219,7 @@ function _pyrRead(t){
    machine with many cores: more where frames come at full rate (3.38). */
 function _pyrHarvest(rawMs){
   const T=TectonicCarve, n=T.N, gl=renderer.getContext(), t0=performance.now();
-  const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
+  const most=!_bigGpu?rawMs<26?5:3:!state.playing&&t0-(loop._sigAt||0)>250?14:state.playing?rawMs<19?5:3:rawMs<19?8:5;      // while the view rests the page has time for more (3.41)
   while(_pyr.reads.length&&performance.now()-t0<most){
     const q=_pyr.reads[0], s=gl.clientWaitSync(q.s,0,0); if(s===gl.TIMEOUT_EXPIRED)return;
     _pyr.reads.shift(); if(q.last)gl.deleteSync(q.s); const t=q.t, live=_pyr.tiles.get(t.id)===t;
@@ -4619,10 +4620,14 @@ function _tileOver(r,N,Lv){                   // the tiles of r that no ground o
 }
 function _refW(r){ return r.w=(1-_sm(0.02,0.35,Math.abs(r.snow-mat.uniforms.uSnowball.value)))*Math.max(1-_sm(25,70,Math.abs(r.age-state.age)),0.6*(1-_sm(60,140,Math.abs(r.age-state.age)))); }      // a frozen sea's cracks are not the open sea's, and after a long jump today's Great Lakes are not Pangaea's (3.42.1; it was 150 to 600)
 /* The older ground that still has something to show, oldest first. */
-function _oldRefs(Lv){
-  const out=[], N=[];
+function _oldRefs(Lv,top){
+  const out=[], N=top&&top.w>0.97?[top]:[], now=state.age;
   for(let i=_refs.length-1;i>=0;i--){ const r=_refs[i]; if(_refW(r)<0.01||!r.low)continue;
-    const key=r.n+':'+Lv+':'+N.map(n=>n.id).join(); if(r.hk!==key){ r.hk=key; r.hid=_tileOver(r,N,Lv); if(N.length&&!r.hid)r.hk=''; r.left=0; for(const t of r.tiles.values())if(t.img&&t.L<=Lv&&!(r.hid&&r.hid.has(t)))r.left++; }
+    /* Ground made for an age that is still ahead has gaps, where its shore or its folds have yet to come, and the ground from
+       behind fills them. Newer ground hides older only once the clock has reached it, or where both lie on one side (3.45.1;
+       a whole region lost its detail in one frame when the ground ahead was done). */
+    const H=N.filter(n=>Math.abs(n.age-now)<1.2||(r.age-now)*(n.age-now)>0&&Math.abs(n.age-now)<Math.abs(r.age-now));
+    const key=r.n+':'+Lv+':'+H.map(n=>n.id).join(); if(r.hk!==key){ r.hk=key; r.hid=_tileOver(r,H,Lv); if(H.length&&!r.hid)r.hk=''; r.left=0; for(const t of r.tiles.values())if(t.img&&t.L<=Lv&&!(r.hid&&r.hid.has(t)))r.left++; }
     if(!r.left||!_refPlace(r))continue; out.unshift(r); if(r.w>0.97)N.push(r); }
   return out;
 }
@@ -4662,7 +4667,7 @@ function pyrWindow(){
   const held=t=>t.L>Lv&&!(t.a>0&&t.L===Lv+1)||!(t.a>0)&&_pyrHolds(t,A);
   let more=false; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
   if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
-  const old=_refs.length&&!(live&&A.done&&!more&&!_pyr.left)?_oldRefs(Lv):[];
+  const whole=live&&A.done&&!more&&!_pyr.left, old=_refs.length&&!(whole&&!A.mov)?_oldRefs(Lv,whole?A:null):[];
   /* anything new? */
   const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
   const step=_pyr.dirty&&now-(_pyr.laidAt||0)>14||old.some(r=>r.mov&&r.it<12)||(live&&A.mov&&A.it<12), pk=e.join()+'|'+old.map(r=>r.id+':'+r.n+':'+r.w.toFixed(3)+':'+r.mk).join()+'|'+(A&&live?A.id+':'+A.mk+':'+A.w:'')+'|'+U.mixf.value+'|'+(old.length||A&&A.mov?_picKey():'');
