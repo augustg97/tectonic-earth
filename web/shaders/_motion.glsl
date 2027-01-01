@@ -9,13 +9,12 @@ vec3 mvN(vec3 p){ return cross(mvE(p),p)*-1.0; }
    and the side with more weight is read by itself: the line stays a line, and smooth. Apart means nearly three times
    as far from each other as the points of the map are (3.43). It was 76 km on any map, which the far corner of a cell
    reaches as soon as the ground is drawn out by 1.4: whole regions fell into cells with an edge round each. */
-float mvOne=1.0;      // stays 1 as long as every point read round a place belongs to one crust (index__TVERT asks)
 vec4 mvRead(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
   vec4 a=texture2D(t,i/n), b=texture2D(t,(i+vec2(1.0,0.0))/n), c=texture2D(t,(i+vec2(0.0,1.0))/n), d=texture2D(t,(i+vec2(1.0,1.0))/n);
   vec4 w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y);
   float m=9.1/n.y; vec4 k=vec4(1.0,step(length(b-a),m),step(length(c-a),m),step(length(d-a),1.41*m)), g=w*k, o=w-g;
-  mvOne*=k.y*k.z*k.w; if(g.x+g.y+g.z+g.w<0.5) g=o;
+  if(g.x+g.y+g.z+g.w<0.5) g=o;
   return (a*g.x+b*g.y+c*g.z+d*g.w)/max(g.x+g.y+g.z+g.w,1e-5);
 }
 /* The map itself: xy back to the younger keyframe, zw on to the older, and in whole twos of x the share of the older
@@ -28,7 +27,6 @@ vec4 mvWay(sampler2D t, vec2 q){
   vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
   for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
-  vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
   mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
