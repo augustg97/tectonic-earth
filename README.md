@@ -2239,6 +2239,13 @@ Ninety parents at a time may hold ground for their children, and a tile with a c
 
 Relief from the 10 km map, used as a hard gate for sand, cut a block with straight sides out of a sand sea (180 Ma, 17 W 37 S). The gate thins the sand in rags now, and the carved slopes decide the rest. The same holds for any threshold on a coarse map: give it a noise about as wide as its cells.
 
+### 7.147 A list cut to length after its members are marked
+
+`_pyrSpare()` marked every tile it looked at as wanted and then cut the list to the room there was. A tile past the cut was
+never made, and still kept its page, since wanted tiles are not let go. After some zooms (1.20 to 1.16 over 12 E 40 N) no
+page was free and the globe never came to rest; with a small stack the view itself could stay unfinished. A tile is marked
+only when it is on the list. Found by reading the code from outside (Astra, 3.45); pictures never showed it.
+
 ## 8. Sources
 
 | role | source |
