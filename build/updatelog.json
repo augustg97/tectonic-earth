@@ -2,28 +2,6 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
-   "version": "3.47",
-   "date": "1 January 2027",
-   "title": "Water and woods, drawn out",
-   "summary": "Great lakes, old shallow seas and the edges of woods look natural from far out.",
-   "sections": [
-    {
-     "name": "Water",
-     "items": [
-      "A great lake is one kind of water, with shoals and hollows on its floor. Lakes hundreds of km wide changed color in pale blocks.",
-      "Banks and bars in old shallow seas are drawn out as currents draw them, where they looked like patches of fog."
-     ]
-    },
-    {
-     "name": "Land",
-     "items": [
-      "Woods and grass meet in tongues and clearings. From far out the border was speckled like lichen, with rows of dots over hill country.",
-      "Trees in a savanna stand in loose drifts that travel with the land."
-     ]
-    }
-   ]
-  },
-  {
    "version": "3.46.1",
    "date": "1 January 2027",
    "title": "Smoother time, close up",

@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-1335';
+const DATA_V='20270101-1002';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -1271,7 +1271,7 @@ function initGL(){
   /* A stack is put together on the card and has nothing to be filled from again but its parts (3.44). */
   const stacksLost=()=>{ for(const [k,e] of [...TEXCACHE])if(e.have){ e.t.dispose(); _texBytes-=e.b; TEXCACHE.delete(k); } };
   cv.addEventListener('webglcontextlost',stacksLost);
-  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -4089,11 +4089,10 @@ function pyrLevel(px){return Math.max(1,Math.min(_closeTex?PYR_TOP:_lean||_close
    zoom; and a stack can be drawn in one call however many tiles there are. */
 let _stack=null;
 function _stackInit(){
-  if(_stack)return _stack; const gl=renderer.getContext(), n=TectonicCarve.N; if(gl.isContextLost())return null;      // not now is not never: asked for while the card was away, the stack was given up and close ground stayed away until a reload (3.47)
-  const st=renderer.state; let cap=Math.min(PYR_CAP,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), h=null;
+  if(_stack)return _stack; const gl=renderer.getContext(), n=TectonicCarve.N, st=renderer.state; let cap=Math.min(PYR_CAP,gl.getParameter(gl.MAX_ARRAY_TEXTURE_LAYERS)), h=null;
   for(let i=0;i<20&&gl.getError();i++);
   for(;cap>=60;cap>>=1){ h=gl.createTexture(); st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY,h); gl.texStorage3D(gl.TEXTURE_2D_ARRAY,5,gl.RGBA8,n,n,cap); if(!gl.getError())break; st.unbindTexture(); gl.deleteTexture(h); h=null; }
-  if(!h){_pyr.failed=_pyr.noRoom=true;return null;}
+  if(!h){_pyr.failed=true;return null;}
   const P=(k,v)=>gl.texParameteri(gl.TEXTURE_2D_ARRAY,k,v); P(gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR); P(gl.TEXTURE_MAG_FILTER,gl.LINEAR); P(gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); P(gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
   const an=gl.getExtension('EXT_texture_filter_anisotropic'); if(an)P(an.TEXTURE_MAX_ANISOTROPY_EXT,_bigGpu?4:1);
   const tex=new THREE.DataArrayTexture(null,n,n,cap); tex.version=0; const q=renderer.properties.get(tex); q.__webglTexture=h; q.__webglInit=true;
