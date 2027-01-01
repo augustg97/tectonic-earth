@@ -20,7 +20,7 @@ float kept(vec3 a, vec3 p){
   return (1.0-smoothstep(1.6,3.0,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(3.0,6.0,max(dt,1.0/max(dt,1e-3))));
 }
 void main(){
-  if(uLoose>0.5&&uLoose<1.5&&vKp>0.999) discard;                // the same ground lies over this place at full strength
+  if(uLoose>0.5&&vKp>0.999) discard;                // other ground lies over this place at full strength: this one, or the older
   vec2 q=vQ, ru=vRect.xy+q*vRect.zw; float w=uW, here=-1.0, ok=1.0;
   if(uMov>0.5){
     vec3 x=normalize(vP); vec2 un=mvUv(x), ua=un, ub=un; float gm=mixf;
