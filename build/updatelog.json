@@ -2,30 +2,6 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
-   "version": "3.48",
-   "date": "1 January 2027",
-   "title": "Lighter and steadier",
-   "summary": "Less memory, ground that is ready sooner while time runs, and a list of faults gone.",
-   "sections": [
-    {
-     "name": "Speed",
-     "items": [
-      "The maps for the ages ahead are unpacked once. At fast playback more than half were thrown away and unpacked again, and the ground came late for want of them.",
-      "Every map is held once in memory, where it was held twice, and ground cut for a view you have left is let go."
-     ]
-    },
-    {
-     "name": "Reliability",
-     "items": [
-      "A download that fails is tried again. One lost connection could leave the planet without its real ground, storms or sea floor for the whole visit.",
-      "If one of the helpers that carve valleys stops, another takes its place.",
-      "Making the window wider brings in the ground at its new edges at once.",
-      "A tab in the background no longer goes on downloading small pictures."
-     ]
-    }
-   ]
-  },
-  {
    "version": "3.47",
    "date": "1 January 2027",
    "title": "Water and woods, drawn out",
