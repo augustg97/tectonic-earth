@@ -21,11 +21,15 @@ Paste this whole file as the first message of a new session.
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: no more waiting for the card (3.49, 2027-01-01)
+## The latest round: a clean zoom (3.50, 2027-01-01)
 
-README §5.46, traps 7.159-7.161. Second release of the speed plan, and the fix for browsers without WebAssembly (the M5 Max): `web/carvegpu.js` cuts the valleys as WebGPU compute. Any change of `carve.c` has to be made in `carve.js` and `carvegpu.js` too; `build/carve_test.js` and `build/carvegpu_test.js` compare them. Still open: at 10 Myr/s close in the ground comes 5 to 12 Myr late. An age needs 300 to 480 tiles and about 3 s and is begun 2 s ahead; the cap of four tiles a frame holds in 80% of the frames (16 a frame brings it to 3 Myr late, at 41 frames a second in place of 48). 3.50, a clean zoom, is built on branch work and being measured.
+README §5.47. Third release of the speed plan. Next, 3.51: world sheets of 8192 x 4096 from a map repository of their own (this site would pass the 1 GB of GitHub Pages with them), packed as BC7 on the card (`build/probe/bc7.js` on branch work: 45 MB each, as today's), and baked from new height maps without boxes and dots (`natural_coast.py`).
 
-## The round before: faults and memory (3.48, 2027-01-01)
+## The round before: no more waiting for the card (3.49, 2027-01-01)
+
+README §5.46, traps 7.159-7.161. Second release of the speed plan, and the fix for browsers without WebAssembly (the M5 Max): `web/carvegpu.js` cuts the valleys as WebGPU compute. Any change of `carve.c` has to be made in `carve.js` and `carvegpu.js` too; `build/carve_test.js` and `build/carvegpu_test.js` compare them. Still open: at 10 Myr/s close in the ground comes 5 to 12 Myr late. An age needs 300 to 480 tiles and about 3 s and is begun 2 s ahead; the cap of four tiles a frame holds in 80% of the frames (16 a frame brings it to 3 Myr late, at 41 frames a second in place of 48).
+
+## Two rounds before: faults and memory (3.48, 2027-01-01)
 
 README §5.45, traps 7.157-7.158. First of the four releases of the speed plan (https://claude.ai/artifact/N4FiPBB99kxuyzcqsXXLSt): 3.49 no more waiting for the card, 3.50 a clean zoom, 3.51 sharper whole-globe pictures from a second repository. `app.js` and `loader.js` only.
 
