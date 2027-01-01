@@ -1144,6 +1144,22 @@ An audit of 3.46.1 on the Mac with two outside models, 19 claims, 18 of them tru
 
 **Measured** on the Mac Studio at 5800 x 3000, 12 s a run, two runs each: at 10 Myr/s and zoom 2.0, 47 frames a second against 22 and 25 in 3.47, the 95th percentile 36 ms against 123 and 130, maps thrown away 25 of 731 against 241 of 865; the clock covers 110 Myr where it covered 60. The map store holds 116 maps in 793 MB where 79 took 991. The graphics process stays at 6.7 GB. Close in at 10 Myr/s the ground now comes 12 to 16 Myr late, since the clock no longer waits: that is for 3.49.
 
+### 5.46 No more waiting for the card (3.49, 2027-01-01)
+
+**Reading the ground back.** The carving needs heights that are drawn on the card. In Chrome up to 160 `getBufferSubData()` waits for everything the card has in hand, whatever the buffer, its usage or the delay after its fence: 5 to 20 ms a read in playback, 30 and more with the card full. WebGPU's `mapAsync()` does not wait. So `_wgPack()` writes the tiles' numbers as bytes into a corner of the page's own canvas just before the frame is drawn over it, hands that corner to WebGPU, and maps it some 100 ms later. It comes on where the median of 24 reads is over 2.5 ms, or at the second read over 20 ms. The first parcel is read both ways and compared bit for bit. One wrong number, a lost device or a canvas too small, and the plain way is taken for the rest of the visit. `?gpuread=0|1`, `APP.pyramid().gpuread`.
+
+Measured on the Mac Studio at 5800 x 3000 (two runs each, a busy machine): waiting for reads 0.1 to 1.4 ms a frame against 9 to 17, the page standing still 6 to 35% of the time against 48 to 73%. Frames a second gain little (zooming 58 against 51), since the uploads now meet the full card in their place, 5 to 7 ms at 10 Myr/s.
+
+**The valleys cut on the card** (`web/carvegpu.js`). Where Chrome runs without its compiler there is no WebAssembly and a tile takes a worker ten seconds, so 3.42.1 showed uncut ground there: ranges looked like caterpillars. (Square-cornered bays and ruled stretches of coast, Guyana's today for one, are in the coast line itself; cutting does not cure them and every browser shows them.) Such a browser still has WebGPU as a rule. `carvegpu.js` is all of `carve.c` as compute passes: the flood in blocks of 16 by 16 worked in turn until nothing changes (40 passes, then up to 80 more, each eight only if the eight before still changed a cell), the water gathered by pointer doubling (thirteen leaps reach 8192 cells), heights that many cells write to as whole numbers of 2^-18 m, the river mouths of level 1 found on the page. It takes and gives the same parcel as a worker, so `_cgWorker()` stands in the pool in place of them all. `node build/carvegpu_test.js 1,2,3,4,5,6` holds it against `carve.js` in software WebGPU: no basin left undrained, steepness 0.965 to 1.002 of the original, its rivers found at 99% of their cells or more. In Chrome with `--jitless` on the Mac Studio the Alps at zoom 1.3 (281 tiles) are whole after 4.1 s against 65.3, at 59 frames a second; a tile takes 11 to 15 ms, one of level 1 48. Where WebAssembly works the thirty workers are faster (5 s against 19 with all the surroundings), so they stay. Until it is ready the ground is drawn uncut and fades over. A lost device is asked for again twice. `?gpucut=1` uses it anywhere, `?gpucut=0` never; `APP.pyramid().gpucut`.
+
+**No worms.** In the close ground of 3.46 open woodland (plant cover 0.55 to 0.80, over 4 degrees) had one satellite piece to itself, the miombo with its pale forked valleys, 31 km wide and laid every 13 km. The plains of 145 Ma were covered with it. Its crowns now come from the two forests and the grassland.
+
+**The real ground twice as fine.** The facts that `GRFRAG` lays pieces by are drawn at half the tile's size, and the place on the crust was read from them as it stood, so the pieces came out in blocks of two by two pixels. `crustFine()` evens it between the cells.
+
+**The globe comes to rest after playback.** `pumpPyramid()` may want nine tenths of the pages, but while older ages were still held it added the whole ring of level 1 on top of that. The last few tiles never got a page, so the work was never done, so the older ages were never let go, and they kept the ring in the list: after every playback the globe drew itself sixty times a second until the next reload. 3.48 did it too. The list is now cut to what there is room for, and a view that is whole with every page taken counts as finished (`_pyr.noRoom`).
+
+Never two large maps to the card in one frame (`UP_BIG`). `APP.pyrStuck()` says what keeps the ground from coming to rest.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2371,6 +2387,18 @@ One part of the page orders maps six keyframes ahead, another calls everything p
 ### 7.158 A closed bitmap still has to say it is there
 
 `e.bm` means "decoded" in a dozen places. Setting it to null after the upload would have set off a decode in each. Leave something in its place with the same width and height, marked `gone`, and drop the whole entry when the context is lost.
+
+### 7.159 One piece for a whole kind of country
+
+A piece of real ground with one plain figure in it is recognised the third time it is seen. Every kind needs several pieces, or pieces with no figure. The check is a flat place drawn 100 km wide for every kind and both climates, nothing else in the picture: the faults of 3.46 were plain in that and in no view of the globe we had taken.
+
+### 7.160 A browser without WebAssembly is also slow at everything else
+
+It has lost its compiler, so all of the page's own code is interpreted. Work moved to the card helps twice there. Chrome started with `--js-flags=--jitless` behaves the same.
+
+### 7.161 A wait does not go away when its cause does
+
+With reads off the page's back the uploads wait for the same full card. What a change gains is the frame time, never the wait it removed.
 
 ## 8. Sources
 
