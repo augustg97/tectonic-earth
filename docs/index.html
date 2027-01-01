@@ -2327,6 +2327,9 @@ float licPair9(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val)
   val=(sa+sb)*0.5*0.2042;      // the weights sum to 4.898
   return (sa-sb)*0.2042;
 }
+float licOne5(vec3 p, vec3 t, float F, float S){      // the streak alone, no slope: five reads where the pair takes eighteen (3.44)
+  return (vnoise3(p*F)+(vnoise3((p-t*S)*F)+vnoise3((p+t*S)*F))*0.80+(vnoise3((p-t*2.0*S)*F)+vnoise3((p+t*2.0*S)*F))*0.42)/3.44;
+}
 float licPair13(vec3 p, vec3 t, vec3 a, float F, float S, float h, out float val){
   vec3 pa=p+a*h, pb=p-a*h;
   float sa=vnoise3(pa*F), sb=vnoise3(pb*F);
@@ -5597,8 +5600,9 @@ void main(){
        meet, a noise of its own decides for each, in patches down to a few km. */
     vec4 rkA=vec4(0.0); vec3 rkM=vec3(0.0); float rkOn=max(uStkRock.x,uStkRock.y);
     if(rkOn>0.5){
-      vec3 rw=(vec3(vnoise3(mdc*70.0+3.0),vnoise3(mdc*70.0+23.0),vnoise3(mdc*70.0+43.0))-0.5)*95.0+(vec3(vnoise3(mdc*260.0+3.0),vnoise3(mdc*260.0+23.0),vnoise3(mdc*260.0+43.0))-0.5)*30.0
-             ; if(gPxKm<6.0) rw+=(vec3(vnoise3(mdc*1100.0+3.0),vnoise3(mdc*1100.0+23.0),vnoise3(mdc*1100.0+43.0))-0.5)*8.0; rw/=6371.0;
+      vec2 rw2=(vec2(vnoise3(mdc*70.0+3.0),vnoise3(mdc*70.0+23.0))-0.5)*100.0+(vec2(vnoise3(mdc*260.0+3.0),vnoise3(mdc*260.0+23.0))-0.5)*32.0;
+      if(gPxKm<2.5) rw2+=(vec2(vnoise3(mdc*1100.0+3.0),vnoise3(mdc*1100.0+23.0))-0.5)*8.5;
+      vec3 rw=(Eax*rw2.x+Nax*rw2.y)/6371.0;
       vec2 ru=uvFromDir(normalize(sdir+rw-sdir*dot(rw,sdir)));
       vec4 a=uStkRock.x>0.5?rockTap(stkA,wA(ru)):rockTap(stkB,wB(ru)), l=uStkRock.x>0.5?landTap(stkA,wA(ru)):landTap(stkB,wB(ru));
       if(uStkRock.x>0.5&&uStkRock.y>0.5&&mixf>0.003){ a=mix(a,rockTap(stkB,wB(ru)),mixf); l=mix(l,landTap(stkB,wB(ru)),mixf); }
@@ -5677,10 +5681,10 @@ void main(){
       /* limestone: cream and grey-cream country, whiter where it is freshly cut */
       vec3 cL=mix(vec3(0.660,0.600,0.495), vec3(0.805,0.755,0.655), smoothstep(0.30,0.70,g3+0.25*(hardness-0.5)));
       /* red beds: brick to rose, a paler bed among them following the ground's own height */
-      float bedH=(zp+90.0*(vnoise3(mdc*85.0+9.0)-0.5)+30.0*(g1-0.5))/95.0, rkBd=smoothstep(0.55,0.80,fract(sin(floor(bedH)*12.9898)*437.585)+0.35*(smoothstep(0.35,0.65,fract(bedH))-0.5));
+      float bedH=(zp+90.0*((rkM.z>0.01?vnoise3(mdc*85.0+9.0):0.5)-0.5)+30.0*(g1-0.5))/95.0, rkBd=smoothstep(0.55,0.80,fract(sin(floor(bedH)*12.9898)*437.585)+0.35*(smoothstep(0.35,0.65,fract(bedH))-0.5));
       vec3 cR=mix(mix(vec3(0.520,0.270,0.175),vec3(0.660,0.400,0.270),smoothstep(0.30,0.70,g3)), vec3(0.715,0.575,0.435), 0.55*rkBd);
       /* lava: near black where it is fresh, brown where it has rotted; the flows overlap in lobes, each a shade of its own */
-      float lb=vnoise3(mdc*190.0+vec3(5.0,1.0,8.0))+0.35*vnoise3(mdc*640.0+31.0), lf=fract(lb*4.0), fr=1.0-smoothstep(0.0,0.10,min(lf,1.0-lf));
+      float lb=rkM.x>0.01?vnoise3(mdc*190.0+vec3(5.0,1.0,8.0))+0.35*vnoise3(mdc*640.0+31.0):0.6, lf=fract(lb*4.0), fr=1.0-smoothstep(0.0,0.10,min(lf,1.0-lf));
       vec3 cV=mix(vec3(0.185,0.170,0.165), vec3(0.330,0.262,0.215), smoothstep(0.85,0.25,rkA.r)*0.7+0.35*(fract(sin(floor(lb*4.0)*71.3)*913.7)-0.5));
       cV*=1.0+0.30*fr*smoothstep(4.0,1.5,gPxKm)*(lf<0.5?1.0:-0.6)+0.16*(g2-0.5);
       cL*=mix(1.0,0.72,wetR); cR*=mix(1.0,0.80,wetR); cV*=mix(1.0,0.92,wetR);
@@ -5728,12 +5732,12 @@ void main(){
          relief and drainage decide how far it reaches; and in the last few
          million years they are where they are today (ergToday). */
       /* Where three plates meet only two frames are at hand, and a sand sea ended there on the plate map's own squares (3.43): none lies on a seam. */
-      float ergRaw=mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
+      float ergRaw=rkOn>0.5 ? 0.42 : mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
       /* WHERE THE WIND LEFT IT (3.44): rock_map.py takes loose sand from dry low floors, carries it down the wind
          round the high ground, and drops it. Its edges fray along the wind, in streaks hundreds of km long. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
-      if(rkOn>0.5 && rkA.a<0.004) ergBody=deep=0.0; else if(rkOn>0.5 && ergNow<1.0){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0))), sA=normalize(cross(mdc,sT));
-        licPair9(mdc+vec3(0.7,0.0,0.0), sT, sA, 200.0, 0.9/200.0, 0.35/200.0, sv); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
+      if(rkOn>0.5 && rkA.a<0.004) ergBody=deep=0.0; else if(rkOn>0.5 && ergNow<1.0){ float sv; float wl0=-asin(clamp(sdir.y,-1.0,1.0)), wt0=radians(45.0)*clamp(wl0/radians(6.0),-1.0,1.0)+gLand.b*1.5708; vec3 sT=matRot(normalize(Eax*cos(wt0)+Nax*sin(wt0)));
+        sv=licOne5(mdc+vec3(0.7,0.0,0.0), sT, 200.0, 1.3/200.0); float sd=rkA.a+(sv-0.5)*2.1*smoothstep(0.02,0.22,rkA.a)*(1.0-0.75*smoothstep(0.45,0.85,rkA.a))+0.10*(fbm3(mdc*60.0+3.0)-0.5);
         ergBody=smoothstep(0.17,0.34,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-smoothstep(0.13+0.10*(vnoise3(mdc*420.0+3.0)-0.5),0.40,rugS); }
       if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
       if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
@@ -5850,7 +5854,8 @@ void main(){
       }
       /* GRAVEL AT THE MOUNTAIN'S FOOT (3.44). A flood that leaves a dry range spreads its load in a fan, fan runs into fan, and a pale
          apron lies between the dark rock and the basin floor, with the last floods' beds paler still, parting and meeting down it. */
-      float fanA=desert*(1.0-0.85*erg)*smoothstep(25.0,170.0,gMac-zp+(vnoise3(mdc*150.0+41.0)-0.5)*110.0)*smoothstep(0.020,0.065,rugT)*(1.0-smoothstep(0.13,0.26,rugT))*(1.0-smoothstep(0.10,0.22,rugC))*(1.0-smoothstep(2600.0,3800.0,zp));
+      float fanA=gMac-zp<-30.0?0.0:desert*(1.0-0.85*erg)*smoothstep(0.020,0.065,rugT)*(1.0-smoothstep(0.13,0.26,rugT))*(1.0-smoothstep(0.10,0.22,rugC))*(1.0-smoothstep(2600.0,3800.0,zp));
+      if(fanA>0.01) fanA*=smoothstep(25.0,170.0,gMac-zp+(vnoise3(mdc*150.0+41.0)-0.5)*110.0);
       if(fanA>0.01){
         float fb0=vnoise3(mdc*85.0+3.0), fb1=abs(vnoise3(mdc*340.0+vec3(fb0*2.6))-0.5), fb2=abs(vnoise3(mdc*920.0+vec3(fb0*4.0,7.0,1.0))-0.5), fbA=0.03*gPxKm;
         float fbW=max((1.0-smoothstep(0.03,0.09+fbA,fb1))*smoothstep(7.0,2.5,gPxKm), 0.7*(1.0-smoothstep(0.03,0.10+2.0*fbA,fb2))*smoothstep(2.6,0.9,gPxKm));
@@ -11880,7 +11885,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0000';
+const DATA_V='20270101-0003';
 const FIELD_V='20261231-340';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
