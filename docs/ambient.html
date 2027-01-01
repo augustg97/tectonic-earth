@@ -8671,6 +8671,9 @@ vec3 closeTiles(vec3 mk, vec3 c, float T, float h, float dune, float lod){
     vec2 u=vec2(dot(d,e),dot(d,n)); u=vec2(ca*u.x-sa*u.y,sa*u.x+ca*u.y)+0.5; u=1.0-abs(1.0-mod(u,2.0)); float m=0.003*exp2(lod); u=clamp(u,m,1.0-m);
     int row=4; float at=0.0; for(int j=0;j<5;j++){ at+=w[j]; if(k<at){row=j;break;} }
     for(int v=0;v<2;v++){ float mv=g*(v==0?1.0-mp:mp); if(mv<0.004*g)continue; int j=v==0?row:5; float col=pieceCol(j,z,a,c,T,h);
+      /* NO WORMS (3.49). Open woodland had one piece to itself, and it is the plainest of all: pale wet valleys that fork, 31 km of them. Laid every 13 km, each turned its
+         own way, they covered a plain of 145 Ma with pale worms. Its crowns and clearings come from the two forests and the grassland now; the valleys are the carving's. */
+      if(j==5&&col>1.5&&col<2.5)col=z<2.3?0.0:z<4.6?1.0:4.0;
       acc+=(texture2DLodEXT(uClose,(vec2(col,5.0-float(j))+u)/6.0,lod).rgb-0.5)*2.0*CA[j*6+int(col)]*mv; sum+=mv; }
   }
   return max(vec3(0.15),1.0+acc/sum);
@@ -8793,15 +8796,15 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v){
 }
 void main(){
   vec2 vc=clamp(vUv,0.0016,0.9984); vec4 a=texture2D(uP0,uCell[0]+vc*uCs), b=texture2D(uP0,uCell[1]+vc*uCs), c=texture2D(uP0,uCell[2]+vc*uCs);
-  vec3 q=vec3(1.0);
+  vec3 q=vec3(1.0), ml=b.a>0.5&&b.a<1.5&&uHave>0.0?crustFine(vUv,uHave):c.xyz;      // the facts are half as fine as the tile: read as they stood, the real ground was laid in blocks of two by two (3.49)
   if(b.a>1.5||b.a<-0.5){ vec3 mi=uHave>0.0?crustFine(vUv,uHave):c.xyz, Nc=vec3(0.0);
     if(b.a<-2.5){ vec3 y1=crustAt(vUv+vec2(0.0,0.12)), y0=crustAt(vUv-vec2(0.0,0.12)); Nc=y1-y0; Nc=dot(Nc,Nc)>1e-6&&length(Nc)<uKm*60.0?normalize(Nc):vec3(0.0); }
     q=iceTiles(mi,b.a,max(0.0,uLod+1.22),Nc); }
-  else if(b.a>0.5){ float dune=0.0; gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(c.xyz/55.0+9.0)-0.5)*0.34+(vnoise3(c.xyz/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(c.xyz,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
-    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(c.xyz,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
+  else if(b.a>0.5){ float dune=0.0; gRugG=a.w; gErg=a.z; float hj=clamp(a.y+(vnoise3(ml/55.0+9.0)-0.5)*0.34+(vnoise3(ml/16.0+4.0)-0.5)*0.22,0.0,1.0); q=groundTiles(ml,b.rgb,a.x,mix(a.y,hj,step(0.12,a.y)),uLod)/groundMean(b.rgb,a.x,a.y*uVegG);
+    float P=mod(floor(c.a),128.0)/100.0, D=floor(c.a/128.0)/15.0; if(P>0.004||D>0.01){ vec4 d=desertTiles(ml,P,fract(c.a)*6.2831853,max(0.0,uLod+0.19)); float cold=smoothstep(11.0,2.0,a.x), w=max(smoothstep(0.10,0.45,P+(d.a-0.5)*0.55)*smoothstep(0.0,0.05,P), 0.9*D);
       vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
       q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); dune=w; }
-    if(uCl>0.0)q*=mix(vec3(1.0),closeTiles(c.xyz,b.rgb,a.x,a.y,dune,uClod),uCl); }
+    if(uCl>0.0)q*=mix(vec3(1.0),closeTiles(ml,b.rgb,a.x,a.y,dune,uClod),uCl); }
   else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),1.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
@@ -9972,7 +9975,7 @@ const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
 const SHEET_V='20270101-346', FIELD_V='20270101-345', IMAGERY_V='20270101-345';
-const DATA_V='20270101-1546';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const DATA_V='20270101-1702';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
