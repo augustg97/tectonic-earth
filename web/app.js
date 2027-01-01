@@ -396,7 +396,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270101-0324';
+const DATA_V='20270101-0342';
 const FIELD_V='20270101-345';   // bumped: ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -4895,6 +4895,27 @@ const _hq=new THREE.Quaternion();
    the view at rest. A picture of the ground holds for 25 Myr, so a new one comes every ten or more, as fine as at rest, whole
    or not at all (3.45.1). */
 const ROLL_MYR=10;
+/* WHAT CRUST WILL PASS UNDER THE VIEW (3.45.1). Ground made for an age is looked at for some fifteen million years after it,
+   and in that time India goes a whole screen north: made for what lay under the view when it was begun, it ran out half way
+   and the picture went soft from 43 Ma on. So points across the view are asked, at the age of the ground and at six and
+   twelve million years on, which crust will be there, and the tiles that crust lies on at the age of the ground are the ones
+   made. Crust is found without the later maps: of every plate in the ground's own map, would its point lie on that plate?
+   Ids in order: coarse levels first, then the nearest in time. Null while that map is not at hand. */
+const _rollQ={key:'',slots:[],Q:[]};
+function _rollNeed(v,k,L,dir){
+  const T=DATA.timeline, G=TectonicCarve, K=T[k].age, key=k+' '+dir, c=_rollQ; if(_slotUnder(k,v.C)<0)return null;
+  if(c.key!==key){ const px=_slotPxs.get(k), seen=new Set(); for(let i=0;i<px.length;i+=28)seen.add(px[i]); c.key=key; c.slots=[...seen]; c.Q=[0,6,12].map(d=>{ const a=Math.max(T[0].age<T[T.length-1].age?T[0].age:T[T.length-1].age,Math.min(Math.max(T[0].age,T[T.length-1].age),K+dir*d));
+    return c.slots.map(s=>{ const q=new THREE.Quaternion(); return _crustTurn(k,s,K,q)&&_crustTurn(k,s,a,_q1)?q.multiply(_q1.invert()):null; }); }); }
+  const step=0.45*Math.PI/G.rows(L), nx=Math.min(40,Math.max(4,Math.ceil((v.x1-v.x0)/step))), ny=Math.min(30,Math.max(4,Math.ceil((v.y1-v.y0)/step))), d0=Math.max(0.05,v.P.distanceTo(v.C)), pts=[], out=[], has=new Set();
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){ const x=v.x0+(v.x1-v.x0)*i/nx, y=v.y0+(v.y1-v.y0)*j/ny, r=x*x+y*y; if(r>0.96)continue;
+    const p=v.C.clone().multiplyScalar(Math.sqrt(1-r)).addScaledVector(v.E,x).addScaledVector(v.N,y); _tv.subVectors(v.P,p); const d=_tv.length(), up=p.dot(_tv)/d; if(up<-0.05)continue;
+    pts.push([r,p,Math.min(L,pyrLevel(v.px*d/d0/Math.sqrt(Math.min(1,Math.max(0.12,up)))))]); }
+  pts.sort((a,b)=>a[0]-b[0]); const lists=Array.from({length:L+1},()=>[]);
+  for(const Q of c.Q)for(const [,p,l0] of pts)for(let n=0;n<Q.length;n++){ if(!Q[n])continue; _tv.copy(p).applyQuaternion(Q[n]); if(_slotUnder(k,_tv)!==c.slots[n])continue;
+    const yy=Math.asin(Math.max(-1,Math.min(1,_tv.y)))/Math.PI+0.5, xx=(Math.atan2(_tv.z,-_tv.x)/(2*Math.PI)+1)%1;
+    for(let l=l0;l>0;l--){ const nr=G.rows(l), r=Math.min(nr-1,Math.floor(yy*nr)), nc=G.cols(l,r), id=l*1e8+r*2e4+Math.min(nc-1,Math.floor(xx*nc)); if(has.has(id))break; has.add(id); lists[l].push(latAt(l,r,Math.min(nc-1,Math.floor(xx*nc)))); } }
+  for(const q of lists)out.push(...q); return out;
+}
 function pumpRoll(rawMs){
   if(!ROLL_ON||!CARRY_ON||!_mo.pic||!_stack||state.speed>30)return;
   const n=DATA.timeline.length, dir=state.dir<0?-1:1, now=performance.now(), T=DATA.timeline, v=_pyr.view; if(!v)return;
@@ -4917,7 +4938,7 @@ function pumpRoll(rawMs){
     const m=0.08, gx=(v.x1-v.x0)*m, gy=(v.y1-v.y0)*m; w.x0-=gx; w.x1+=gx; w.y0-=gy; w.y1+=gy;
     /* as fine as there is time and room for: two of these are in the stack at once */
     const cap=Math.floor(Math.min(_stack.cap*0.42,Math.max(_bigGpu?260:90,(_mo.rate||100)*(state.speed>5?4:5)))); let L=pyrLevel(v.px); const lv=L, set=R.Lv===lv; if(set)L=Math.min(L,R.Lc);
-    let need=_pyrNeed(w,L,null,9999); while(!set&&L>1&&need.length>cap*1.15){L--;need=_pyrNeed(w,L,null,9999);} R.Lv=lv; R.Lc=L; if(!set&&need.length>cap)need.length=cap;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
+    const ask=()=>_rollNeed(v,R.k,L,dir)||_pyrNeed(w,L,null,9999); let need=ask(); while(!set&&L>1&&need.length>cap*1.15){L--;need=ask();} R.Lv=lv; R.Lc=L; if(!set&&need.length>cap)need.length=cap;      // chosen once for a ground: with the pace of the moment it went to and fro between two levels and made both (3.45.1)
     const st=_pyr.stamp=(_pyr.stamp||0)+1; for(const t of need)t.nd=st; R.L=_pyr.level=L; R.at=now; _pyr.need=need.length;
     /* and first of all what no older ground shows: where the view has been turned to */
     const [bare,rest]=_bareFirst(need,T[R.k].age);
