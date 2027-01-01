@@ -23,7 +23,7 @@ Paste this whole file as the first message of a new session.
 
 ## The latest round: smooth time, close in (3.45.1, 2027-01-01)
 
-README §5.42, traps 7.148-7.149. Code only (`web/app.js`, `index__TVERT`): no field or sheet changed. Next is 3.46, a closer zoom (about 100 m a cell).
+README §5.42, traps 7.148-7.149. Code only (`web/app.js`, `index__TVERT`, `index__TFRAG`): no field or sheet changed. Next is 3.46, a closer zoom (about 100 m a cell).
 
 - The lattice of tile places is made on demand from level 5 on (`latAt()`), ready for levels 6 and 7. `PYR_TOP` 7 and `ZOOM_IN` 1.05 worked as a trial.
 - Test steps in age on a page that has been used for a while. A fresh page has let nothing go and hides faults of waiting.
