@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<script>window.FIELD_BASE="";window.SHEET_BASE="";window.SHEET_BIG_BASE="https://augustg97.github.io/tectonic-earth-maps/sheets8192/";</script>
+<script>window.FIELD_BASE="";window.SHEET_BASE="";window.SHEET_BIG_BASE="https://augustg97.github.io/tectonic-earth-maps/sheets8192/";window.SHEET_ROOT="https://augustg97.github.io/tectonic-earth-maps/";</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Tectonic Earth — Deep Time</title>
@@ -2132,6 +2132,21 @@ vec2 carveRiv(vec2 uv){
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/4.0;
   vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
 }
+/* Allow for the carved river wandering off its mapped line. Carry
+   the size back a little way, fading out over five cells (3.55). */
+float rivReach(sampler2D S,vec2 uv,float size){
+  if(size>=2.0) return 1.0;
+  vec2 grid=vec2(2048.0,1024.0), p=uv*grid, c=2.0*floor(0.5*p+0.25)+0.5;
+  float reach=smoothstep(0.0,2.0,size);
+  for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++){
+    vec2 k=c+2.0*vec2(i,j);
+    float w=1.0-smoothstep(1.6,5.0,length(k-p));
+    if(w<=reach) continue;
+    float sz; rivC(texture2D(S,k/grid).a,sz);
+    reach=max(reach,w*min(1.0,0.75*sz));
+  }
+  return reach;
+}
 float cvS(float c, float m);
 /* How far the carving lowered or raised the ground at uv, metres. */
 float carveH(vec2 uv){
@@ -3922,6 +3937,34 @@ float smallLakes(vec3 m, float T, float Rf, float zp){
   if(best<=0.0 || (ice<=0.0 && best<4.0))gSmL=vec3(0.0);
   return max(best,0.0);
 }
+/* At sea it is the spread of water we want, not the narrow line (3.55).
+   Average the unsigned distances over one cell each way. A quadratic
+   weight lets both the colour and its slope cross the cell edge. */
+vec2 riverSpread(sampler2D S, vec2 u){
+  vec2 P=vec2(fract(u.x)*2048.0,u.y*1024.0), k=floor(P)+0.5, f=P-k;
+  vec2 lo=0.5*(0.5-f)*(0.5-f), hi=0.5*(0.5+f)*(0.5+f);
+  vec3 wx=vec3(lo.x,1.0-lo.x-hi.x,hi.x), wy=vec3(lo.y,1.0-lo.y-hi.y,hi.y);
+  vec2 r=vec2(0.0);
+  for(int j=0;j<3;j++) for(int i=0;i<3;i++){
+    float sz, d=rivC(texture2D(S,(k+vec2(i,j)-1.0)/vec2(2048.0,1024.0)).a,sz);
+    r+=wx[i]*wy[j]*vec2(28.5-d,sz);
+  }
+  return r;
+}
+/* The coast distance stops at 32 km. Beyond it, see how much of a
+   30 km step east or north was towards land (3.55). */
+float coastByte(float g){ return g<0.002||g>0.984 ? 2.0 : g*255.0; }      // 0 and 255 are flags (no field, a dry basin), not distances
+float outerCoast(sampler2D S, vec2 u, vec2 stepK){
+  float x=max(coastByte(texture2D(S,u+vec2(stepK.x,0.0)).g),coastByte(texture2D(S,u-vec2(stepK.x,0.0)).g));
+  float y=max(coastByte(texture2D(S,u+vec2(0.0,stepK.y)).g),coastByte(texture2D(S,u-vec2(0.0,stepK.y)).g));
+  return 62.0-length(max(vec2(x,y)-2.0,0.0))*(32.0/124.0);
+}
+/* One colour on both sides of the shore (3.55). */
+vec3 riverWater(float size, float dry, float temp){
+  float silt=clamp((0.30+0.22*size)*(1.0-0.65*dry)*(0.20+0.80*smoothstep(-3.0,9.0,temp))+0.45*(1.0-uVeg),0.0,1.0);
+  vec3 water=mix(vec3(0.085,0.215,0.300), vec3(0.455,0.405,0.290), silt);
+  return mix(water,vec3(0.036,0.070,0.080),uVeg*(1.0-smoothstep(-3.0,6.0,temp)));
+}
 void main(){
   gMx=mixU();
   vec2 uv=vUv;
@@ -5234,18 +5277,34 @@ void main(){
     /* A high plateau has no way out for its waste either: Tibet, the Altiplano. */
     dryF=max(dryF, 0.85*smoothstep(3300.0,4300.0,gMac)*(1.0-smoothstep(500.0,1100.0,abs(z00-gMac))));
     if(uTect>0.5){
-      vec3 dg=dirFromUv(uv), mg=cm[0];
-      vec3 wg=((vec3(vnoise3(mg*60.0+3.0),vnoise3(mg*60.0+23.0),vnoise3(mg*60.0+43.0))-0.5)*50.0)/6371.0;
+      vec3 dg=dirFromUv(uv), wg=vec3(0.0); float vrF=0.0;      // each plate's own noise, mixed by nearness, as above (3.55)
+      for(int c=0;c<4;c++) if(cw[c]>0.0){ vec3 mg=cm[c]; wg+=cw[c]*(vec3(vnoise3(mg*60.0+3.0),vnoise3(mg*60.0+23.0),vnoise3(mg*60.0+43.0))-0.5)*(50.0/6371.0);
+        vrF+=cw[c]*(vnoise3(mg*48.0+71.0)*0.65+vnoise3(mg*120.0+17.0)*0.35); }
       vec2 ug=wA(uvFromDir(normalize(dg+wg-dg*dot(wg,dg))));
       vec4 T=stkTect(ug), M=uStkMem<-0.5 ? vec4(0.0,0.5,0.5,24.0/255.0) : stkMem(ug);
       vec2 tv=T.gb*2.0-1.0, mv=M.gb*2.0-1.0; float wt=0.5*T.r*length(tv), wb=M.r*1.2, wm=max(max(wt,wb),1e-3);
       vec2 ax2=tv*wt*wt+mv*wb*wb; float an=0.5*atan(ax2.y,ax2.x+1e-9), pat=clamp((M.a*255.0-24.0)/7.0*8.0/255.0,0.0,1.0);
+      /* WHERE THE FOLDS ARE LONG AND EVEN (3.55). Only bedded rock that was never much heated folds into ridges that run side by
+         side for a hundred km: the outer flank of a range, over the basin its weight has pressed down (the Zagros, the
+         Subandes), and old belts worn low (the Valley and Ridge, the Jura). A high crest, an arc and a batholith break up
+         every way and branch. Every belt of every age had the full grain, and the Andes looked combed. So it is faint by
+         default, full on a flank and in an old belt, and elsewhere a stretch here and there. */
+      float slw=0.0; for(int c=0;c<4;c++) if(cw[c]>0.0) slw+=cw[c]*(vnoise3(cm[c]*14.0+37.0)*0.75+vnoise3(cm[c]*33.0+9.0)*0.25);
+      float moat=gFore; if(uFore>0.5&&wm>0.09&&z00-wl>40.0&&slw<0.74&&wt<0.36&&gMac>100.0&&gMac<2400.0) for(int k=0;k<12;k++){      // the basin lies to one side, up to 200 km off; only where it can count
+        if(moat>=30.0)break;
+        float q=float(k)*0.5236; vec2 o=vec2(cos(q),sin(q))*(mod(float(k),2.0)<0.5?110.0:200.0)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0);
+        moat=max(moat,stkFore(wA(uv+o)).r*620.0); }
+      float bed=max(smoothstep(8.0,30.0,moat)*smoothstep(100.0,350.0,gMac)*(1.0-smoothstep(1700.0,2400.0,gMac))*(1.0-smoothstep(0.24,0.36,wt))
+                     *(1.0-0.85*smoothstep(0.45,0.70,wb)*smoothstep(0.08,0.18,wt)),      // squeezed in age after age: heated and recrystallised
+                    smoothstep(0.24,0.36,wb)*(1.0-smoothstep(0.05,0.15,wt))*(1.0-smoothstep(600.0,1100.0,gMac)));
+      bed=max(bed,smoothstep(0.66,0.74,slw));
       float F=(1.0-0.9*pat*(1.0-0.5*smoothstep(0.15,0.40,wt)))
-             *mix(0.35,1.10,smoothstep(0.34,0.60,vnoise3(mg*48.0+71.0)*0.65+vnoise3(mg*120.0+17.0)*0.35))
-             *smoothstep(0.12,0.34,wm)*(1.0-0.6*(1.0-T.a)*wt/wm)*min(1.0,length(ax2)/(wm*wm)*1.6)
+             *mix(mix(0.35,0.95,bed),1.15,smoothstep(0.34,0.60,vrF))
+             *smoothstep(mix(0.12,0.09,bed),mix(0.34,0.24,bed),wm)*(1.0-0.6*(1.0-T.a)*wt/wm)*min(1.0,length(ax2)/(wm*wm)*1.6)
              *smoothstep(40.0,200.0,z00-wl)*(1.0-0.8*smoothstep(60.0,300.0,gFore))
              *(1.0-0.55*smoothstep(3300.0,4100.0,gMac)*(1.0-smoothstep(300.0,800.0,abs(z00-gMac))));      // a high plateau's folds are half buried in their own waste
       kdF=pat*(1.0-min(F,1.0));
+      F*=mix(0.14,1.0,bed);      // after the flat beds have had their share: what is no longer striped is not flat for that
       if(F>0.01){
         float lo=radians(uv.x*360.0-180.0), la=radians(uv.y*180.0-90.0);
         vec3 dSt=(vec3(-sin(lo),0.0,cos(lo))*cos(an)+vec3(-sin(la)*cos(lo),-cos(la),-sin(la)*sin(lo))*sin(an))/6371.0;
@@ -5260,6 +5319,24 @@ void main(){
           grn+=cw[c]*clamp(e*6.8/1.4,-1.0,1.0);
         }
         grn*=min(F,1.0);
+      }
+      /* MASSIFS (3.55). Without the long stripes a high young range was one even
+         roughness from edge to edge. Real ones stand in blocks 20 to 40 km across
+         with deep valleys between: granite, gneiss and old thrust sheets hold
+         where the rest gives way. So lift some blocks and wear the others down,
+         drawn out a little along the range, each with its own bend. */
+      float mas=(1.0-bed)*smoothstep(0.10,0.30,wm)*smoothstep(500.0,1400.0,gMac)*smoothstep(40.0,200.0,z00-wl)*(1.0-0.9*pat)
+               *(1.0-0.85*smoothstep(3300.0,4100.0,gMac)*(1.0-smoothstep(300.0,800.0,abs(z00-gMac))))*(1.0-smoothstep(60.0,300.0,gFore))
+               *smoothstep(0.35,1.3,uCarveKm);      // the fine tiles have the blocks from their parents: lifted again, a block stood off from the tile's rim, which cannot rise
+      if(mas>0.01){
+        float lo=radians(uv.x*360.0-180.0), la=radians(uv.y*180.0-90.0), e=0.0;
+        vec3 dSt=(vec3(-sin(lo),0.0,cos(lo))*cos(an)+vec3(-sin(la)*cos(lo),-cos(la),-sin(la)*sin(lo))*sin(an))/6371.0;
+        for(int c=0;c<4;c++) if(cw[c]>0.0){
+          vec3 D=dSt; if(uMat>0.5){ vec4 q=uPlateQ[clamp(int(cs[c]),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9)); D=dSt*cos(q.w)+cross(ax,dSt)*sin(q.w)+ax*(dot(ax,dSt)*(1.0-cos(q.w))); }
+          vec3 m0=cm[c]; m0+=(vec3(vnoise3(m0*150.0+5.0),vnoise3(m0*150.0+22.0),vnoise3(m0*150.0+39.0))-0.5)*(26.0/6371.0);
+          e+=cw[c]*(vnoise3((m0+D*10.0)*(6371.0/30.0)+7.0)+vnoise3((m0-D*10.0)*(6371.0/30.0)+7.0)-1.0+(vnoise3((m0+D*5.0)*(6371.0/15.0)+29.0)+vnoise3((m0-D*5.0)*(6371.0/15.0)+29.0)-1.0)*0.7);
+        }
+        grn+=clamp(e*2.0,-1.0,1.0)*mas*0.52;
       }
     }
     float n=0.0, a=1.0, f=1.0/48.0;
@@ -5330,24 +5407,6 @@ void main(){
     float curl=smoothstep(0.34,0.72,fbm3(sdir*74.0+vec3(pn*5.0)));
     float plume=shallow*river*(0.45+0.55*pn)*mix(0.12,1.0,reach)*mix(0.45,1.15,curl);
     col=mix(col, mix(vec3(0.27,0.44,0.34),vec3(0.47,0.42,0.28),smoothstep(0.16,0.46,plume)), clamp(plume*1.25,0.0,0.66));   // green at its edge, brown at its heart (3.23)
-    /* RIVER DELTAS. A big river builds a fan of its own sediment where it meets
-       the sea -- shallower, browner, lobate. Sample the drainage field just
-       INLAND of this water pixel (step landward along the sea-floor gradient is
-       hard, so step toward higher ground using the coast): where a strong
-       channel debouches, lay down a turbid, pale-brown delta plume that fades
-       offshore and wobbles with noise into distributary lobes. Driven by the
-       real drainage network, so a delta sits at an actual river mouth and moves
-       when the river does. */
-    vec3 mp=matDir(sdir); vec2 rj=uv+rwarp*0.4+((vec2(vnoise3(mp*620.0+3.0),vnoise3(mp*620.0+31.0))-0.5)*22.0+(vec2(vnoise3(mp*1700.0+7.0),vnoise3(mp*1700.0+41.0))-0.5)*9.0)/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0);
-    vec2 rp=mixf<0.5 ? rivAt(surfA,wA(rj)) : rivAt(surfB,wB(rj));
-    float pl=(1.0-smoothstep(1.0+2.5*rp.y,9.0+6.0*rp.y,rp.x))*(0.30+0.24*rp.y);      // the lines run on offshore as plumes, one size smaller at a time
-    float mouth=pl;
-    float nearshore=smoothstep(-260.0,-3.0,z);
-    float lobe=fbm3(sdir*46.0+13.0);
-    float delta=mouth*nearshore*(0.55+0.75*lobe);
-    col=mix(col, vec3(0.42,0.44,0.33), clamp(delta,0.0,0.6));
-    // the sediment shoal itself lightens the water a touch, as a delta front does
-    col=mix(col, vec3(0.30,0.52,0.50), clamp(mouth*nearshore*0.4,0.0,0.3));
   }else{
     float w=clamp((T+6.0)/30.0,0.0,1.0);
     float pet=clamp((T+12.0)/34.0,0.16,1.35);
@@ -8231,6 +8290,45 @@ void main(){
     }
   }
 
+  /* SILT AT SEA (3.55). Lay it over the light of the bottom and the surf,
+     as on land. The lines go on far out to sea, so measure from shore too. */
+  if(z<wl && uSchem<0.5){
+    vec2 rp=vec2(0.0);
+    if(mixf<1.0) rp+=(1.0-mixf)*riverSpread(surfA,wA(uv));
+    if(mixf>0.0) rp+=mixf*riverSpread(surfB,wB(uv));
+    if(rp.y>0.0){
+      float dryP=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+      float bay=smoothstep(0.29,0.51,landRing)*smoothstep(1.0,2.3,rp.y);      // only a great river fills its bay
+      float size=min(3.0,rp.y+0.40+bay);
+      float off=max(0.0,(126.0-mix(coastByte(wqa.g),coastByte(wqb.g),mixf))*(32.0/124.0));
+      bay*=1.0-smoothstep(5.0,23.0,off);
+      vec3 mp=matDir(sdir);
+      float curl=vnoise3(mp*245.0+11.0)-0.5;
+      rp.x=max(0.0,rp.x+9.0*curl*(1.0-bay));      // the map's cells are 20 km wide: bend its straight sides
+      /* A sound holds the river's water right up to either bank. */
+      float side=smoothstep(1.0,27.0-1.5*size,rp.x)*smoothstep(0.0,2.2,rp.y);
+      side=mix(side,(1.0-exp(-4.0*rp.y))*smoothstep(3.0,15.0,rp.x),bay);
+      side*=mix(0.68+0.32*smoothstep(4.0,22.0,rp.x),1.0,bay);
+      float reach=15.0+15.0*size;
+      float dist=off;
+      if(off>24.0){
+        vec2 stepK=30.0/vec2(40030.0*max(cos((uv.y-0.5)*PI),0.05),20015.0);
+        float ext=0.0;
+        if(mixf<1.0) ext+=(1.0-mixf)*outerCoast(waterA,wA(uv),stepK);
+        if(mixf>0.0) ext+=mixf*outerCoast(waterB,wB(uv),stepK);
+        dist=mix(off,max(ext,off),smoothstep(24.0,32.0,off));
+      }
+      float far=dist*(1.0+0.24*curl)*(1.0-0.70*bay)/reach;
+      float load=side*mix(1.0,0.50,dryP)*exp(-4.2*far*far)*(1.0-smoothstep(0.70,1.0,far))*(1.0-smoothstep(50.0,61.0,dist));
+      /* Soft streaks along the coast, where the last silt drops out. */
+      float st=vnoise3(mp*510.0+vec3(31.0,off*0.55+4.0*curl,7.0))-0.5;
+      load+=load*(1.0-load)*st*1.10*(1.0-smoothstep(0.5,2.0,gPxKm));
+      vec3 wat=riverWater(size,dryP,T)*(1.0+0.06*st);
+      vec3 edge=mix(vec3(0.070,0.275,0.220),vec3(0.245,0.325,0.190),load*(1.0-dryP));
+      col=mix(col,mix(edge,wat,load*load*mix(load,1.0,bay)),load*(1.75-0.75*load)*(1.0-sa_g));
+    }
+  }
+
   /* THE GROUND BETWEEN THE RIVERS (3.31), from the carving. Valley floors hold
      the water and the soil, so they are darker and greener where it rains and
      run as pale sandy washes where it does not; crests are thin-soiled and
@@ -8385,7 +8483,7 @@ void main(){
   /* RIVERS WITH A WIDTH (3.29). Three things, from the outside in.
      THE VALLEY FLOOR: a belt a few km to 15 km either side, by the river's size.
      In a dry land it is the only green there is (the Nile); in a wet one it is
-     oxbows and wet meadow, a little lighter and yellower than the forest; before
+     damp woods and back swamps, darker than the forest round them; before
      there were roots it is a pale belt of sand and braided threads.
      THE BANK: a thin bright line of bars, close up only.
      THE WATER: silty in a big or bare catchment, dark and clear in the north,
@@ -8395,55 +8493,57 @@ void main(){
   if(z>=wl && uSchem<0.5 && landIce<0.97){
     vec3 rm=matDir(sdir);
     float clK=max(cos((uv.y-0.5)*PI),0.05);
-    vec2 bend=(vec2(vnoise3(rm*320.0+3.0)-0.5, vnoise3(rm*320.0+47.0)-0.5)*7.0
-              +vec2(vnoise3(rm*900.0+11.0)-0.5, vnoise3(rm*900.0+71.0)-0.5)*3.4
-              +vec2(vnoise3(rm*2600.0+5.0)-0.5, vnoise3(rm*2600.0+31.0)-0.5)*1.3)
+    vec2 largeB=vec2(vnoise3(rm*320.0+3.0),vnoise3(rm*320.0+47.0))-0.5,
+         midB=vec2(vnoise3(rm*900.0+11.0),vnoise3(rm*900.0+71.0))-0.5,
+         smallB=vec2(vnoise3(rm*2600.0+5.0),vnoise3(rm*2600.0+31.0))-0.5;
+    vec2 bend=(largeB*7.0+midB*3.4+smallB*1.3)
               *(1.0-0.75*smoothstep(0.08,0.30,rugC))/vec2(40030.0*clK,20015.0);
-    vec2 ra=mixf<0.995 ? rivAt(surfA,wA(uv+bend)) : vec2(99.0,0.0), rb=mixf>0.005 ? rivAt(surfB,wB(uv+bend)) : vec2(99.0,0.0);
-    float mapD=min(ra.x,rb.x), mapS=max(ra.y,rb.y), hRv=99.0;   // the mapped river's own distance and size, before the carved one takes over
-    float plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+    vec2 ra=mixf<1.0 ? rivAt(surfA,wA(uv+bend)) : vec2(99.0,0.0), rb=mixf>0.0 ? rivAt(surfB,wB(uv+bend)) : vec2(99.0,0.0);
+    /* A river of the coming map fades in: with the nearer of the two taken whole, a whole flood plain came at one step (3.55). */
+    vec2 fab=smoothstep(0.0,0.10,vec2(1.0-mixf,mixf));
+    float mapD=min(mix(99.0,ra.x,fab.x),mix(99.0,rb.x,fab.y)), mapS=max(ra.y*fab.x,rb.y*fab.y), hRv=99.0;   // the mapped river's own distance and size, before the carved one takes over
+    /* Keep the little streams and dry washes as they were (3.55). */
+    float great=mix(smoothstep(0.45,1.55,ra.y)*(1.0-smoothstep(18.0,27.5,ra.x)),smoothstep(0.45,1.55,rb.y)*(1.0-smoothstep(18.0,27.5,rb.x)),mixf);
+    float reachC=0.0, plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     if(gCv>0.5){
       /* The river of the carved ground: where the water really runs, its size
          by how much it carries, its plain by how low the ground lies beside it. */
-      float mp=smoothstep(27.0,15.0,min(ra.x,rb.x)), mz=max(ra.y,rb.y);
-      vec2 cr=carveRiv(uv+bend*0.55);
+      float mp=1.0-smoothstep(15.0,27.0,mapD), mz=mapS;
+      /* A bend smaller than the channel tore the two banks apart (3.55). */
+      float wide=great*smoothstep(4.35,5.45,6.5*gCv1.g);
+      vec2 cr=carveRiv(uv+bend*mix(0.55,0.20,wide));
       float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
       float mq=mp*smoothstep(3.30,3.48,qC);
       szC=mix(szC, max(szC,mz), mp*smoothstep(3.15,3.40,qC-0.845*mz));   // only the thread that carries it, not the brook beside it     // the mapped river keeps its mapped size
+      /* A tile can inherit a full river at its first cell. Limit that
+         jump by the fall in mapped size, down to a tributary (3.55). */
+      float head=smoothstep(5.02,5.62,qC)*(1.0-smoothstep(4.0,6.0,dC))*(1.0-smoothstep(1.0,3.0,gPxKm));
+      if(head>0.0){
+        float sa=mixf<1.0 ? rivReach(surfA,wA(uv),ra.y) : 0.0;
+        float sb=mixf>0.0 ? rivReach(surfB,wB(uv),rb.y) : 0.0;
+        /* Interpolate width here, since size is logarithmic (3.55). */
+        float cap=log2(mix(exp2(1.5*0.68),exp2(1.5*3.0),mix(sa,sb,mixf)))/1.5;
+        szC=mix(szC,min(szC,cap),head);
+      }
       /* Under a dry sky only a river that comes from somewhere wetter runs all
          year. The rest are dry beds, drawn with the washes. */
       live=mix(1.0, mq, dryR);
       ra=rb=vec2(dC>15.6?99.0:dC, szC*mix(0.6,1.0,live));
       rise=mix(0.20,1.0,smoothstep(3.3,4.7,qC))*mix(0.75,1.0,uVeg); rise=max(rise,0.80*mq); rise*=1.0-0.95*gErg*(1.0-live);          // it comes out of the side valleys, it does not start
       float hC=gCv1.b*gCv1.b*600.0; hRv=hC;
-      plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,vnoise3(rm*230.0+19.0))*uCarveK.z;
+      reachC=vnoise3(rm*230.0+19.0)-0.5;
+      plainC=(1.0-smoothstep(4.0+3.0*szC,14.0+12.0*szC,hC))*mix(0.35,1.9,reachC+0.5)*uCarveK.z;
     }
-    /* RIVER COUNTRY (3.43). A great river owns far more ground than its water: the
-       Mississippi's valley floor is 40 to 130 km wide between its bluffs. It is all
-       old river: the scars of dropped bends, a few still holding water, levees a tone
-       paler and back swamps a tone darker. Where the river falls out of young
-       mountains, or no root holds its banks, it splits into threads and bars (the
-       Brahmaputra). At the sea its last low ground is cut by tidal creeks, wide at
-       the shore and thinning inland (the Ganges mouths). */
+    /* RIVER COUNTRY (3.55). The low woods flood first. Keep their own
+       grain as they darken, and let the plain run out gently uphill. */
     if(gCv>0.5 && mapD<28.0 && mapS>0.6 && uCarveK.z>0.0){
-      float rcV=vnoise3(rm*150.0+61.0), rcN=vnoise3(rm*620.0+23.0), rcF=vnoise3(rm*1900.0+37.0);
-      float rcW=mix(3.0,27.0,smoothstep(0.9,2.7,mapS))*mix(1.0,1.35,(1.0-uVeg));
-      float rcE=mapD+(rcV-0.5)*12.0*smoothstep(1.2,2.6,mapS)+(rcN-0.5)*4.0;
-      float rcP=(1.0-smoothstep(rcW*0.60,rcW,rcE+(rcF-0.5)*3.0))*(1.0-smoothstep(19.0,27.5,mapD))*(1.0-smoothstep(12.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
-               *(1.0-landIce)*smoothstep(0.2,3.0,gShoreSd)*smoothstep(-12.0,-2.0,T)*gCv;
+      float rcW=mix(4.0,27.0,smoothstep(0.9,2.7,mapS));
+      float rcP=(1.0-smoothstep(0.0,rcW,mapD))*(1.0-smoothstep(2.0,26.0,hRv))*(1.0-smoothstep(0.05,0.16,rugC))*(1.0-smoothstep(180.0,420.0,z-wl))
+               *(1.0-landIce)*smoothstep(0.2,3.0,gShoreSd)*smoothstep(-12.0,-2.0,T)*gCv*smoothstep(0.6,1.5,mapS);
       if(rcP>0.01){
-        float rcL=clamp(shade,0.70,1.20), rcQ=1.0-smoothstep(0.35,1.4,gPxKm), rcY=mix(rcF,rcN,0.35);
-        /* The floor, a little paler and warmer than the country round it. */
-        vec3 rcC=mix(vec3(0.555,0.480,0.365), mix(vec3(0.300,0.315,0.195),vec3(0.350,0.330,0.205),dryR), uVeg);
-        col=mix(col, rcC*rcL, rcP*mix(0.36,0.30,uVeg)*mix(0.45,1.25,smoothstep(0.30,0.65,rcY)));
-        col*=1.0+rcP*0.22*(smoothstep(0.62,0.42,rcN)-0.5)*mix(1.0,0.6,dryR);                          // levee and back swamp
-        /* Dropped bends run along the river, each a swing wider than the last: levels
-           of the distance from it, bent by a slow noise and kept only in patches. */
-        float rcX=min(min(ra.x,rb.x),15.0), rcA=rcX+(vnoise3(rm*1000.0+vec3(5.0,17.0,29.0))-0.5)*9.0+(rcF-0.5)*2.2, rcM=smoothstep(0.50,0.68,vnoise3(rm*900.0+83.0))*(1.0-smoothstep(9.0,14.0,rcX));
-        col*=1.0+rcP*rcQ*rcM*0.075*sin(rcA*9.0+rcV*20.0);
-        float rcO=1.0-smoothstep(0.10,0.20+1.2*gPxKm,abs(fract(rcA/3.1)-0.5)*3.1);
-        rcO*=smoothstep(0.63,0.69,vnoise3(rm*1700.0+19.0))*rcQ*smoothstep(0.9,2.0,mapS)*(1.0-0.8*dryR)*(1.0-smoothstep(9.0,14.0,rcX));
-        col=mix(col, vec3(0.105,0.175,0.165), rcP*rcO*0.80);
+        float rcL=clamp(shade,0.70,1.20);
+        vec3 woods=col*vec3(0.80,0.90,0.96);
+        col=mix(col,mix(vec3(0.555,0.480,0.365)*rcL,woods,uVeg),rcP*mix(0.36,0.80,uVeg)*(1.0-0.70*dryR));
         /* Threads. Each stands off the main channel by its own wandering distance, so
            they part and meet again. */
         float rcB=max(1.0-smoothstep(0.10,0.45,uVeg), smoothstep(60.0,300.0,gFore)*(1.0-0.5*smoothstep(0.5,0.9,uVeg)))*smoothstep(0.7,1.5,mapS);
@@ -8451,71 +8551,113 @@ void main(){
           float rcD=min(ra.x,rb.x), rcT=0.0, rcG=vnoise3(rm*2700.0+7.0), rcH=0.10+0.05*mapS, rcU=mix(1.6,6.5,smoothstep(0.8,2.7,mapS));
           for(int i=0;i<3;i++){ float fi=float(i), o=(fi+0.6)*rcU*0.30+(vnoise3(rm*(1000.0+260.0*fi)+vec3(fi*31.0))-0.5)*rcU*0.95; rcT=max(rcT,1.0-smoothstep(rcH,rcH+max(0.12,gPxKm),abs(rcD-abs(o)))); }
           float rcR=(1.0-smoothstep(rcU*0.75,rcU*1.15,rcD+(rcG-0.5)*1.6))*rcB*(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd)*live*gCv;
+        rcR*=smoothstep(0.01,0.15,rcP);      // the threads thin out with their plain (3.55)
           col=mix(col, mix(vec3(0.655,0.590,0.470),vec3(0.560,0.500,0.390),rcG)*rcL, rcR*0.72);
           col=mix(col, vec3(0.330,0.345,0.300), rcR*rcT*0.80*min(1.0,(2.0*rcH+0.1)/max(gPxKm,0.05)*1.5));
         }
       }
       /* Tidal creeks. */
-      float rcZ=smoothstep(24.0,7.0,z-wl)*smoothstep(1.2,2.2,mapS)*smoothstep(31.0,14.0,gShoreSd)*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(17.0,27.5,mapD));
+      float rcZ=(1.0-smoothstep(7.0,24.0,z-wl))*smoothstep(1.2,2.2,mapS)*(1.0-smoothstep(14.0,31.0,gShoreSd))*smoothstep(0.0,0.6,gShoreSd)*smoothstep(6.0,16.0,T)*(1.0-landIce)*(1.0-smoothstep(17.0,27.5,mapD));
       if(rcZ>0.02 && gShoreSd<900.0){
-        float rcK=mix(0.052,0.008,smoothstep(1.0,24.0,gShoreSd)), c1=abs(vnoise3(rm*760.0+vec3(3.0,41.0,9.0))-0.5), c2=abs(vnoise3(rm*1650.0+vec3(13.0,2.0,57.0))-0.5), aa=0.16*gPxKm;
+        float rcK=mix(0.026,0.005,smoothstep(1.0,20.0,gShoreSd)), c1=abs(vnoise3(rm*760.0+vec3(3.0,41.0,9.0))-0.5), c2=abs(vnoise3(rm*1650.0+vec3(13.0,2.0,57.0))-0.5), aa=0.16*gPxKm;
         float rcI=max(1.0-smoothstep(rcK,rcK+0.02+aa,c1), 0.8*(1.0-smoothstep(rcK*0.8,rcK*0.8+0.03+2.0*aa,c2)))*(1.0-0.6*smoothstep(0.8,3.0,gPxKm));
         col=mix(col, mix(vec3(0.470,0.430,0.340),vec3(0.115,0.190,0.095),uVeg)*clamp(shade,0.70,1.20), rcZ*0.55);
-        col=mix(col, vec3(0.230,0.290,0.265), rcZ*rcI*0.85);
+        col=mix(col, vec3(0.230,0.290,0.265), rcZ*rcI*0.60);      // half as wide and fainter (3.55): as broad grey bands they read as rings
       }
     }
-    { /* The delta of the Nile (3.46): green from side to side from Cairo to the sea, where a belt along each arm left desert between them. */
-      vec2 nd=vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(31.18,30.02); float laD=1.0-clamp((uCoast.y-1.5)/3.0,0.0,1.0);
-      if(laD>0.0&&nd.y>-0.1&&nd.y<1.8&&abs(nd.x)<1.8){ float eg=0.10*(vnoise3(rm*300.0+3.0)-0.5)+0.05*(vnoise3(rm*1100.0+3.0)-0.5), in_=min(nd.x+0.03+0.70*nd.y,0.03+0.66*nd.y-nd.x)+eg, fld=0.6*vnoise3(rm*2600.0+19.0)+0.4*vnoise3(rm*700.0+47.0);
-        vec3 gd=mix(vec3(0.155,0.255,0.085),vec3(0.300,0.375,0.150),fld); gd=mix(gd,vec3(0.400,0.370,0.235),0.55*smoothstep(0.66,0.80,vnoise3(rm*1500.0+71.0)));
-        col=mix(col,gd*clamp(shade,0.70,1.20),0.90*laD*smoothstep(-0.02,0.05,in_)*smoothstep(0.02,0.10,nd.y+eg)); } }
+    /* A river under a dry sky (3.55). The low terraces get water too,
+       but on their margins only scattered fields and salt grass live. */
+    float gallery=smoothstep(0.0,0.48,great)*dryR*uVeg*(1.0-landIce)*smoothstep(0.0,12.0,T)*live*(1.0-smoothstep(2.5,7.0,gPxKm));
+    vec2 sides=vec2(1.0-mixf,mixf)*smoothstep(vec2(0.30),vec2(1.10),vec2(ra.y,rb.y))*(1.0-smoothstep(vec2(13.0),vec2(15.5),vec2(ra.x,rb.x)));
+    float valley=gallery*(sides.x+sides.y);
+    /* Between the two arms of the Nile the shared plain is wider
+       than the reach of either channel's distance field (3.55). */
+    vec2 nd=((uDry>2.5?wB(uv):wA(uv))-0.5)*vec2(360.0,180.0)-vec2(31.00,31.38);
+    float fan=1.06-0.39*smoothstep(0.21,1.25,-nd.y);
+    nd.x+=0.18*nd.y+0.33*largeB.y+0.17*midB.y;
+    nd.y*=mix(0.675,2.8,smoothstep(0.0,0.22,nd.y));
+    float modern=1.0-smoothstep(1.5,4.5,uCoast.y), basin=1.0-smoothstep(0.72,1.07,length(nd/vec2(fan,0.91)));
+    if(valley+modern*basin>0.0){
+      float detail=1.0-smoothstep(0.9,3.0,gPxKm), field=(vnoise3(rm*4500.0+19.0)-0.5)*detail;
+      float grain=(vnoise3(rm*15700.0+33.0)-0.5)*(1.0-smoothstep(0.15,0.65,gPxKm));
+      float mottleD=0.52*field+0.90*grain+0.46*smallB.y*detail+0.39*midB.y;
+      float floorK=1.0-smoothstep(5.0,45.0,hRv);
+      float breadth=mix(6.2,12.0,1.0-smoothstep(6.0,42.0,z-wl))*(1.0+0.48*largeB.y+0.35*midB.x);
+      float wet=0.88*dot(sides,1.0-smoothstep(vec2(0.1),vec2(1.25),vec2(ra.x,rb.x)/breadth))*mix(1.0,0.35+0.65*floorK,gCv);
+      /* Fade the watered ground in place as its supply changes (3.55). */
+      vec2 supplyD=vec2(wet,basin*(0.69+0.33*largeB.x+0.32*midB.x))*(1.0+0.72*mottleD);
+      vec2 cover=smoothstep(vec2(0.13),vec2(0.48),supplyD)*vec2(gallery,modern);
+      float lush=max(supplyD.x*gallery,supplyD.y*modern);
+      vec3 crop=mix(vec3(0.47,0.410,0.290),vec3(0.118,0.166,0.080),smoothstep(0.22,0.96,lush));
+      crop+=vec3(0.12,0.108,0.083)*smoothstep(0.18,0.40,field+grain);
+      col=mix(col,crop*clamp(shade,0.70,1.20),0.93*max(cover.x,cover.y));
+    }
     if(min(ra.x,rb.x)<28.0){
       /* Half widths to scale (3.36): 130 m across for the least drawn, 350 m for a
          Rhine, a kilometre for a Mississippi, 3 for an Amazon. They had stood at
          four times that. From far off the share of the pixel still finds them. */
-      vec2 hw=0.065*exp2(1.50*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*smoothstep(25.0,3.0,z-wl));   // a great river opens toward its mouth
-      float px=max(gPxKm,0.02), thin=(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd);   // it ends in its estuary, not across it
+      vec2 hw=0.065*exp2(1.50*vec2(ra.y,rb.y))*(1.0+0.9*smoothstep(1.6,3.0,vec2(ra.y,rb.y))*(1.0-smoothstep(3.0,25.0,z-wl)));   // a great river opens toward its mouth
+      float px=max(gPxKm,0.02), thin=(1.0-landIce)*smoothstep(0.3,4.5,gShoreSd);
+      float mouth=smoothstep(1.0,2.0,mix(ra.y,rb.y,mixf))*smoothstep(0.8,1.8,mapS);
+      float flow=mix(thin,1.0-landIce,mouth*great);   // take the main channel to the sea (3.55)
       vec2 dd=vec2(ra.x,rb.x), kf=vec2(1.0-mixf,mixf);
-      /* Close to, a river is no ribbon (3.46): it swells and narrows from reach to reach, its banks are ragged, and a great
-         one runs round wooded islands. */
+      /* The banks move together for tens of km. An island tapers at
+         either end and leaves a channel on each side (3.55). */
       float rvC=1.0-smoothstep(0.35,1.1,px), rvI=0.0;
+      /* On the cold plains a broad bed holds pale bars between the channels (3.55). */
+      float coldBar=(1.0-smoothstep(-3.0,6.0,T))*great*uVeg*(1.0-gSnowC);
+      hw*=1.0+0.88*coldBar*smoothstep(vec2(0.9),vec2(1.9),vec2(ra.y,rb.y));
+      float bar=vnoise3(rm*1500.0);
       if(rvC>0.0){
-        float r1=vnoise3(rm*640.0+91.0)-0.5, r2=vnoise3(rm*2300.0+67.0)-0.5, r3=vnoise3(rm*7100.0+29.0)-0.5;
-        dd=max(vec2(0.0),dd+rvC*hw*(1.15*r1+0.75*r2+0.40*r3));
-        vec2 rq=dd/max(hw,vec2(0.05)); rvI=rvC*dot(smoothstep(vec2(1.5),vec2(2.5),vec2(ra.y,rb.y))*(1.0-smoothstep(vec2(0.62),vec2(0.86),rq)),kf)*smoothstep(0.575,0.625,vnoise3(rm*1500.0+13.0)+0.16*r3+0.10*r2);
+        if(great<1.0){
+          float r1=vnoise3(rm*640.0+91.0)-0.5, r2=vnoise3(rm*2300.0+67.0)-0.5, r3=vnoise3(rm*7100.0+29.0)-0.5;
+          dd=max(vec2(0.0),dd+rvC*hw*(1.0-great)*(1.15*r1+0.75*r2+0.40*r3));
+        }
+        float reach=gCv>0.5 ? reachC : vnoise3(rm*230.0+19.0)-0.5;
+        hw*=1.0+rvC*great*0.48*reach;
+        float isle=smoothstep(0.55-0.22*coldBar,0.85-0.14*coldBar,vnoise3(rm*960.0+13.0));
+        isle*=mix(1.0,smoothstep(0.24,0.65,bar)*(1.0-smoothstep(0.16,0.65,px)),coldBar);
+        vec2 edge=dd-0.51*isle*hw;
+        rvI=rvC*dot(smoothstep(vec2(1.5-0.6*coldBar),vec2(2.5-0.7*coldBar),vec2(ra.y,rb.y))*clamp(0.5-edge/px,0.0,1.0)*min(vec2(1.0),isle*hw/px),kf);
       }
       vec2 fill=min(vec2(1.0), hw/px*mix(2.4,9.0,smoothstep(0.4,6.0,px)));
       float water=dot(clamp((max(hw,vec2(0.5*px))+0.5*px-dd)/px,0.0,1.0)*fill, kf);
       float frag=vnoise3(rm*420.0+9.0);
-      float plain=smoothstep(45.0,6.0,z-wl)*(1.0-smoothstep(0.06,0.20,rugC));                     // the delta plain: the river's own ground, watered from side to side
+      float plain=(1.0-smoothstep(6.0,45.0,z-wl))*(1.0-smoothstep(0.06,0.20,rugC));                     // the delta plain: the river's own ground, watered from side to side
       vec2 fw=(1.1+3.4*vec2(ra.y,rb.y))*(0.60+0.8*frag)*mix(1.0,0.25,smoothstep(0.10,0.30,rugC))*(1.0+1.7*plain*step(0.5,vec2(ra.y,rb.y)))*plainC*mix(0.55,1.0,uVeg);
       float belt=dot((1.0-smoothstep(hw+0.45*fw,hw+fw+0.8*px,dd))*min(vec2(1.0),(hw+fw)/px*1.15), kf)*thin*rise;   // from far off, the share of the pixel it fills
       float lit=clamp(shade,0.70,1.20);
       vec3 gal=mix(vec3(0.255,0.350,0.135), vec3(0.175,0.275,0.100), frag);            // the oasis and the gallery forest
-      vec3 mead=mix(vec3(0.255,0.330,0.150), vec3(0.330,0.345,0.215), smoothstep(12.0,0.0,T));
+      /* A wet floor keeps the colour of its own country (3.55). */
+      vec3 mead=mix(vec3(0.255,0.330,0.150), vec3(0.330,0.345,0.215), (1.0-smoothstep(0.0,12.0,T)));
+      mead=mix(mead,col*vec3(0.70,0.83,0.90)/lit,great);
       /* The green of a desert river is patchy: fields and groves near the water,
          thinning to salt grass and bare silt at the plain's edge. */
       float near1=exp(-min(dd.x,dd.y)/max(0.45*max(fw.x,fw.y),0.4));
       gal=mix(vec3(0.440,0.400,0.250), gal, clamp(near1*1.25+(vnoise3(rm*1250.0+15.0)-0.5)*0.9,0.0,1.0));
+      belt*=1.0-0.92*valley;
+      belt*=mix(1.0,near1,great*uVeg*(1.0-dryR));
       vec3 vf=mix(mead, gal, dryR);
       vec3 sandb=vec3(0.560,0.480,0.375);
       vf=mix(mix(vec3(0.640,0.560,0.430),vec3(0.470,0.440,0.300),0.55*smoothstep(0.45,0.70,frag)), vf, live);   // a dry bed: pale sand, a little scrub
       sandb=mix(sandb, col/max(lit,0.5)*1.25, 0.35);     // the sand is this country's own
-      col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,smoothstep(1.0,-8.0,T)));
+      col=mix(col, mix(sandb,vf,uVeg)*lit, belt*mix(0.46, mix(0.34,mix(0.50,0.80,live),dryR), uVeg)*mix(1.0,0.55,(1.0-smoothstep(-8.0,1.0,T))));
       vec2 bw_=0.05+0.45*hw; float bankK=dot(clamp((hw+bw_-dd)/max(0.1,px)+0.5,vec2(0.0),vec2(1.0))*min(vec2(1.0),2.0*bw_/px),kf)*(1.0-smoothstep(0.8,2.4,px));
-      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,vnoise3(rm*1500.0)))*mix(1.0,mix(0.9,0.38,uVeg*(1.0-dryR)),rvC));      // under a forest the bars are few
+      col=mix(col, vec3(0.590,0.540,0.430)*lit, bankK*thin*live*smoothstep(0.35,0.95,rise)*(0.25+0.55*smoothstep(0.42,0.62,bar))*mix(1.0,mix(0.9,0.38,uVeg*(1.0-dryR)),rvC));      // under a forest the bars are few
       float szm=dot(vec2(ra.y,rb.y),kf);
       /* What the water carries: the colour of its catchment's soil from a big wet
          river (the Amazon, the Mississippi, the Yellow), clear blue-green where a
          desert river has dropped its load in a lake or two, black-blue in the
          north where moss and frozen ground hold the soil. */
-      float silt=clamp((0.30+0.22*szm)*(1.0-0.65*dryR)*(1.0-0.8*smoothstep(9.0,-3.0,T))+0.45*(1.0-uVeg),0.0,1.0);
-      vec3 wat=mix(vec3(0.085,0.215,0.300), vec3(0.455,0.405,0.290), silt);
+      vec3 wat=riverWater(szm,dryR,T);
       float brd=mix(1.0, 0.45+0.55*smoothstep(0.35,0.60,vnoise3(rm*1900.0+4.0)), (1.0-uVeg)*(1.0-smoothstep(1.0,3.0,px)));
-      float frzR=(1.0-smoothstep(-14.0,-5.0,T))*0.7;
+      /* A cold year still has a summer. Show ice with the ground's own snow (3.55). */
+      float frzR=smoothstep(0.16,0.80,max(gSnowC,landIce));
+      float rim=bankK*rvC*smoothstep(0.54,0.82,bar);
+      col=mix(col,vec3(0.720,0.650,0.510)*lit,coldBar*max(rim,rvI)*flow*live);
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
       wat*=1.0+rvC*0.16*(vnoise3(rm*3100.0+53.0)-0.5);
-      col=mix(col, wat, clamp(water,0.0,1.0)*(1.0-0.92*rvI)*thin*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
+      col=mix(col, wat, clamp(water,0.0,1.0)*(1.0-0.92*rvI)*flow*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
     }
   }
 
@@ -9017,14 +9159,6 @@ float iceShare(vec2 q, float m){
   return mix(m,s,e);
 }
 
-/* THE BLUE OF THE SEA (3.54). The world pictures shipped up to 3.53 hold a sea with a violet tint. What is drawn close in has the
-   cleaner blue already, so those pictures are turned to it as they are read: less red wherever the red stands high beside the
-   green, which is the tint and never the turquoise, a bay's green or a river's mud. To go when the pictures are baked again. */
-vec4 seaBlue(vec4 c){
-  float b=c.b, w=clamp(2.0-2.0*c.a,0.0,1.0)*smoothstep(0.52,0.68,c.r/max(c.g,0.004))*smoothstep(1.10,1.32,b/max(c.g,0.004));
-  return vec4(c.rgb*mix(vec3(1.0),vec3(mix(0.49,0.68,smoothstep(0.30,0.55,b)),mix(1.045,1.07,smoothstep(0.42,0.55,b)),0.99),w),c.a);
-}
-
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -9138,7 +9272,6 @@ void main(){
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
   if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); cA=mix(s,cA,uFull.x); }
   if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); cB=mix(s,cB,uFull.y); }
-  cA=seaBlue(cA); cB=seaBlue(cB);
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -9153,7 +9286,7 @@ void main(){
      Atlantic): at sea a picture that holds more land hereabouts than the other leaves the place to the other one. (On
      land the same would bare strips of beach.) Near its own age it is the one that is right, so this waits an eighth of the way (3.53). */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=seaBlue(textureLod(sheetA,ua,3.0)); loB=seaBlue(textureLod(sheetB,ub,3.0)); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   float rA=1.0, rB=1.0;
   if(uGone>0.5&&land<0.5&&mA*mB>0.5){ float d=(loA.a-loB.a)*smoothstep(0.9,0.996,min(uFull.x,uFull.y)); rA=1.0-smoothstep(0.005,0.10,d)*smoothstep(0.02,0.20,gm); rB=1.0-smoothstep(0.005,0.10,-d)*smoothstep(0.02,0.20,1.0-gm); }
   float wA=(1.0-gm)*mA*rA, wB=gm*mB*rB, ws=wA+wB;
@@ -9163,8 +9296,8 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996){ vec4 s=seaBlue(texture2D(miniA,ua)); loA=mix(s,loA,uFull.x); }
-    if(uFull.y<0.996){ vec4 s=seaBlue(texture2D(miniB,ub)); loB=mix(s,loB,uFull.y); }
+    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
@@ -10760,14 +10893,6 @@ vec3 sunAndAir(vec3 col,vec3 n,vec3 v,float water){
   return airOut(airOver(lin,sd,mu));
 }
 
-/* THE BLUE OF THE SEA (3.54). The world pictures shipped up to 3.53 hold a sea with a violet tint. What is drawn close in has the
-   cleaner blue already, so those pictures are turned to it as they are read: less red wherever the red stands high beside the
-   green, which is the tint and never the turquoise, a bay's green or a river's mud. To go when the pictures are baked again. */
-vec4 seaBlue(vec4 c){
-  float b=c.b, w=clamp(2.0-2.0*c.a,0.0,1.0)*smoothstep(0.52,0.68,c.r/max(c.g,0.004))*smoothstep(1.10,1.32,b/max(c.g,0.004));
-  return vec4(c.rgb*mix(vec3(1.0),vec3(mix(0.49,0.68,smoothstep(0.30,0.55,b)),mix(1.045,1.07,smoothstep(0.42,0.55,b)),0.99),w),c.a);
-}
-
 const float PI=3.14159265359;
 vec3 frameColor(float frame, vec2 uv){
   // the bitmap is decoded pre-flipped, so row 0 of the atlas is the TOP of the texture
@@ -10787,7 +10912,7 @@ void main(){
     float lat=asin(clamp((2.0*th+sin(2.0*th))/PI,-1.0,1.0));
     uv=vec2(fract((lon+uMapLon)/(2.0*PI)+0.5), 0.5+lat/PI);
   }
-  vec3 col=seaBlue(vec4(mix(frameColor(uFrames.x,uv), frameColor(uFrames.y,uv), mixf),0.5)).rgb;
+  vec3 col=mix(frameColor(uFrames.x,uv), frameColor(uFrames.y,uv), mixf);
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
     // no height field here: a thumbnail's blue reads as water for the tint
@@ -10977,14 +11102,6 @@ float shoreMix(float a, float b, float m){
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
-/* THE BLUE OF THE SEA (3.54). The world pictures shipped up to 3.53 hold a sea with a violet tint. What is drawn close in has the
-   cleaner blue already, so those pictures are turned to it as they are read: less red wherever the red stands high beside the
-   green, which is the tint and never the turquoise, a bay's green or a river's mud. To go when the pictures are baked again. */
-vec4 seaBlue(vec4 c){
-  float b=c.b, w=clamp(2.0-2.0*c.a,0.0,1.0)*smoothstep(0.52,0.68,c.r/max(c.g,0.004))*smoothstep(1.10,1.32,b/max(c.g,0.004));
-  return vec4(c.rgb*mix(vec3(1.0),vec3(mix(0.49,0.68,smoothstep(0.30,0.55,b)),mix(1.045,1.07,smoothstep(0.42,0.55,b)),0.99),w),c.a);
-}
-
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
    app's LFRAG does, and a light unsharp step gives back what the sheets' own
@@ -11008,12 +11125,12 @@ void main(){
   vec2 ua=vUv, ub=vUv; float mm=mixf;
   if(uWarp>0.5){ vec4 mv=mvWay(dispA,vUv); if(mvShare>=0.0) mm=mvShare; ua+=mvOff(vUv,mv.xy); ub+=mvOff(vUv,mv.zw); }
   float tpp=uPx.x>0.5 ? max(length(dFdx(vUv)*uPx),length(dFdy(vUv)*uPx)) : 9.0, m=1.0-smoothstep(0.80,1.30,tpp);
-  vec4 cA=seaBlue(crisp(sheetA,ua,m)); float rgA=gRough; vec4 cB=mixf>0.001?seaBlue(crisp(sheetB,ub,m)):cA;
+  vec4 cA=crisp(sheetA,ua,m); float rgA=gRough; vec4 cB=mixf>0.001?crisp(sheetB,ub,m):cA;
   float gm=iceShare(vUv,mm);           // where ice comes or goes between the two, its edge travels (3.39)
   gRough=mix(rgA,gRough,gm);
   vec3 col=mix(cA.rgb,cB.rgb,gm); float al=mix(cA.a,cB.a,gm);
   if(gm>0.002&&gm<0.998&&mixf>0.001){      // the app's hand-over (3.40): broad tones blend, grain and shores pass from one picture to the other place by place
-    vec3 lA=seaBlue(textureLod(sheetA,ua,3.0)).rgb, lB=seaBlue(textureLod(sheetB,ub,3.0)).rgb, cp=mvDir(ua);
+    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm), same=1.0-smoothstep(0.1,0.4,abs(cA.a-cB.a));
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);
@@ -12457,7 +12574,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0335';
+const DATA_V='20270102-0556';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12476,7 +12593,9 @@ const IMAGERY_V='20270101-345';
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
 const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE'), SHEET_BIG_BASE=_base('sheetbigbase','SHEET_BIG_BASE');
 const SLOT_URL=_base('slotbase','SLOT_BASE')+'slots.bin';
-const MINI_BASE=_base('minibase','MINI_BASE')||'sheets1024/';
+/* Since 3.55 the folders of every set (sheets/, sheets2048/, sheets1024/) sit in the map repository too, under SHEET_ROOT; the page keeps their manifests. */
+const SHEET_ROOT=_base('sheetroot','SHEET_ROOT');
+const MINI_BASE=_base('minibase','MINI_BASE')||SHEET_ROOT+'sheets1024/';
 async function loadAll(){
   const files=['timeline','boundaries','plates','hotspots','labels','plates_time','eras','life','art','photos','platerot','platetrack'];
   if(window.INLINE_JSON){files.forEach(f=>DATA[f]=window.INLINE_JSON[f]);}
@@ -15666,7 +15785,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270101-351';
+const SHEET_V='20270102-355';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 /* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
@@ -15698,7 +15817,7 @@ function _shippedSheet(i){
      site that ships its sheets never bakes one. */
   if((_sheetRetryAt.get(i)||0)>performance.now())return true;
   _shippedPending.add(i); const t0=performance.now(); let turn=false;
-  LOADER.get(((big?SHEET_BIG_BASE:SHEET_BASE)||dir)+file+'?v='+SHEET_V,25,i)
+  LOADER.get(((big?SHEET_BIG_BASE:SHEET_BASE)||SHEET_ROOT+dir)+file+'?v='+SHEET_V,25,i)
     .then(async b=>{ if(big){ const dt=performance.now()-t0+350; _bigMs=_bigMs?_bigMs*0.6+dt*0.4:dt; await _bigTurn(i); turn=true; } return b; })
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{
