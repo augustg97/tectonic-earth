@@ -7245,7 +7245,7 @@ void main(){
     float mapD=min(mix(99.0,ra.x,fab.x),mix(99.0,rb.x,fab.y)), mapS=max(ra.y*fab.x,rb.y*fab.y), hRv=99.0;   // the mapped river's own distance and size, before the carved one takes over
     /* Keep the little streams and dry washes as they were (3.55). */
     float great=mix(smoothstep(0.45,1.55,ra.y)*(1.0-smoothstep(18.0,27.5,ra.x)),smoothstep(0.45,1.55,rb.y)*(1.0-smoothstep(18.0,27.5,rb.x)),mixf);
-    float outlet=1.0, covered=0.0, taper=1.0, reachC=0.0, plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+    float outlet=1.0, outletWeight=0.0, trunkCover=1.0, covered=0.0, taper=1.0, reachC=0.0, plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     if(gCv>0.5){
       /* The river of the carved ground: where the water really runs, its size
          by how much it carries, its plain by how low the ground lies beside it. */
@@ -7253,7 +7253,21 @@ void main(){
       /* A bend smaller than the channel tore the two banks apart (3.55). */
       float wide=great*smoothstep(4.35,5.45,6.5*gCv1.g);
       vec2 bedUV=uv+bend*mix(0.55,0.20,wide); vec3 cr=carveRiv(bedUV);
-      outlet=cr.z;
+      /* The outlet atlas is in keyframe space. Follow the same plate as
+         the input pass, fading within the narrowest channel width and
+         before a local change of map at a plate boundary (3.57). */
+      if(cr.z<1.0){
+        bool first=mixU()<0.5;
+        vec2 shift=first?gWarpA:gWarpB;
+        float km=length(shift*vec2(40030.0*clK,20015.0));
+        float age=first?max(mixU(),mixf):max(1.0-mixU(),1.0-mixf);
+        float keep=(1.0-smoothstep(0.05,0.48,age))*(1.0-smoothstep(0.12,0.55,km));
+        if(keep>0.0){
+          outlet=uWarp>0.5?carveRiv(bedUV+shift).z:cr.z;
+          outletWeight=keep*(1.0-smoothstep(0.95,1.0,cr.z));
+          trunkCover=smoothstep(3.9,5.1,cr.g*6.5);   // a crossing brook runs into the wider arm (3.57)
+        }
+      }
       float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
       float mq=mp*smoothstep(3.30,3.48,qC);
       szC=mix(szC, max(szC,mz), mp*smoothstep(3.15,3.40,qC-0.845*mz));   // only the thread that carries it, not the brook beside it     // the mapped river keeps its mapped size
@@ -7431,7 +7445,7 @@ void main(){
        Fade the old outlets away before changing the drainage map. */
     if(outlet<0.9){
       float edge=(outlet*255.0-128.0)/80.0, px=max(0.04,gPxKm);
-      float arm=gCv*(1.0-covered)*(1.0-landIce)*(1.0-smoothstep(0.05,0.48,min(mixf,1.0-mixf)))*(1.0-smoothstep(0.25,0.68,px));
+      float arm=gCv*(1.0-covered*trunkCover)*(1.0-landIce)*outletWeight*(1.0-smoothstep(0.25,0.46,px));
       edge+=0.23*reachC+0.16*smallB.x;
       vec3 mud=mix(col,vec3(0.59,0.54,0.43)*clamp(shade,0.7,1.2),0.45);
       col=mix(col,mud,arm*(0.26+0.35*midB.y)*(1.0-smoothstep(0.05,0.42+px,edge)));

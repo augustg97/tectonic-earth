@@ -1,7 +1,7 @@
 """Where the rivers run: centrelines with a width, in the alpha of `_d` (3.29).
 
     python3 river_field.py [--ages 0,100] [--part k/n] [--show DIR]
-    python3 river_field.py --fields notes/fields --reaches new --out new/fields --ages 0,50,100,300
+    python3 river_field.py --fields notes/fields --reaches new --out new/fields --ages 0,5,50,55,100,300
 
 The drainage channel of `_d` is a 20 km raster of log flow. Drawn directly it
 gave threads one screen pixel wide at best, dropped the Indus and half of the
@@ -869,7 +869,7 @@ def raster(lines, fit=True):
     # single bank can redirect a whole catchment in a parent tile.
     if hasattr(lines, "age"):
         name = os.path.join(FIELDS, CF.key_name(lines.age) + "_d.webp")
-        return np.array(Image.open(name).getchannel("A"))
+        return np.array(Image.open(name).convert("RGBA").getchannel("A"))
     from scipy.spatial import cKDTree
     code = np.full((H, W), 255, np.uint8)
     if not lines:
@@ -1064,9 +1064,13 @@ def bake(age, key, reaches=None, out=None, show=None):
         paths = [(s, _grid(p)) for p, s in zip(lines.paths, lines.path_sizes)]
     name = key + '_d.webp'
     f = os.path.join(FIELDS, name)
-    code = np.asarray(Image.open(f).getchannel('A'))
-    image = Image.open(os.path.join(FIELDS, key + '_e.avif')).convert('L')
-    arms = list(outlets(paths, code, image))
+    code = np.asarray(Image.open(f).convert('RGBA').getchannel('A'))
+    # --show saved the checked, bent lines, including the last shore step (3.57).
+    if reaches:
+        arms = paths
+    else:
+        image = Image.open(os.path.join(FIELDS, key + '_e.avif')).convert('L')
+        arms = list(outlets(paths, code, image))
     if show:
         os.makedirs(show, exist_ok=True)
         np.save(os.path.join(show, "riv_%d.npy" % age), code)
@@ -1089,7 +1093,7 @@ def main():
     parser.add_argument('--ages')
     parser.add_argument('--part', default='0/1')
     parser.add_argument('--show')
-    parser.add_argument('--reaches')
+    parser.add_argument('--reaches', help='directory of finished reaches_AGE.json from --show')
     parser.add_argument('--out')
     args = parser.parse_args()
     FIELDS = args.fields

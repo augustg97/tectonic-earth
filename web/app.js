@@ -206,7 +206,7 @@ function ensureBitmap(kind,i,force){
   const pri=kind==='e'?20:(kind==='r'||kind==='v'||kind==='p')?15:10;
   let t0=0, arms;
   const p=fieldBlob(i,kind,pri)
-    .then(async b=>{if(kind==='d')arms=await riverArms(b); t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
+    .then(async b=>{if(kind==='d')arms=await riverArms(b,i).catch(()=>undefined); t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
       premultiplyAlpha:'none',colorSpaceConversion:'none'});})
     .then(bm=>{
       _bmPending.delete(key);
@@ -3631,7 +3631,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270102-355';
+const SHEET_V='20270102-357';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 /* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
@@ -4063,7 +4063,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-354';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-357';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -4096,9 +4096,19 @@ function _cgProf(){ for(let l=1;l<=6;l++)delete _prof['cut'+l]; }               
 function _cgOff(why){ _cg.G=null; _cg.why=why; for(const w of [..._pyr.pool])if(w.gpu)w.onerror({message:why}); _pyr.fell=0; _pyr.slow=!!SLOW_WHY; _workersSet(_cg.was); _cgProf(); _pyr.dirty=true; }
 /* What stands in for a worker: two tiles in hand, so that the card has the next one when it is done with one. A tile that failed
    is asked for again; three in a row, and the workers take over. */
+let _armFell=0;                                          // the outlets' own worker fell this often; after three, no outlets (3.57)
 function _cgWorker(G){
-  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;}}; let busy=0, end=0, bad=0;
-  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; w.onmessage({data:{id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS}}); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
+  // Even with GPU carving, keep the outlet pass off the page (3.57).
+  let worker;
+  function finish(m,ms){
+    const data={id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS};
+    if(!m.lines){w.onmessage({data});return;}
+    const fall=e=>{_armFell++; w.onerror(e);};           // counted apart: tiles without an arm go on succeeding in between (3.57)
+    try{ if(!worker){worker=new Worker('carve.js?v='+CARVE_V); worker.onmessage=w.onmessage; worker.onerror=fall;}
+      worker.postMessage({...m,...data,gpu:true},[m.slab]); }catch(e){fall(e);}
+  }
+  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;if(worker)worker.terminate();}}; let busy=0, end=0, bad=0;
+  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; finish(m,ms); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
   return w;
 }
 const _pyr={pass:0,slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
@@ -4260,90 +4270,83 @@ function _poolProbe(ms){
 function _workersSet(n){ if(_cg.G){_cg.was=n;return;} _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
 /* The field's optional outlet lines (3.57). Keep the decoded alpha for
    drainage, including the parent tiles. A fork must never divert the trunk. */
-async function riverArms(blob){
+async function riverArms(blob,age){
   const b=await blob.arrayBuffer(), v=new DataView(b);
-  for(let i=12;i+8<=b.byteLength;){
-    const n=v.getUint32(i+4,true);
-    if(v.getUint32(i)===0x41524d53 && i+8+n<=b.byteLength){ // ARMS
-      let j=i+8;
-      const end=j+n, word=()=>{ j+=2; return v.getInt16(j-2,true); }, arms=[];
-      while(j+8<=end){
-        const rank=word(), count=word(), line=[];
+  if(b.byteLength<12||v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57454250||v.getUint32(4,true)!==b.byteLength-8)return;
+  let arms;
+  for(let i=12;i<b.byteLength;){
+    if(i+8>b.byteLength)return;
+    const n=v.getUint32(i+4,true), end=i+8+n;
+    if(end+(n&1)>b.byteLength)return;
+    if(v.getUint32(i)===0x41524d53){ // ARMS
+      if(arms||!n||n>131072)return;
+      arms=[];
+      let j=i+8, points=0;
+      const word=()=>{ j+=2; return v.getInt16(j-2,true); };
+      while(j<end){
+        if(j+8>end)return;
+        const rank=word(), count=word();
         let x=word(), y=word();
-        if(count<2||j+4*count>end||rank<0||rank>3)return;
-        for(let k=0;k<count;k++)line.push([x+=word()/1024,y+=word()/1024]);
-        arms.push([rank,line]);
-      }
-      return arms;
-    }
-    i+=8+n+(n&1);
-  }
-}
-/* Snap the fork to the flowing bed on the way down the pyramid. Children
-   inherit that choice across tile edges, even when the fork is off tile.
-   Only the picture's spare alpha holds the distance from the bank (3.57). */
-function drawArms(t,px){
-  const T=TectonicCarve, N=T.N, src=t.arms;
-  t.arms=null;
-  const win=T.tileWin(t.L,t.r,t.c), km=T.cellKm(t.L), cx=(win.u+win.du/2)*2048, cy=(1-win.v-win.dv/2)*1024;
-  const sx=N/(2048*win.du), sy=N/(1024*win.dv), mid=(N-1)/2, wx=win.du*40030*Math.sin(Math.PI*cy/1024)/N;
-  const X=x=>mid+(x-cx-2048*Math.round((x-cx)/2048))*sx, Y=y=>mid+(cy-y)*sy;
-  for(const [rank,line] of src){
-    if(!line.some(([x,y])=>Math.abs(Y(y)-mid)<mid+12/km&&Math.abs(X(x)-mid)<mid+12/wx))continue;
-    let path=line;
-    const x0=X(line[0][0]), y0=Y(line[0][1]), r=Math.min(22,16*km);
-    if(Math.abs(x0-mid)+r/wx<=mid && Math.abs(y0-mid)+r/km<=mid){
-      // Take a wide fork upstream of the pools at the tip (3.57).
-      const tip=line[Math.min(6,line.length-1)], tx=(X(tip[0])-x0)*wx, ty=(Y(tip[1])-y0)*km;
-      const length=Math.max(.01,Math.hypot(tx,ty));
-      function through(x,y){
-        const cells=new Set([y*N+x]);
-        for(const i of cells){
-          const a=i%N, b=Math.floor(i/N);
-          if(Math.hypot((a-x)*wx,(b-y)*km)>Math.min(18,60*km))return true;
-          for(let j=Math.max(0,b-1);j<=Math.min(N-1,b+1);j++)for(let k=Math.max(0,a-1);k<=Math.min(N-1,a+1);k++){
-            const h=4*(N*N+j*N+k);
-            if(px[h]<=1&&px[h+1]>=130)cells.add(j*N+k);
-          }
+        if(count<2||j+4*count>end||rank<0||rank>3||(points+=count)>16384||arms.length>=512)return;
+        if(x<0||x>2048||y<0||y>=1024)return;
+        const line=new Float32Array(2*count);
+        let l=Infinity, r=-Infinity, top=Infinity, bottom=-Infinity;
+        for(let k=0;k<count;k++){
+          const dx=word()/1024, dy=word()/1024;
+          // Only the first pair is relative to a cell. Steps may cross the date line (3.57).
+          if(!k&&(dx<0||dx>=1||dy<0||dy>=1))return;
+          x+=dx; y+=dy;
+          if(y<0.5||y>=1023.5||(!k&&x>2048))return;
+          if(k&&(Math.abs(x-line[0])>1024||Math.abs(dy)>.5||Math.abs(dx)*Math.max(.03,Math.sin(y*Math.PI/1024))>.5))return;
+          line[2*k]=x; line[2*k+1]=y;
+          l=Math.min(l,x); r=Math.max(r,x); top=Math.min(top,y); bottom=Math.max(bottom,y);
         }
-        return false;
+        // Include both possible fork offsets and the bank in the bounds (3.57).
+        const m=25/19.54, pad=m/Math.max(.03,Math.sin(Math.PI*Math.min(top,1024-bottom)/1024));
+        const row=Math.floor((1-line[1]/1024)*TectonicCarve.rows(4)), col=Math.floor(line[0]%2048/2048*TectonicCarve.cols(4,row));
+        const owner={L:4,r:row,c:col,id:[4,row,col].join('_')};
+        arms.push({line,owner,id:age+'_'+arms.length,hw:[.30,.46,.77,1.2][rank],x:(l+r)/2,y:(top+bottom)/2,w:(r-l)/2+pad,h:(bottom-top)/2+m});
       }
-      let best=Infinity, dx=0, dy=0;
-      for(let y=Math.ceil(y0-r/km);y<=y0+r/km;y++)for(let x=Math.ceil(x0-r/wx);x<=x0+r/wx;x++){
-        const i=4*(N*N+y*N+x), q=px[i+1]*6.5/255;
-        if(px[i]>1||q<3.32)continue;
-        const ex=(x-x0)*wx, ey=(y-y0)*km, d=Math.hypot(ex,ey);
-        const cost=d+(rank?0.65:0)*(ex*tx+ey*ty)/length+r*Math.max(0,5.05+0.12*rank-q);
-        if(d<=r&&cost<best&&through(x,y)){best=cost;dx=(x-x0)/sx;dy=(y0-y)/sy;}
-      }
-      if(!isFinite(best)&&t.L===1)continue;
-      const len=Math.min(1.5*r,Math.hypot((X(line[line.length-1][0])-x0)*wx,(Y(line[line.length-1][1])-y0)*km));
-      path=line.map(([x,y])=>{
-        const k=Math.min(1,Math.hypot((X(x)-x0)*wx,(Y(y)-y0)*km)/Math.max(.01,len)), w=1-k*k*(3-2*k);
-        return [x+w*dx,y+w*dy];
-      });
     }
-    (t.arms||(t.arms=[])).push([rank,path]);
-    const hw=[.30,.46,.77,1.2][rank], m=hw+1.6;
-    if(km>hw)continue;
-    let a=X(path[0][0]), b=Y(path[0][1]);
-    for(let j=1;j<path.length;j++){
-      const f=X(path[j][0]), g=Y(path[j][1]), dx=(f-a)*wx, dy=(g-b)*km, l=Math.max(1e-9,dx*dx+dy*dy);
-      const right=Math.min(N-1,Math.floor(Math.max(a,f)+m/wx)), top=Math.min(N-1,Math.floor(Math.max(b,g)+m/km));
-      for(let y=Math.max(0,Math.ceil(Math.min(b,g)-m/km));y<=top;y++)for(let x=Math.max(0,Math.ceil(Math.min(a,f)-m/wx));x<=right;x++){
-        const ex=(x-a)*wx, ey=(y-b)*km, k=Math.max(0,Math.min(1,(ex*dx+ey*dy)/l));
-        const i=4*(N*N+y*N+x)+3, d=Math.sqrt((ex-k*dx)**2+(ey-k*dy)**2);
-        px[i]=Math.min(px[i],Math.round(128+80*(d-hw)));
-      }
-      a=f;b=g;
-    }
+    i=end+(n&1);
   }
+  return arms;
+}
+/* Only the tile containing the fork chooses its join. Wait as for
+   a parent, and retain even a rejection if that tile is evicted (3.57). */
+function tileArms(u,t,win){
+  if(t.L<4||_armFell>2||Math.min(u.mixf.value,1-u.mixf.value)>=.48)return;
+  const src=(u.mixf.value<0.5?u.surfA:u.surfB).value;
+  if(!src||!src.arms)return;
+  const T=TectonicCarve, x=(win.u+win.du/2)*2048, y=(1-win.v-win.dv/2)*1024;
+  const joins=_pyr.ref.joins||(_pyr.ref.joins=new Map());
+  let lines;
+  for(const a of src.arms){
+    if(Math.abs(y-a.y)>a.h+512*win.dv)continue;
+    const dx=x-a.x;
+    if(Math.abs(dx-2048*Math.round(dx/2048))>a.w+1024*win.du)continue;
+    let path=joins.has(a.id)?joins.get(a.id):a;
+    if(!path)continue;
+    if(path.owner){
+      const owner=path.owner;
+      if(t.L<owner.L)continue;
+      if(t.L===owner.L){
+        if(t.id!==owner.id)continue;
+      }else{
+        const o=_pyrTile(owner);
+        if(o.sea||o.state===3){joins.set(a.id,null);continue;}
+        return o;
+      }
+    }else if(T.cellKm(t.L)>path.hw||t.L===4)continue;
+    (lines||(lines=[])).push(path);
+  }
+  return lines;
 }
 function _pyrWorker(){
   const w=_cg.G?_cgWorker(_cg.G):new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&!w.gpu&&!_cg.G&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
+    if(q.joins)for(const [id,path] of q.joins)t.joins.set(id,path);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
-    if(t.arms)drawArms(t,new Uint8Array(q.slab,B.px,NN*12));
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
   /* One that falls over is replaced and its tiles are asked for again; only four in a row without a tile between them
      mean that carving does not work here (3.48). Until then the first fall ended it for good. */
@@ -4528,12 +4531,12 @@ function _batchRun(){
     for(const q of D){ const t=q.t; if(t.re){t.re=false;t.red=true;} if(t.img===q.page){ t.plain=q.plain; if(!t.deep)_pxDrop(t); _pyr.drawn++; _pyr.dirty=true; continue; } _ghostDrop(t); if(t.img&&t.a>0.5&&t.k)t.gh={img:t.img,k:t.k.slice(),w:t.w}; else _pyrDrop(t); t.img=q.page; t.plain=q.plain; _pyr.drawn++; if(!t.deep)_pxDrop(t); if(!q.plain)t.state=3; t.a=0; t.k=null; t.born=now; _pyr.dirty=true; }
   }
   _cellMat.uniforms.yl.value.set(0,1);
-  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
+  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,lines:q.lines,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
-function _pyrRead(t){
+function _pyrRead(t,win,lines){
   if(_bq.cells+1>BATCH){_bq.full=true;return;}
-  _bq.cells++; _bq.read.push({t,win:TectonicCarve.tileWin(t.L,t.r,t.c)}); t.state=1; t.asked=performance.now(); _pyr.flight++;
+  _bq.cells++; _bq.read.push({t,win,lines}); t.state=1; t.asked=performance.now(); _pyr.flight++;
 }
 /* Taking one tile's inputs over and handing it to a worker is about a millisecond
    of the page's time, so how many a frame may take is what limits a zoom on a
@@ -4557,9 +4560,7 @@ function _pyrHarvest(rawMs){
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; t.wk=w; _pyr.jobs.set(id,t);
-    const u=mat.uniforms, source=pt||(u.mixf.value<0.5?u.surfA.value:u.surfB.value);
-    t.arms=source&&source.arms;   // same keyframe as the carved bed (3.57)
-    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
+    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,lines:q.lines,slab,par:!!par},[slab]);
   }
 }
 function _pyrTile(q){
@@ -4577,7 +4578,11 @@ function _pyrCut(t){
     if(pt.sea){t.sea=true;t.state=3;return 1;}
   }
   if(_pyr.flight>=(_pyr.slow?Math.max(2,_workers>>1):_afloat()))return 0;
-  _pyrRead(t); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
+  // Playback can bind another age before the read returns (3.57).
+  const win=T.tileWin(t.L,t.r,t.c), lines=tileArms(mat.uniforms,t,win);
+  if(lines&&lines.L)return _pyrCut(lines);
+  if(lines)t.joins=_pyr.ref.joins;
+  _pyrRead(t,win,lines); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
 }
 /* How much ground the parents of level 5 may keep, for a view that lingers there. */
 const _deep=[];
