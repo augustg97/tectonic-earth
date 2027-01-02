@@ -3904,8 +3904,10 @@ void main(){
          roughness from edge to edge. Real ones stand in blocks 20 to 40 km across
          with deep valleys between: granite, gneiss and old thrust sheets hold
          where the rest gives way. So lift some blocks and wear the others down,
-         drawn out a little along the range, each with its own bend. */
-      float mas=(1.0-bed)*smoothstep(0.10,0.30,wm)*smoothstep(500.0,1400.0,gMac)*smoothstep(40.0,200.0,z00-wl)*(1.0-0.9*pat)
+         drawn out a little along the range, each with its own bend.
+         Foothills have smaller, broken ones (3.58): down there a long block became one smooth wall, and a wall can only
+         drain in even, parallel ribs. Short blocks with rough sides leave spurs of every length and trunk valleys between. */
+      float hiB=smoothstep(1100.0,2700.0,gMac), mas=(1.0-bed)*smoothstep(0.10,0.30,wm)*(0.6*smoothstep(500.0,1400.0,gMac)+0.4*hiB)*smoothstep(40.0,200.0,z00-wl)*(1.0-0.9*pat)
                *(1.0-0.85*smoothstep(3300.0,4100.0,gMac)*(1.0-smoothstep(300.0,800.0,abs(z00-gMac))))*(1.0-smoothstep(60.0,300.0,gFore))
                *smoothstep(0.35,1.3,uCarveKm);      // the fine tiles have the blocks from their parents: lifted again, a block stood off from the tile's rim, which cannot rise
       if(mas>0.01){
@@ -3914,7 +3916,8 @@ void main(){
         for(int c=0;c<4;c++) if(cw[c]>0.0){
           vec3 D=dSt; if(uMat>0.5){ vec4 q=uPlateQ[clamp(int(cs[c]),0,47)]; vec3 ax=normalize(q.xyz+vec3(0.0,0.0,1e-9)); D=dSt*cos(q.w)+cross(ax,dSt)*sin(q.w)+ax*(dot(ax,dSt)*(1.0-cos(q.w))); }
           vec3 m0=cm[c]; m0+=(vec3(vnoise3(m0*150.0+5.0),vnoise3(m0*150.0+22.0),vnoise3(m0*150.0+39.0))-0.5)*(26.0/6371.0);
-          e+=cw[c]*(vnoise3((m0+D*10.0)*(6371.0/30.0)+7.0)+vnoise3((m0-D*10.0)*(6371.0/30.0)+7.0)-1.0+(vnoise3((m0+D*5.0)*(6371.0/15.0)+29.0)+vnoise3((m0-D*5.0)*(6371.0/15.0)+29.0)-1.0)*0.7);
+          if(hiB>0.0) e+=cw[c]*hiB*(vnoise3((m0+D*10.0)*(6371.0/30.0)+7.0)+vnoise3((m0-D*10.0)*(6371.0/30.0)+7.0)-1.0+(vnoise3((m0+D*5.0)*(6371.0/15.0)+29.0)+vnoise3((m0-D*5.0)*(6371.0/15.0)+29.0)-1.0)*0.7);
+          if(hiB<1.0) e+=cw[c]*(1.0-hiB)*((vnoise3(m0*(6371.0/15.0)+29.0)-0.5)*2.0+(vnoise3(m0*(6371.0/7.5)+53.0)-0.5)*0.8*smoothstep(3.0,2.0,uCarveKm));
         }
         grn+=clamp(e*2.0,-1.0,1.0)*mas*0.52;
       }
