@@ -8815,7 +8815,7 @@ uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* THE CLOSE GROUND (3.41, index__TFRAG): a picture the size of the screen. tile is each finished tile's colour less the
    broad tone of its own age, and how far it covers; tileL its land flag, times that. uWinDraw 1: this pass draws the
    broad tone itself, as a map, to be kept with the tiles. */
-uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw, uGone;
+uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw;
 /* The timeline in motion (3.33). miniA and miniB are the same two pictures at a quarter the size, held for every
    age, and stand in until the full ones are here: uFull is how far each has taken over. uPair is how far the
    height and drift maps bound are this pair's own. */
@@ -9058,19 +9058,14 @@ void main(){
   float mA = abs((cA.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;   // sheet alpha: 0.5 water, 1 land
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
   float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
-  /* The shallows of a shore that has gone stood beside it in turquoise, cut off where the old land had been (88 Ma, the young
-     Atlantic): at sea a picture that holds more land hereabouts than the other leaves the place to the other one. (On
-     land the same would bare strips of beach.) Near its own age it is the one that is right, so this waits an eighth of the way (3.53). */
-  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
-  float rA=1.0, rB=1.0;
-  if(uGone>0.5&&land<0.5&&uFull.x>0.996&&uFull.y>0.996){ float d=loA.a-loB.a; rA=1.0-smoothstep(0.005,0.10,d)*smoothstep(0.02,0.20,gm); rB=1.0-smoothstep(0.005,0.10,-d)*smoothstep(0.02,0.20,1.0-gm); }
-  float wA=(1.0-gm)*mA*rA, wB=gm*mB*rB, ws=wA+wB;
+  float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
   /* THE GROUND RENEWS ITSELF PIECE BY PIECE (3.40). Two finished pictures of the same crust differ in their fine
      grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
+  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
     if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
     if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
@@ -9080,8 +9075,8 @@ void main(){
   if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
     vec3 cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
-    float vA=(1.0-gd)*mA*rA, vB=gd*mB*rB, vs=vA+vB;
-    if(vs>1e-4){ vec3 low=(lA*wA+lB*wB)/ws, sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
+    float vA=(1.0-gd)*mA, vB=gd*mB, vs=vA+vB;
+    if(vs>1e-4){ vec3 low=mix(lA,lB,gm), sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
   }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uTileOn>0.5){
@@ -10344,7 +10339,6 @@ float kept(vec3 a, vec3 p){
   float dt=sqrt(da/dp), tr=(a1*p3-2.0*a2*p2+a3*p1)/dp;                  // the two stretches multiplied, and their squares added
   return (1.0-smoothstep(1.6,3.0,tr/max(2.0*dt,1e-6)))*(1.0-smoothstep(3.0,6.0,max(dt,1.0/max(dt,1e-3))));
 }
-float wat(vec3 c){ return smoothstep(-0.055,-0.01,c.b-max(c.r,c.g))*(1.0-smoothstep(0.45,0.60,min(c.r,min(c.g,c.b)))); }      // how much a broad tone is water: blue, and not ice
 void main(){
   if(uLoose>0.5&&vKp>0.999) discard;                // other ground lies over this place at full strength: this one, or the older
   vec2 q=vQ, ru=vRect.xy+q*vRect.zw; float w=uW, here=-1.0, ok=1.0;
@@ -10363,11 +10357,7 @@ void main(){
   }
   vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
   if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
-    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-smoothstep(0.05,0.16,abs(ln.a-lo.a)));
-    /* A rim of shallows that lies over deep water now was a second coast, drawn in turquoise 100 km out at sea, and a lake
-       that has come or gone since left its shape on the land (3.53): the broad tones of then and now tell. The change itself
-       is the measure, so it sets in as the shore moves and not at a given age. */
-    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-here*abs(wat(ln.rgb)-wat(lo.rgb)));
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-uStrict*smoothstep(0.05,0.16,abs(ln.a-lo.a)));
   }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
@@ -12316,7 +12306,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0108';
+const DATA_V='20270102-0018';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -13103,7 +13093,7 @@ function initGL(){
     uMapProj:U.uMapProj,uMapLon:U.uMapLon,uSchem:U.uSchem,uDisp:U.uDisp,uAir:U.uAir,
     uSheetPx:{value:new THREE.Vector2(0,0)},
     miniA:{value:null},miniB:{value:null},uFull:{value:new THREE.Vector2(1,1)},uPair:{value:1},iceTex:{value:null},uIceN:{value:new THREE.Vector2(-1,-1)},uIceM:{value:0},       // the timeline in motion (3.33)
-    tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0},uGone:{value:_sq.get('gone')==='0'?0:1}},   // the close ground (3.41)
+    tile:{value:null},tileL:{value:null},uTileOn:{value:0},uWinDraw:{value:0}},   // the close ground (3.41)
     vertexShader:VERT,fragmentShader:LFRAG,extensions:{derivatives:true}});
   previewMat=new THREE.ShaderMaterial({uniforms:{
     uPreview:{value:null},uFrames:{value:new THREE.Vector2(0,0)},mixf:{value:0},
@@ -16794,7 +16784,7 @@ function _oldRefs(Lv,top){
 function _refPlace(r){
   const d=Math.abs(r.age-state.age); r.mov=!(d<1e-6&&_mo.pic.own); _refW(r);
   if(r.w<0.01||!r.low)return false; if(!r.mov){r.w=1;r.mk='';return true;}
-  r.st=Math.max(0.001,_sm(1,6,d)); if(!_traceTo(r,_mo.pic.i))return false;
+  r.st=_sm(1,6,d); if(!_traceTo(r,_mo.pic.i))return false;
   const U=liteMat.uniforms, pair=U.uWarp.value>0.5?U.uPair.value:0, key=[_mo.pic.i,pair,_mv.mom,_mv.have[0],_mv.have[1],r.T.rough].join('|');
   if(key!==r.mk){r.mk=key;r.it=0;} if(r.it>=12)return true;
   /* the way forward is found from where it was a frame ago (index__FWFRAG), so a few more frames after time has stopped make it exact */

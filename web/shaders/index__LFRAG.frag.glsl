@@ -7,7 +7,7 @@ uniform vec2 uSheetPx;     // the sheets' size in texels (0: plain bilinear)
 /* THE CLOSE GROUND (3.41, index__TFRAG): a picture the size of the screen. tile is each finished tile's colour less the
    broad tone of its own age, and how far it covers; tileL its land flag, times that. uWinDraw 1: this pass draws the
    broad tone itself, as a map, to be kept with the tiles. */
-uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw, uGone;
+uniform sampler2D tile, tileL; uniform float uTileOn, uWinDraw;
 /* The timeline in motion (3.33). miniA and miniB are the same two pictures at a quarter the size, held for every
    age, and stand in until the full ones are here: uFull is how far each has taken over. uPair is how far the
    height and drift maps bound are this pair's own. */
@@ -92,19 +92,14 @@ void main(){
   float mA = abs((cA.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;   // sheet alpha: 0.5 water, 1 land
   float mB = abs((cB.a>0.75?1.0:0.0)-land)<0.5 ? 1.0 : 0.0;
   float gm=iceShare(uv,mixf);              // where ice comes or goes between the two, its edge travels (3.39)
-  /* The shallows of a shore that has gone stood beside it in turquoise, cut off where the old land had been (88 Ma, the young
-     Atlantic): at sea a picture that holds more land hereabouts than the other leaves the place to the other one. (On
-     land the same would bare strips of beach.) Near its own age it is the one that is right, so this waits an eighth of the way (3.53). */
-  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
-  float rA=1.0, rB=1.0;
-  if(uGone>0.5&&land<0.5&&uFull.x>0.996&&uFull.y>0.996){ float d=loA.a-loB.a; rA=1.0-smoothstep(0.005,0.10,d)*smoothstep(0.02,0.20,gm); rB=1.0-smoothstep(0.005,0.10,-d)*smoothstep(0.02,0.20,1.0-gm); }
-  float wA=(1.0-gm)*mA*rA, wB=gm*mB*rB, ws=wA+wB;
+  float wA=(1.0-gm)*mA, wB=gm*mB, ws=wA+wB;
   vec3 col = ws>1e-4 ? (cA.rgb*wA+cB.rgb*wB)/ws : mix(cA.rgb,cB.rgb,gm);
   /* THE GROUND RENEWS ITSELF PIECE BY PIECE (3.40). Two finished pictures of the same crust differ in their fine
      grain, and mixed half and half both go soft: the whole globe blurred and sharpened again every five million
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
+  bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
+  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
   if(tone){                                    // the broad tone of the moment
     if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
     if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
@@ -114,8 +109,8 @@ void main(){
   if(gm>0.002&&gm<0.998&&ws>1e-4&&uFull.x>0.996&&uFull.y>0.996){
     vec3 cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm);
-    float vA=(1.0-gd)*mA*rA, vB=gd*mB*rB, vs=vA+vB;
-    if(vs>1e-4){ vec3 low=(lA*wA+lB*wB)/ws, sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
+    float vA=(1.0-gd)*mA, vB=gd*mB, vs=vA+vB;
+    if(vs>1e-4){ vec3 low=mix(lA,lB,gm), sharp=low+((cA.rgb-lA)*vA+(cB.rgb-lB)*vB)/vs; col=mix(col,clamp(sharp,0.0,1.0),mA*mB); }
   }
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uTileOn>0.5){
