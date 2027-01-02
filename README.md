@@ -357,12 +357,12 @@ texture reads a pixel.
 drawn from the shipped sheets and `_v` only (since 3.39 the 4096 sheets, ~200 MB for the whole
 timeline; the 2048 set, ~50 MB, on a small or saving machine) — no terrain shader, no field decoding, a few per cent of a laptop GPU. `?speed=` (Myr/s,
 default 2), `?spin=`, `?fps=` (default 30; 10 under `prefers-reduced-motion`), `?age=`,
-`?ui=0`, `?clouds=0`, `?weather=0`, `?paused=1`. It runs as a tab, a screensaver (any WebView screensaver pointing at the URL) or a
+`?ui=0`, `?clouds=0`, `?weather=0`, `?paused=1`, `?turn=0`. It runs as a tab, a screensaver (any WebView screensaver pointing at the URL) or a
 wallpaper. **Since 2026-09-08 it is the only ambient view:** the app's Ambient button opens it in
 a frame over the app's window at the current age and play state (the app's loop idles beneath),
-and its chrome is four small things — Close (back to the app, carrying the age and play state it
-reached; Escape does the same) and Full screen at the top left, Pause/Play (time only: the globe
-keeps turning and the weather moving) and the geological eras from `eras.json` at the top right,
+and its chrome is a few small things — Close (back to the app, carrying the age and play state it
+reached; Escape does the same) and Full screen at the top left, **Time** and **Rotation** (each stopped and started on its own, space and R; the weather
+keeps moving; dragging turns and tips the globe, §5.49) and the geological eras from `eras.json` at the top right,
 each a jump to the start of that era, playing or paused, with the current era lit. `?ui=0` hides
 the chrome and the readout for a screensaver. The former in-app ambient mode (this view with
 its chrome hidden) is gone. **It carries the app's clouds:** its shaders live in `web/shaders/ambient__*.glsl`
@@ -1186,6 +1186,17 @@ Measured on the Mac Studio at 5800 x 3000 against the old way: sharpness at rest
 Order: after every other step that writes an `_e`; then `rederive_fields.py --ages ...`, `river_field.py`, and from `build_webdata` `build_labels()` and `build_life()`, since names step aside onto land or water and the life cards follow the names (`audit_all.py --quick` says so: "label home", "outside own range"). The marks of the earlier steps (`ground.json`, `map_seams.json` and the rest) are handed on. `drift_fit.py` need not run again: the share of land drawn twice between two keyframes came out 0.1 to 0.6 points lower than before at the four ages tried.
 
 **Coast cells in the wrong colour.** The fourth plane of a tile's atlas holds the colour of the real ground on land and the slopes of the sea floor at sea. Read smoothly between the two it is neither, and the land cells along a coast came out blue or purple (0 Ma) or olive (older): about 11,000 to 16,000 cells of a view's first level. The plane's alpha says now which it is (`gCvA` in `index__FRAG`), and a cell between the two takes neither.
+
+### 5.49 Ambient mode by hand (3.52, 2027-01-01)
+
+**Why.** August: "In ambient mode, let's allow users to pause the earth's rotation, and to move the earth on its axis (but not to zoom in or out) - ensure we do not sacrifice smoothness".
+
+- `turnGlobe()` in `ambient.html` keeps one speed for the turn and one for the tilt. A drag, the glide after it, the arrow keys, the globe's own pace and the pause all only change what that speed eases toward, so nothing starts or stops with a jerk.
+- `handTo()`: the point of the ground that was taken hold of (`HAND.grip`, in the globe's own frame) stays under the pointer. One tilt (up to 77 degrees) and one turn bring it there; north stays up. Off the globe and near its edge the hand moves it by the pixel.
+- The cap of 30 frames a second is lifted while the globe is held or glides (`handBusy()`), since a dragged globe at 30 trails the hand; undisturbed it is as before. On the Mac Studio at 2900 x 1500 points, two pixels each: 60 frames a second in a drag with time running, 95th percentile 17.5 ms, longest 41 ms.
+- No zoom by wheel, pinch or key. A second finger lets go of the globe.
+
+**Tried and left out: deep sea after the land in fast playback.** At 10 Myr/s close in, the card makes some 110 to 190 ground tiles a second and an age needs about 490, three quarters of them deep sea floor beside India. Making those last, or one level coarser, and laying the tiles at 80% of the screen were measured in about 190 runs. The sea turned visibly softer where it helped, and limited to the cases where it did no harm the gain was within the spread of the runs (India 1 s sooner for the second ground, the Atlantic nothing). Beginning earlier gained nothing either.
 
 ## 6. Build and deploy
 
