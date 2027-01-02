@@ -120,7 +120,7 @@ void main(){
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uTileOn>0.5){
     ivec2 px=ivec2(gl_FragCoord.xy); vec4 tc=texelFetch(tile,px,0);
-    if(tc.a>0.0){ col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*tc.a+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+texelFetch(tileL,px,0).r; }
+    if(tc.a>0.0){ vec2 tl=texelFetch(tileL,px,0).rg; col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*(tc.a-tl.g)+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+tl.r; }
   }
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
