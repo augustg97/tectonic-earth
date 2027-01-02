@@ -7173,7 +7173,7 @@ void main(){
      as on land. The lines go on far out to sea, so measure from shore too;
      the coast's own distance ends at 32 km, and so does the silt. */
   float offS=(z<wl && uSchem<0.5) ? max(0.0,(126.0-mix(coastByte(wqa.g),coastByte(wqb.g),mixf))*(32.0/124.0)) : 99.0;
-  if(offS<31.5 || (landRing>0.34 && offS<90.0)){
+  if(offS<31.5 || (landRing>0.30 && offS<90.0)){
     /* Wind and current carry it to one side: west under the trades, east
        under the westerlies. Read upwind, so a mouth has no ring round it,
        and along a bent path: the map's cells are 20 km wide. */
@@ -7188,10 +7188,10 @@ void main(){
     /* Water shut in between the islands of a great river's mouth is the river's own, also where no line runs (3.57):
        the Amazon's lay open-sea blue beside its brown channel. The greatest river within some 70 km answers for it. */
     float shut=0.0;
-    if(landRing>0.24 && max(rn.y,rf.y)>0.0 || landRing>0.46){
+    if(landRing>0.30){
       vec2 best=vec2(0.0); float all=0.0;
-      for(int i=0;i<8;i++){ float an=0.785*float(i)+0.4, r=i%2==0?34.0:66.0; vec2 q=wP+vec2(cos(an)*r/kmE,sin(an)*r/20015.0), v=mixf<0.5?riverSpread(surfA,wA(q)):riverSpread(surfB,wB(q)); if(v.y>best.y)best=v; all+=0.125*smoothstep(1.2,2.4,v.y); }
-      shut=smoothstep(0.44,0.74,landRing+0.75*max(all-0.2,0.0)+0.30*curl+0.22*(vnoise3(mp*90.0+7.0)-0.5))*smoothstep(1.9,2.7,best.y); rn=mix(rn,max(rn,vec2(15.0,best.y)),shut); rp=mix(rp,max(rp,vec2(20.0,best.y)),shut);
+      for(int i=0;i<8;i++){ float an=0.785*float(i)+0.4, r=i%2==0?34.0:66.0; vec2 q=wP+vec2(cos(an)*r/kmE,sin(an)*r/20015.0), v=vec2(0.0); if(mixf<1.0)v+=(1.0-mixf)*riverSpread(surfA,wA(q)); if(mixf>0.0)v+=mixf*riverSpread(surfB,wB(q)); if(v.y>best.y)best=v; all+=0.125*smoothstep(1.2,2.4,v.y); }
+      shut=smoothstep(0.44,0.74,landRing+0.75*max(all-0.2,0.0)+0.30*curl+0.22*(vnoise3(mp*90.0+7.0)-0.5))*smoothstep(1.9,2.7,best.y)*smoothstep(0.30,0.44,landRing); rn=mix(rn,max(rn,vec2(15.0,best.y)),shut); rp=mix(rp,max(rp,vec2(20.0,best.y)),shut);
     }
     if(rp.y>0.0){
       float dryP=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));

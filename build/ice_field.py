@@ -104,6 +104,9 @@ def present_ranges(g):
 
 if __name__ == "__main__" and sys.argv[1:2] == ["--refresh-present"]:
     # Keep the decoded samples elsewhere, including the sea, bit for bit (3.57).
+    import hashlib
+    if hashlib.sha256(open(sys.argv[2], "rb").read()).hexdigest() != "239c287c83f5a068ab692acf2c1a37bc15496927a3b47e2df3cfa8adc3ff149a":
+        sys.exit("ice_field: start from the 3.56 map; its own output would be moved a second time")
     g = np.array(Image.open(sys.argv[2]).convert("RGB"))
     present_ranges(g)
     Image.fromarray(g).save(sys.argv[3], lossless=True, method=6)
