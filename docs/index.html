@@ -657,7 +657,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
   <div id="title">
     <h1>Tectonic&nbsp;Earth <span id="aboutBtn" title="About &amp; data sources">ⓘ</span> <span id="aboutPageBtn" title="About this project — features, models &amp; sources">About</span> <span id="logBtn" title="What has changed, and when">Update&nbsp;Log</span></h1>
     <div class="sub">Deep-time plate reconstruction · 1000 Ma → +250 Myr</div>
-    <div class="ver">Version 3.56</div>
+    <div class="ver">Version 3.57</div>
   </div>
   <div id="readout">
     <div id="age">0 Ma</div>
@@ -2132,9 +2132,9 @@ void carveAt(vec2 uv){
   gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; vec4 g2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)); gCv2=g2.rgb; gCvS=g2.a;
 }
 /* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
-vec2 carveRiv(vec2 uv){
+vec3 carveRiv(vec2 uv){
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw; t.y=(clamp(t.y,0.002,0.998)+1.0)/4.0;
-  vec4 c=texture2D(uAtlas,t); return c.a>0.9?c.rg:gCv1.rg;
+  vec4 c=texture2D(uAtlas,t); return c.a>0.0?c.rga:vec3(gCv1.rg,1.0);   // plane 1 alpha carries the outlet bank (3.57)
 }
 /* Allow for the carved river wandering off its mapped line. Carry
    the size back a little way, fading out over five cells (3.55). */
@@ -2287,18 +2287,86 @@ float seamNoise(vec3 m, float f, float o){
   if(gMatW>0.004) a=mix(a,vnoise3(gM2*f+o),gMatW);
   return a;
 }
-/* TODAY'S SAND SEAS (3.36): middle, half length and half breadth in degrees. A
-   mask made of noise put sand in Niger and left the Rub al Khali bare rock. */
-const vec4 ERGS[27]=vec4[27](vec4(8.0,31.0,3.0,2.0),vec4(1.0,30.5,2.3,1.1),vec4(-4.5,26.3,5.0,2.0),vec4(13.0,24.8,2.0,1.3),vec4(12.5,27.4,2.2,0.7),vec4(21.5,26.3,2.6,2.8),vec4(26.4,26.8,1.7,2.4),
-  vec4(28.0,21.3,3.0,1.5),vec4(13.0,18.3,3.8,2.2),vec4(-14.5,20.3,2.0,1.6),vec4(-8.0,20.5,5.0,2.2),vec4(50.3,19.7,5.2,2.5),vec4(41.5,28.4,1.8,0.8),vec4(83.0,38.8,5.4,1.7),vec4(102.3,40.2,1.6,0.9),vec4(104.2,38.2,1.0,0.8),
-  vec4(87.5,45.1,2.6,0.8),vec4(60.0,39.6,4.6,1.8),vec4(63.8,42.5,3.0,1.5),vec4(71.0,27.0,2.4,2.0),vec4(137.3,-24.7,1.8,2.3),vec4(124.5,-20.6,4.2,1.8),vec4(129.0,-28.3,5.2,1.7),vec4(15.1,-24.6,0.55,2.0),vec4(21.0,-24.8,2.6,3.0),vec4(64.5,30.3,1.7,0.7),vec4(58.7,22.0,0.6,0.8));
-vec2 ergToday(vec2 uv, vec3 m){       // how far this is sand, and how deep inside
-  vec2 q=vec2(uv.x*360.0-180.0,uv.y*180.0-90.0); float b=9.0;
-  q+=(vec2(vnoise3(m*9.0+3.0),vnoise3(m*9.0+31.0))-0.5)*3.4+(vec2(vnoise3(m*23.0+7.0),vnoise3(m*23.0+41.0))-0.5)*1.9+(vec2(vnoise3(m*64.0+11.0),vnoise3(m*64.0+53.0))-0.5)*0.8;
-  for(int i=0;i<27;i++){ vec2 d=(q-ERGS[i].xy)/ERGS[i].zw; b=min(b,length(d)); }
-  b+=0.5*(fbm3(m*40.0+7.0)-0.5);
-  return vec2(1.0-smoothstep(0.70,1.30,b),1.0-smoothstep(0.35,1.05,b));
+/* Today's sand seas (3.57). Centre, two radii in map degrees and tilt north of east.
+   Long narrow belts follow several bends. */
+struct Erg { vec4 body; float tilt; };
+const Erg ERGS[41]=Erg[41](
+  Erg(vec4(8.0,30.9,2.6,1.75),18.0),       // Grand Erg Oriental
+  Erg(vec4(0.7,30.3,2.35,0.98),-17.0),     // Grand Erg Occidental
+  Erg(vec4(-3.5,25.6,3.65,1.35),28.0),     // Chech
+  Erg(vec4(-6.6,26.9,2.45,0.56),35.0),     // Iguidi
+  Erg(vec4(-11.6,21.0,2.7,0.9),30.0),      // Ouarane
+  Erg(vec4(-7.5,19.0,3.1,0.86),13.0),      // Aoukar
+  Erg(vec4(-14.8,20.3,1.75,0.84),68.0),    // Akchar
+  Erg(vec4(8.1,27.15,1.35,0.68),22.0),     // Issaouane
+  Erg(vec4(9.13,24.54,0.95,0.27),-62.0),   // Admer
+  Erg(vec4(13.35,24.8,1.85,1.15),10.0),    // Murzuq
+  Erg(vec4(12.25,27.2,1.75,0.72),7.0),     // Ubari
+  Erg(vec4(21.3,26.6,2.3,1.65),-26.0),     // Calanshio
+  Erg(vec4(25.7,26.4,3.15,1.5),-76.0),     // Great Sand Sea
+  Erg(vec4(27.9,21.5,2.18,1.34),-9.0),     // Selima
+  Erg(vec4(11.45,18.95,2.73,1.45),53.0),   // Tenere
+  Erg(vec4(13.05,16.65,2.1,1.05),-12.0),   // Bilma
+  Erg(vec4(17.0,17.1,1.55,0.76),30.0),     // Djourab
+  Erg(vec4(51.45,20.35,5.35,2.42),13.0),   // Rub al Khali
+  Erg(vec4(48.1,18.7,2.5,1.24),-7.0),      // western Rub
+  Erg(vec4(41.45,28.6,2.0,0.99),-6.0),     // Nafud
+  Erg(vec4(58.77,21.81,0.92,0.48),-79.0),  // Wahiba
+  Erg(vec4(71.2,26.6,2.82,1.64),58.0),     // Thar
+  Erg(vec4(64.9,30.35,1.43,0.68),6.0),     // Registan
+  Erg(vec4(59.35,39.5,4.03,1.79),2.0),     // Karakum
+  Erg(vec4(63.43,42.35,3.04,1.55),-22.0),  // Kyzylkum
+  Erg(vec4(83.45,38.93,5.71,1.85),9.0),    // Taklamakan
+  Erg(vec4(87.95,45.25,2.25,0.83),-6.0),   // Gurbantunggut
+  Erg(vec4(102.1,40.15,1.41,0.93),-15.0),  // Badain Jaran
+  Erg(vec4(104.55,38.4,1.08,0.88),48.0),   // Tengger
+  Erg(vec4(108.8,38.45,1.64,0.87),17.0),   // Mu Us
+  Erg(vec4(109.2,40.25,1.98,0.34),5.0),    // Kubuqi
+  Erg(vec4(15.14,-24.72,1.88,0.70),-83.0), // Namib
+  Erg(vec4(20.95,-25.35,3.23,2.23),-58.0), // Kalahari
+  Erg(vec4(137.1,-25.0,2.52,1.79),-64.0),  // Simpson
+  Erg(vec4(124.75,-20.7,4.7,1.96),-7.0),   // Great Sandy
+  Erg(vec4(129.15,-28.65,5.65,1.53),3.0),  // Great Victoria
+  Erg(vec4(121.85,-23.9,1.78,0.91),-31.0), // Little Sandy
+  Erg(vec4(130.0,-20.1,2.67,1.45),-22.0),  // Tanami
+  Erg(vec4(-80.55,-5.94,0.64,0.35),-68.0), // Sechura
+  Erg(vec4(-67.85,-38.16,0.61,0.21),-19.0),// Patagonia (Anelo)
+  Erg(vec4(-63.1,-40.55,0.53,0.16),-22.0));// Patagonia (Rio Negro)
+vec2 ergToday(vec2 q, vec3 m, float coast){
+  /* Bend by a fraction of the short radius (3.57). A fixed bend could
+     move the whole Namib inland, beyond the foot of the escarpment. */
+  vec2 bend=0.34*(vec2(vnoise3(m*38.0+3.0),vnoise3(m*38.0+31.0))-0.5)
+           +0.19*(vec2(vnoise3(m*116.0+7.0),vnoise3(m*116.0+41.0))-0.5)
+           +0.09*(vec2(vnoise3(m*365.0+11.0),vnoise3(m*365.0+53.0))-0.5)*(1.0-smoothstep(4.0,8.0,gPxKm));
+  /* Short tongues run inland from the coastal strip (3.57). */
+  float apron=coast*smoothstep(15.1,15.6,q.x)*(1.0-smoothstep(2.0,4.0,gPxKm));
+  if(apron>0.0) bend.x+=0.56*apron*(vnoise3(m*175.0+vec3(0.0,q.y*8.0,0.0))-0.5);
+  float b=4.0;
+  for(int i=0;i<ERGS.length();i++){
+    vec4 e=ERGS[i].body;
+    vec2 d=q-e.xy;
+    if(dot(d,d)>4.5*e.z*e.z) continue;
+    float a=radians(ERGS[i].tilt);
+    d+=min(1.3,e.w)*bend;
+    d=mat2(cos(a),-sin(a),sin(a),cos(a))*d/e.zw;
+    b=min(b,dot(d,d));
+  }
+  b=sqrt(b);
+  /* The Dahna curves all the way from the Nafud to the Empty Quarter (3.57). */
+  vec2 arc=q-vec2(43.0,23.0)+0.58*bend;
+  if(arc.x>-1.0 && arc.y>-2.5){
+    arc.x+=0.50*(1.0-smoothstep(-1.6,1.2,arc.y))-0.26*(1.0-smoothstep(1.6,3.6,arc.y));
+    float strip=0.67+abs(length(arc)-5.23)/(0.58+0.83*bend.y);
+    b=min(b,max(strip,max(-arc.x, -arc.y-1.5)*2.0));
+  }
+  if(b>0.45 && b<1.65){
+    float edge=(vnoise3(m*82.0+7.0)-0.5)*0.33+(vnoise3(m*231.0+17.0)-0.5)*0.26;
+    edge+=(vnoise3(m*740.0+2.0)-0.5)*0.14*(1.0-smoothstep(2.0,4.0,gPxKm));
+    b+=edge*smoothstep(0.45,0.82,b);
+  }
+  return vec2(1.0-smoothstep(0.69,1.27,b),1.0-smoothstep(0.35,1.05,b));
 }
+float gRust=0.0;
 /* Per-octave level of detail. In the stretched domain the octaves span roughly
    23 km down to 1.2 km, which brackets the 2-5 km of real abyssal hills -- but
    an octave finer than a screen pixel cannot be drawn, it can only alias, and
@@ -5881,7 +5949,8 @@ void main(){
          collects where the ground is flat and cannot rest where it is broken,
          which is why the Grand Erg and the Tanezrouft are smooth sheets while
          the Hoggar and Tibesti stand out of them as dark massifs. */
-      float still=1.0-smoothstep(0.06,0.26,drain);
+      /* Flow accumulation includes dry catchments (3.57). It cut a scalloped
+         trench across the Tarim. Actual channels and their cover are drawn separately. */
       /* SAND LIES ON FLAT GROUND (3.36). The gate had wandered by half its range
          so as not to show the map's cells, and let dunes climb whole ranges. It
          wanders a little, and where the ground is carved the slope itself
@@ -5892,7 +5961,7 @@ void main(){
          the size of countries -- the Grand Erg Oriental, the Tenere, the Rub al
          Khali -- because sand needs a basin to collect in over millions of
          years. A low-frequency crust-locked mask decides WHERE one is, while
-         relief and drainage decide how far it reaches; and in the last few
+         relief and altitude decide how far it reaches; and in the last few
          million years they are where they are today (ergToday). */
       /* Where three plates meet only two frames are at hand, and a sand sea ended there on the plate map's own squares (3.43): none lies on a seam. */
       float ergRaw=rkOn>0.5 ? 0.42 : mix(seamFbm(mdc,3.4,53.0)+0.10*(seamNoise(mdc,26.0,13.0)-0.5), 0.42, smoothstep(0.22,0.48,gMatW)), ergBody=smoothstep(0.40,0.60,ergRaw), deep=smoothstep(0.52,0.70,ergRaw);
@@ -5901,9 +5970,26 @@ void main(){
          of real desert since 3.45 (GRFRAG, desert()): what goes there is only how likely sand is at each place. */
       float ergNow=1.0-smoothstep(3.0,8.0,abs(uEpoch.x));
       if(rkOn>0.5 && ergNow<1.0){ float sd=rkA.a+(0.62*(fbm3(mdc*38.0+3.0)-0.5)+0.34*(fbm3(mdc*150.0+9.0)-0.5))*smoothstep(0.0,0.16,rkA.a)*(1.0-0.55*smoothstep(0.45,0.9,rkA.a));
-        ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd); lowrel=1.0-0.72*smoothstep(0.26,0.82,rugS+0.60*(fbm3(mdc*150.0+63.0)-0.5)+0.45*(fbm3(mdc*620.0+3.0)-0.5)); still=mix(still,1.0,0.65*(1.0-ergNow)); }      // the map has asked both already, in cells the eye cannot count. A hill in the sand thins it in rags and the cut slopes do the rest: the 10 km relief alone cut out a block with straight sides (3.45)
-      if(ergNow>0.0) { vec2 et=ergToday(uv,mdc); ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow); lowrel=mix(lowrel,1.0-smoothstep(0.20,0.50,rugS),ergNow*ergBody); }     // the map's relief there is the dunes' own
-      if(gCv>0.0){ float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))); vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel); lowrel*=mix(1.0,1.0-smoothstep(se.x,se.y,sc),gCv); }     // a gully on the floor is buried, a hillside is not
+        ergBody=smoothstep(0.03,0.62,sd); deep=smoothstep(0.38,0.82,sd);
+        /* Fade the relief test with its map too (3.57). */
+        float relief=rugS+0.60*(fbm3(mdc*150.0+63.0)-0.5)+0.45*(fbm3(mdc*620.0+3.0)-0.5);
+        lowrel=mix(lowrel,1.0-0.72*smoothstep(0.26,0.82,relief),1.0-ergNow);
+      }
+      vec2 ll=uv*vec2(360.0,180.0)-vec2(180.0,90.0);
+      float coast=0.0;
+      if(ergNow>0.0){
+        coast=1.0-smoothstep(1.05,1.65,length((ll-vec2(15.2,-24.6))/vec2(1.3,2.2)));
+        vec2 et=ergToday(ll,mdc,coast);
+        ergBody=mix(ergBody,et.x,ergNow); deep=mix(deep,et.y,ergNow);
+        /* Let dunes climb a low coastal apron (3.57). Deep sand buries the gullies. */
+        lowrel=mix(lowrel,1.0-(1.0-coast)*smoothstep(0.22,0.54,rugS),ergNow*et.x);
+      }
+      if(gCv>0.0){
+        float sc=length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0)));
+        vec2 se=mix(vec2(0.030,0.095),vec2(0.12,0.26),ergBody*lowrel);
+        float buried=coast*smoothstep(0.0,0.68,ergNow)*smoothstep(0.26,0.64,ergBody);
+        lowrel*=1.0-gCv*(1.0-buried)*smoothstep(se.x,se.y,sc);
+      }
       /* AND A BASIN TO COLLECT IN: sand is swept off ground that stands above its
          surroundings and gathers below them, so it fades out where this point
          stands 100-400 m above the mean of the four +-137 km taps, and with
@@ -5911,18 +5997,31 @@ void main(){
       /* (3.44: the four taps stand square to the map, and one hill cut a square hole at each of them. The rock map has
          already asked which ground is low, so past ages only keep sand off the hill itself.) */
       float sink=(1.0-smoothstep(100.0,400.0,zp-gMac))*(1.0-smoothstep(1500.0,2600.0,zp)); sink=mix(sink,1.0-smoothstep(1700.0,2600.0,zp),rkOn*(1.0-ergNow));
-      float erg=smoothstep(0.02,0.30,desert)*still*lowrel*ergBody*sink, veil=erg;
+      float erg=smoothstep(0.02,0.30,desert)*lowrel*ergBody*sink;
       gErgD=desert*(1.0-smoothstep(0.22,0.50,rugS))*(1.0-0.9*smoothstep(0.55,0.72,rkM.x+0.55*(fbm3(mdc*260.0+5.0)-0.5)+0.30*(vnoise3(mdc*1100.0)-0.5)))*smoothstep(0.30,0.55,seamFbm(mdc,11.0,83.0)+1.2*erg)*(1.0-smoothstep(1500.0,2600.0,zp)); if(gCv>0.0)gErgD*=1.0-gCv*smoothstep(0.10,0.30,length(vec2(cvS(gCv0.r,1.0),cvS(gCv0.g,1.0))));
-      gErgP=erg; erg=smoothstep(0.24,0.56,erg); veil=erg;
+      gErgP=erg; erg=smoothstep(0.09,0.72,erg);
       float ham=desert*smoothstep(0.08,0.62,rugT)*(1.0-0.85*uSnowball)*(1.0-0.75*max(rkM.y,rkM.z));   // under a snowball's thin ice it showed as dark worms
       /* The dunes (3.45). Until here they were lines drawn by formula along the wind, and close in a sand sea was brushed
          fur over smooth brown blots. They are in the pieces now, turned along the same wind: a surface wind is turned by the
          Coriolis force, so the line is NE-SW north of the equator and NW-SE south of it, and sand is reworked in thousands
          of years, so a drifting plate's dunes turn with its latitude. */
+      ham*=1.0-0.92*erg;
       gErg=erg;
-      float iron=smoothstep(0.52,0.66,seamFbm(mdc,2.3,19.0)), rim=clamp(1.5*(seamFbm(mdc,5.2,71.0)-0.42)+0.75*(1.0-deep)*smoothstep(0.34,0.58,seamFbm(mdc,7.0,3.0)),0.0,1.0);
-      if(ergNow>0.0) iron=mix(iron,smoothstep(100.0,125.0,uv.x*360.0-180.0)*step(uv.y,0.5),ergNow);
-      vec3 ergCol=mix(mix(vec3(0.650,0.572,0.458), vec3(0.735,0.500,0.325), smoothstep(0.0,0.62,rim)), vec3(0.560,0.322,0.208), iron*0.9);
+      /* Long exposure on quiet dry lowlands (3.57). Red beds record earlier dry
+         spells. Hard basement can weather too, away from belts and their foredeeps. */
+      float young=max(max(gShort,gArc),max(gLand.a,gFore/400.0));
+      float stable=(1.0-smoothstep(0.04,0.42,young))*(1.0-smoothstep(600.0,1600.0,gMac));
+      float old=max(smoothstep(0.14,0.72,rkA.b),0.68*smoothstep(0.48,0.64,hardness));
+      float iron=0.40*stable*old*(1.0-smoothstep(0.15,0.75,rkA.r+rkA.g))*smoothstep(4.0,22.0,T);
+      if(ergNow>0.0){
+        float inland=1.0-smoothstep(0.66,1.07,length((ll-vec2(129.0,-24.0))/vec2(14.0,10.0)));
+        inland*=1.0-0.72*smoothstep(133.0,138.0,ll.x)*(1.0-smoothstep(-28.0,-25.2,ll.y));
+        float redSand=0.23*coast+0.12*(1.0-smoothstep(3.5,7.0,length(ll-vec2(45.5,27.0))));
+        redSand+=0.17*(1.0-smoothstep(0.32,1.0,length((ll-vec2(54.4,20.9))/vec2(4.5,3.8))));
+        iron=mix(iron,max(inland,redSand*erg),ergNow);
+      }
+      float rim=clamp(1.5*(seamFbm(mdc,5.2,71.0)-0.42)+0.75*(1.0-deep)*smoothstep(0.34,0.58,seamFbm(mdc,7.0,3.0)),0.0,1.0);
+      vec3 ergCol=mix(vec3(0.690,0.603,0.475),vec3(0.755,0.529,0.346),smoothstep(0.0,0.62,rim)*smoothstep(6.0,21.0,T));
       ergCol*=0.97+0.06*fbm3(mdc*46.0+19.0);
       if(gCv>0.0){ float sm=1.0-0.95*smoothstep(0.0,0.7,erg); gEroE*=sm; gEroN*=sm; }     // the sand buries what the water had cut
       vec3 hamCol=vec3(0.404,0.369,0.318)*(1.0+(fine*0.22+duri*0.15));
@@ -5960,10 +6059,10 @@ void main(){
         col=mix(col, mix(col,vec3(0.665,0.590,0.475),0.75)*(0.95+0.10*vnoise3(mdc*2400.0)), fanA*0.50);
         col=mix(col, vec3(0.760,0.700,0.590), fanA*fbW*0.42);
       }
-      /* Old dry ground rusts: the red of the outback is the soil of a craton left
-         alone for hundreds of millions of years, and lies far past its dunes. */
-      col=mix(col, dot(col,vec3(0.30,0.59,0.11))*vec3(1.42,0.90,0.62), iron*(1.0-max(rkM.x,rkM.y))*smoothstep(0.05,0.55,desert)*(1.0-smoothstep(0.10,0.40,rugS))*(1.0-smoothstep(900.0,2000.0,zp))*(0.30+0.35*smoothstep(0.30,0.70,seamFbm(mdc,9.0,29.0))));
-      col=mix(col, ergCol, clamp(max(erg*0.90,veil*0.50),0.0,0.90));
+      gRust=iron*smoothstep(0.0,0.32,desert)*(1.0-(1.0-0.86*ergNow)*smoothstep(0.14,0.65,rugT))*(1.0-smoothstep(900.0,2000.0,zp))
+           *(1.0-0.92*smoothstep(0.25,0.76,gLand.r));
+      if(gRust>0.0) gRust*=0.71+0.29*smoothstep(0.28,0.70,seamFbm(mdc,26.0,29.0));
+      col=mix(col, ergCol, erg*0.90);
       col=mix(col, hamCol, clamp(ham*0.58,0.0,0.58));
     }
     /* Trunk-river corridors: the broad valley ribbon, darker and greener where
@@ -6099,6 +6198,35 @@ void main(){
     float tng=smoothstep(mix(150.0,25.0,fall),mix(60.0,8.0,fall),cvH)*smoothstep(1.4,2.2,gCv2.r*6.5)
              *smoothstep(0.75,0.35,fall)*smoothstep(-0.2,0.5,(gMac+1.3*max(zp-gMac,0.0)+420.0-ela)/600.0);
     glacC=max(glacC,tng);
+    /* A broad accumulation basin can feed a tongue far below its own line.
+       Test the basin before incision, then fill back only the trough (3.57). */
+    float feed=max(smoothstep(350.0,550.0,-shI),smoothstep(2950.0,4300.0,gMac)*(1.0-uIceNow));
+    feed*=gCv*(1.0-uSnowball)*(1.0-smoothstep(0.38,0.9,gPxKm));
+    float stream=0.0, glTrunk=0.0, glCore=0.0;
+    float head=zg-gEroH-ela;
+    feed*=smoothstep(-1350.0,-650.0,head);
+    if(feed>0.0){
+      float basin=smoothstep(-70.0,390.0,head);
+      float cut=smoothstep(260.0,620.0,-gEroH-1.3*cvT);
+      glTrunk=(1.0-smoothstep(0.90,2.65,gCv1.r*16.0))*(1.0-smoothstep(160.0,420.0,cvH));
+      /* Smaller tributaries occupy a single cell. Let them spread over
+         the adjacent floor, stopping at the walls (3.57). */
+      if(gPxKm<0.35){
+        vec2 p=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25,uv.y-uCarveWin.y)/uCarveWin.zw;
+        p.y=(clamp(p.y,0.002,0.998)+2.0)*0.25;
+        vec2 stepUV=vec2(0.36/(40030.0*max(0.1,cos(radians(lat)))),0.09/20015.0)/uCarveWin.zw;
+        float q=gCv2.r*6.5;
+        for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){
+          if(x!=0 || y!=0) q=max(q,texture2D(uAtlas,p+vec2(x,y)*stepUV).r*6.5-0.12);
+        }
+        float branch=smoothstep(0.32,1.28,q)*(1.0-smoothstep(50.0,230.0,cvT));
+        glCore=smoothstep(0.50,1.33,gCv2.r*6.5)*(1.0-smoothstep(0.085,0.17,gPxKm));
+        glTrunk=max(glTrunk,branch*(1.0-smoothstep(0.16,0.35,gPxKm)));
+      }
+      float bed=max(glTrunk,cut*(1.0-smoothstep(0.20,0.52,cvS2)));
+      stream=bed*smoothstep(-2100.0,-1350.0,zg-ela);
+      glacC=max(glacC,feed*max(stream,basin*(1.0-0.78*smoothstep(0.40,0.72,cvS2))));
+    }
     float glac=mix(clamp(over+0.08,0.0,1.0), glacC, gCv);
     /* Perennial snow sits BELOW the glacier line. A glacier needs enough snow
        to survive the summer and then keep piling until it flows; snow only
@@ -6269,6 +6397,15 @@ void main(){
     float old=gCv*smoothstep(0.05,-0.55,over)*(1.0-cirq);
     vec3 glC=mix(vec3(0.812,0.838,0.862), vec3(0.600,0.655,0.690), old);
     glC=mix(glC, vec3(0.430,0.415,0.395), old*(0.60*smoothstep(0.52,0.70,vnoise3(sdir*2600.0))+0.55*smoothstep(0.55,1.0,fall/0.6)));
+    /* The bed's shadow dies under thick firn. Keep old ice in the trough (3.57). */
+    if(feed>0.0){
+      float run=stream*max(glTrunk,1.0-smoothstep(-250.0,240.0,zg-ela));
+      float line=0.0;
+      if(run>0.0 && gPxKm<0.25) line=sin(150.0*gCv1.r)*(1.0-smoothstep(0.11,0.25,gPxKm))*(1.0-smoothstep(1.0,2.6,gCv1.r*16.0));
+      vec3 oldC=vec3(0.45,0.47,0.49)+0.085*line+0.25*glCore;
+      glC=mix(glC,oldC,feed*run);
+      gIceCol=vec4(mix(vec3(0.94,0.95,0.97),oldC,run),feed*glac);
+    }
     col=mix(col, glC, glac);
     gSnowC=max(snow*0.82, glac);
   }
@@ -6338,14 +6475,38 @@ void main(){
        the ridges between stand clear of it. So near the margin the carved ground
        decides. Today's outline is surveyed and takes little noise besides. */
     float rFr=1.0-0.80*uIceNow;
+    float outlet=0.0, flowKm=0.0;
     float iceIm = dT + (lobe*nearL
                 + (fbm3(sdir*34.0+11.0)-0.5)*2.6*nearL
                 + (fbm3(sdir*110.0+47.0)-0.5)*1.5*nearL)*rFr;
+    float front=mix(iceIm,dT,uIceNow);    // account for the wandering ancient margin (3.57)
     if(iceM>0.5){
       float nr=exp(-(dT*dT)/(2.0*1.5*1.5)), rel=smoothstep(8.0,70.0,abs(cvS(gCv2.g,500.0)));
       float hd=gCv1.b*gCv1.b*600.0;
       iceIm+=(fbm3(sdir*420.0+3.0)-0.5)*0.9*nr*(1.0-0.7*gCv*rel)
             +gCv*rel*nr*mix(1.0,0.35,uIceNow)*(1.5*smoothstep(150.0,20.0,hd)-1.5*smoothstep(-20.0,170.0,cvS(gCv2.g,500.0)));
+      /* Let the trough carry ice even where its floor flattens. The small
+         coastal valleys share the distance field used by fjords (3.57). */
+      float detail=gCv*(1.0-uSnowball)*(1.0-smoothstep(0.45,1.1,gPxKm));
+      if(detail>0.0 && abs(front)<1.60){
+        float tp=cvS(gCv2.g,500.0), dist=gCv1.r*16.0;
+        float mainBed=(1.0-smoothstep(1.2,3.1,dist))*(1.0-smoothstep(120.0,330.0,hd));
+        float arm=(0.5-gCvS)*8.0;
+        float lowBed=1.0-smoothstep(400.0,580.0,zp);
+        float side=smoothstep(-0.88,1.32,arm)*lowBed;
+        float trough=max(mainBed,side)*(1.0-smoothstep(12.0,105.0,tp));
+        float cut=smoothstep(70.0,350.0,-gEroH-tp)*(1.0-smoothstep(0.13,0.38,gCv2.b*gCv2.b));
+        float rim=detail*(1.0-smoothstep(0.18,1.60,abs(front)));
+        float incised=smoothstep(4.0,85.0,-gEroH-0.7*tp);
+        trough*=mix(incised,1.0,uIceNow*max(mainBed,side*smoothstep(0.5,1.7,arm))*0.68);
+        outlet=rim*max(trough,0.68*cut);
+        /* Cold low caps leave more of the divides exposed (3.57). */
+        float lowCap=uIceNow*(1.0-smoothstep(-2.0,5.0,T0sl))*(1.0-smoothstep(460.0,1000.0,zp-gEroH));
+        float divide=smoothstep(15.0,mix(190.0,100.0,lowCap),gEroH+tp);
+        divide*=(0.51+0.20*lowCap)*(1.0-(0.72-0.50*lowCap)*smoothstep(0.15,0.65,front));
+        iceIm+=mix(0.56,1.04,uIceNow)*outlet-rim*divide;
+        flowKm=min(2.6-arm,dist);
+      }
     }
     /* A SHEET NEEDS A COLD WORLD UNDER IT, not only a high floor (3.23). The
        thermal test alone froze the whole Tibetan plateau solid at 20 Ma, on
@@ -6356,6 +6517,7 @@ void main(){
     iceIm-=9.0*smoothstep(5.0,11.0,T0sl)*(1.0-uSnowball)*(1.0-iceM);
     float edW=mix(0.45, max(0.10,0.012*gPxKm), iceM);       // a sheet ends within a few km (3.38)
     landIce=smoothstep(-edW,edW,iceIm);
+    vec4 alpine=gIceCol;
     if(landIce>0.001){
       vec3 mdi=matDir(sdir);
       // how deep into the sheet this pixel sits: 0 at the margin, 1 well inside
@@ -6393,6 +6555,9 @@ void main(){
       vec3 ablC=mix(vec3(0.715,0.752,0.778), vec3(0.810,0.836,0.854), clamp(0.5+0.9*(fbm3(mdi*210.0+77.0)-0.5)+0.45*strp,0.0,1.0));
       ablC*=mix(vec3(1.0),vec3(0.94,0.93,0.91), smoothstep(0.35,0.75,iceIm/max(abW,0.1))*smoothstep(0.42,0.62,fbm3(mdi*38.0+23.0)));   // the dark band
       float pondL=smoothstep(0.76,0.84,vnoise3(mdi*1700.0+7.0))*smoothstep(0.42,0.60,vnoise3(mdi*90.0+3.0))*smoothstep(0.25,0.6,iceIm/max(abW,0.1))*smoothstep(-17.0,-9.0,Ts)*(1.0-smoothstep(1.5,3.5,gPxKm));
+      /* On high caps the snow persists above the pond belt (3.57). */
+      float highCap=uIceNow*smoothstep(450.0,1100.0,zp-gEroH)*smoothstep(0.0,0.60,iceIm);
+      ab*=1.0-0.85*highCap;
       ablC=mix(ablC, vec3(0.200,0.440,0.590), 0.55*pondL);
       float swell=seamFbm(mdi,13.0,53.0), pack=fbm3(mdi*46.0+17.0);
       vec3 dryC=mix(vec3(0.838,0.858,0.876), vec3(0.872,0.886,0.898), clamp(0.5+1.2*(swell-0.5)+0.8*(pack-0.5),0.0,1.0));
@@ -6400,15 +6565,40 @@ void main(){
       // wind scours a little blue ice bare in the lee of rock
       dryC=mix(dryC, vec3(0.600,0.700,0.775), 0.55*smoothstep(0.55,0.70,pack)*smoothstep(0.15,0.5,rugC)*(1.0-smoothstep(3.0,9.0,iceIm)));
       vec3 iceCol=mix(dryC, ablC, ab);
+      /* Bare ice near the snout. Distance across the valley follows its
+         bends and keeps the fine streaks on the tongue (3.57). */
+      float snout=min(1.0,1.18*outlet)*(1.0-smoothstep(-0.15,0.87,front));
+      if(snout>0.0){
+        float silk=0.0;
+        if(gPxKm<0.24) silk=(1.0-smoothstep(0.10,0.24,gPxKm))*(1.0-smoothstep(2.6,3.4,flowKm))*sin(10.0*flowKm+3.0*strp);
+        iceCol=mix(iceCol,vec3(0.455,0.500,0.550)+0.041*silk+0.04*strp,snout);
+      }
       if(landIce>0.3) gIceK=2.0+clamp(ab*0.9,0.0,1.0);
-      { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl*smoothstep(0.97,0.995,gCvA)); }      // close in, the grain of real ice (3.39)
+      { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),(1.0-snout)*gPl*smoothstep(0.97,0.995,gCvA)); }      // close in, the grain of real ice (3.39)
       float crev=smoothstep(0.25,0.75,rugC)*(1.0-iceDeep);
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
-      float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
+      /* A close margin ends sharply. Keep the mapped coverage for the ice budget (3.57). */
+      float cap=1.0-smoothstep(1.2,3.5,gPxKm);
+      float lip=mix(landIce,smoothstep(0.18,0.82,landIce),cap*(1.0-uSnowball));
+      float iceAlpha=lip*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
       col=mix(col, iceCol, iceAlpha);
       gIceCol=vec4(iceCol, iceAlpha*smoothstep(0.8,3.0,iceIm)*(1.0-uSnowball));
+      /* Snow covers the bed a little way inside the wet rim (3.57). */
+      gIceCol.a=mix(gIceCol.a,landIce*smoothstep(0.0,0.36,iceIm)*(1.0-uSnowball),cap);
+      gIceCol.rgb*=1.0+cap*mix(0.095,0.023,ab);
+      /* A narrow surveyed cap still buries its ridges. Use its local
+         thickness for the exposed peaks test below (3.57). */
+      iceL=mix(iceL,max(iceL,9.0),highCap*landIce);
+      /* Retain alpine ice under a fading margin (3.57). */
+      float under=alpine.a*(1.0-smoothstep(0.001,1.0,landIce));
+      if(under>0.0){
+        gIceCol.a+=under*(1.0-gIceCol.a);
+        gIceCol.rgb=mix(gIceCol.rgb,alpine.rgb,under/gIceCol.a);
+      }
       gIceA=iceAlpha;
     }
+    /* A glacier on a high massif need not be an exposed peak (3.57). */
+    iceL=mix(iceL,max(iceL,9.0),alpine.a*(1.0-landIce));
     /* THE GROUND IN FRONT OF THE ICE (3.28): outwash and moraine, grey-brown and
        bare, for a hundred km or so past the margin, thinning into tundra. The
        ice used to end against whatever forest or desert stood there. */
@@ -6509,6 +6699,7 @@ void main(){
       shelfCol=mix(vec3(0.735,0.778,0.812), vec3(0.846,0.866,0.880), smoothstep(0.05,0.85,tone));
       shelfCol=mix(shelfCol, clamp(pic/0.89,0.0,1.06)*mix(shelfCol,vec3(0.850,0.868,0.882),0.5), gPl*(1.0-glacS)*(1.0-gnd));
       shelfCol=mix(shelfCol, mix(vec3(0.838,0.858,0.876),vec3(0.872,0.886,0.898),gT)*mix(vec3(1.0),clamp(pic/0.90,0.6,1.12),gPl), gnd);
+      shelfCol*=1.0+0.095*gnd*(1.0-smoothstep(1.2,3.5,gPxKm))*(1.0-glacS);     // same snow where the bed dips below sea level (3.57)
       if(gnd>0.5) gIceK=2.0;
       // new ice skins over the leads
       col=mix(col, vec3(0.200,0.300,0.385), 0.45*solid*(1.0-shelf));
@@ -8177,6 +8368,7 @@ void main(){
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
+  if(z>=wl && landIce>0.0) hw*=1.0-0.58*gIceCol.a*(1.0-nunIce)*(1.0-smoothstep(1.2,3.5,gPxKm));     // light the cap above the buried slopes (3.57)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per
@@ -8206,7 +8398,37 @@ void main(){
     float hG=gDbgE.z, bG=1.0-uVeg*smoothstep(0.10,0.55,hG); vec3 cG=clamp(col,0.02,1.0);
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w*smoothstep(0.97,0.995,gCvA));       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce)*(1.0-0.80*gRkS*(1.0-gErg));
+    /* A patch can bring a whole dark plateau into a sand sea (3.57).
+       Keep its grain, but give long stretches of sand a common local colour. */
+    if(gErgP>0.0) q=mix(q,vec3(1.0),smoothstep(0.0,0.46,gErgP)*mix(0.67,0.36,smoothstep(8.0,22.0,T))*(1.0-0.52*gRust));
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
+  }
+  /* The stain belongs to this crust, even under a pale piece (3.57). */
+  if((gRust>0.0 || gErg>0.0) && z>=wl && uSchem<0.5){
+    float bare=(1.0-gSnowC)*(1.0-landIce)*(1.0-uSnowball);
+    float rust=gRust*bare;
+    col*=mix(vec3(1.0),mix(vec3(1.07),vec3(1.015,0.97,0.92),smoothstep(10.0,23.0,T)),bare*gErg*(1.0-gRust));
+    vec3 ochre=mix(vec3(0.79,0.445,0.21),vec3(0.89,0.45,0.17),gErg);
+    float lumR=dot(col,vec3(0.30,0.59,0.11)); col=mix(col,ochre*(0.045+lumR*(1.16-0.30*lumR)),rust);     // the dark rock of the west was near black under it
+  }
+  /* Short slip faces, broken into groups by changes in the wind (3.57).
+     Sample along the crests and take the slope across them. */
+  if(gErgP>0.08 && landIce<1.0 && gSnowC<1.0 && gRkS<1.0 && gMatW<0.48 && gPxKm<0.30 && uSchem<0.5){
+    float bed=smoothstep(0.08,0.72,gErgP)*(1.0-landIce)*(1.0-gSnowC)*(1.0-gRkS)*(1.0-smoothstep(0.22,0.48,gMatW));
+    vec3 m=matDir(sdir);
+    float field=vnoise3(m*176.0+23.0), wind=vnoise3(m*60.0+13.0);
+    float wa=0.785*clamp(-sdir.y/0.16,-1.0,1.0)+1.6*(wind-0.5)+0.8*(field-0.5);
+    vec3 t=matRot(Eax*cos(wa)+Nax*sin(wa)), a=cross(m,t);
+    float drift=vnoise3(m*830.0+5.0)-0.5;
+    vec3 p=m+(t+a)*drift*0.00028+a*(vnoise3(m*6100.0+7.0)-0.5)*0.000061;
+    float face=licGrad(p,t,a,9500.0,0.000033+0.000052*wind,0.000046);
+    face+=0.25*smoothstep(0.14,0.38,face)-0.025;
+    col*=1.0+bed*(0.068+0.141*smoothstep(0.27,0.80,field+0.66*drift))*face*(1.0-smoothstep(0.155,0.30,gPxKm));
+  }
+  /* Pale gravel throws light back into the shadows of bare desert rock (3.57). */
+  if(z>=wl && gDbgE.z<0.24 && gPxKm<3.5 && uSchem<0.5){
+    float reg=(1.0-smoothstep(0.05,0.24,gDbgE.z))*(1.0-gSnowC)*(1.0-landIce)*(1.0-uSnowball);
+    hw*=1.0-(0.62+0.32*gErg)*reg*(1.0-smoothstep(1.2,3.5,gPxKm));
   }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
@@ -8291,7 +8513,7 @@ void main(){
      as on land. The lines go on far out to sea, so measure from shore too;
      the coast's own distance ends at 32 km, and so does the silt. */
   float offS=(z<wl && uSchem<0.5) ? max(0.0,(126.0-mix(coastByte(wqa.g),coastByte(wqb.g),mixf))*(32.0/124.0)) : 99.0;
-  if(offS<31.5){
+  if(offS<31.5 || (landRing>0.30 && offS<90.0)){
     /* Wind and current carry it to one side: west under the trades, east
        under the westerlies. Read upwind, so a mouth has no ring round it,
        and along a bent path: the map's cells are 20 km wide. */
@@ -8303,20 +8525,29 @@ void main(){
     if(mixf<1.0){ rn+=(1.0-mixf)*riverSpread(surfA,wA(wP+2.0*upw)); rf+=(1.0-mixf)*riverSpread(surfA,wA(wP+21.0*upw)); }
     if(mixf>0.0){ rn+=mixf*riverSpread(surfB,wB(wP+2.0*upw)); rf+=mixf*riverSpread(surfB,wB(wP+21.0*upw)); }
     vec2 rp=0.5*(rn+rf);
+    /* Water shut in between the islands of a great river's mouth is the river's own, also where no line runs (3.57):
+       the Amazon's lay open-sea blue beside its brown channel. The greatest river within some 70 km answers for it. */
+    float shut=0.0;
+    if(landRing>0.30){
+      vec2 best=vec2(0.0); float all=0.0;
+      for(int i=0;i<8;i++){ float an=0.785*float(i)+0.4, r=i%2==0?34.0:66.0; vec2 q=wP+vec2(cos(an)*r/kmE,sin(an)*r/20015.0), v=vec2(0.0); if(mixf<1.0)v+=(1.0-mixf)*riverSpread(surfA,wA(q)); if(mixf>0.0)v+=mixf*riverSpread(surfB,wB(q)); if(v.y>best.y)best=v; all+=0.125*smoothstep(1.2,2.4,v.y); }
+      shut=smoothstep(0.44,0.74,landRing+0.75*max(all-0.2,0.0)+0.30*curl+0.22*(vnoise3(mp*90.0+7.0)-0.5))*smoothstep(1.9,2.7,best.y)*smoothstep(0.30,0.44,landRing); rn=mix(rn,max(rn,vec2(15.0,best.y)),shut); rp=mix(rp,max(rp,vec2(20.0,best.y)),shut);
+    }
     if(rp.y>0.0){
       float dryP=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
       float bay=smoothstep(0.50,0.74,landRing)*smoothstep(1.3,2.7,rn.y);      // only a great river fills its bay
       float size=min(3.0,rp.y+0.40+bay);
       bay*=1.0-smoothstep(5.0,23.0,offS);
+      bay=max(bay,shut);
       /* A sound holds the river's water right up to either bank. */
       float side=smoothstep(0.0,25.0,rp.x)*smoothstep(0.0,2.2,rp.y);
-      side=mix(side,(1.0-exp(-4.0*rn.y))*smoothstep(3.0,15.0,rn.x),bay);
-      float far=offS*(1.0+0.5*curl)*(1.0-0.70*bay)/(11.0+9.0*size);
-      float load=side*mix(1.0,0.50,dryP)*mix(exp(-2.6*far),exp(-4.2*far*far),bay)*(1.0-smoothstep(19.0,31.0,offS));
+      side=mix(side,(1.0-exp(-4.0*rn.y))*smoothstep(3.0,15.0,rn.x),bay); side=mix(side,0.92,shut);
+      float far=offS*(1.0+0.5*curl)*(1.0-0.70*bay)*(1.0-0.85*shut)/(11.0+9.0*size);
+      float load=side*mix(1.0,0.50,dryP)*mix(exp(-2.6*far),exp(-4.2*far*far),bay)*(1.0-smoothstep(19.0,31.0,offS)*(1.0-shut));
       /* It leaves in lobes and soft streaks, thins out fast and ends blue-green. */
       float lobe=smoothstep(0.24,0.68,0.62*vnoise3(mp*210.0+vec3(5.0,17.0,2.0))+0.38*vnoise3(mp*610.0+vec3(0.0,23.0,9.0)));
       load*=mix(mix(0.25,1.0,lobe),0.62+0.38*lobe,bay);
-      float st=vnoise3(mp*510.0+vec3(31.0,offS*0.55+4.0*curl,7.0))-0.5;
+      float st=vnoise3(mp*510.0+vec3(31.0,offS*0.55*(1.0-shut)+4.0*curl,7.0))-0.5;
       load+=load*(1.0-load)*st*1.10*(1.0-smoothstep(0.5,2.0,gPxKm));
       vec3 wat=riverWater(size,dryP,T)*(1.0+0.06*st);
       vec3 edge=mix(vec3(0.075,0.290,0.300),vec3(0.190,0.335,0.265),load*(1.0-dryP));
@@ -8499,14 +8730,29 @@ void main(){
     float mapD=min(mix(99.0,ra.x,fab.x),mix(99.0,rb.x,fab.y)), mapS=max(ra.y*fab.x,rb.y*fab.y), hRv=99.0;   // the mapped river's own distance and size, before the carved one takes over
     /* Keep the little streams and dry washes as they were (3.55). */
     float great=mix(smoothstep(0.45,1.55,ra.y)*(1.0-smoothstep(18.0,27.5,ra.x)),smoothstep(0.45,1.55,rb.y)*(1.0-smoothstep(18.0,27.5,rb.x)),mixf);
-    float taper=1.0, reachC=0.0, plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
+    float outlet=1.0, outletWeight=0.0, trunkCover=1.0, covered=0.0, taper=1.0, reachC=0.0, plainC=1.0, live=1.0, rise=1.0, dryR=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
     if(gCv>0.5){
       /* The river of the carved ground: where the water really runs, its size
          by how much it carries, its plain by how low the ground lies beside it. */
       float mp=1.0-smoothstep(15.0,27.0,mapD), mz=mapS;
       /* A bend smaller than the channel tore the two banks apart (3.55). */
       float wide=great*smoothstep(4.35,5.45,6.5*gCv1.g);
-      vec2 bedUV=uv+bend*mix(0.55,0.20,wide), cr=carveRiv(bedUV);
+      vec2 bedUV=uv+bend*mix(0.55,0.20,wide); vec3 cr=carveRiv(bedUV);
+      /* The outlet atlas is in keyframe space. Follow the same plate as
+         the input pass, fading within the narrowest channel width and
+         before a local change of map at a plate boundary (3.57). */
+      if(cr.z<1.0){
+        bool first=mixU()<0.5;
+        vec2 shift=first?gWarpA:gWarpB;
+        float km=length(shift*vec2(40030.0*clK,20015.0));
+        float age=first?max(mixU(),mixf):max(1.0-mixU(),1.0-mixf);
+        float keep=(1.0-smoothstep(0.05,0.48,age))*(1.0-smoothstep(0.12,0.55,km));
+        if(keep>0.0){
+          outlet=uWarp>0.5?carveRiv(bedUV+shift).z:cr.z;
+          outletWeight=keep*(1.0-smoothstep(0.95,1.0,cr.z));
+          trunkCover=smoothstep(3.9,5.1,cr.g*6.5);   // a crossing brook runs into the wider arm (3.57)
+        }
+      }
       float qC=cr.g*6.5, szC=clamp((qC-3.2)*0.95,0.0,3.0), dC=cr.r*16.0;
       float mq=mp*smoothstep(3.30,3.48,qC);
       szC=mix(szC, max(szC,mz), mp*smoothstep(3.15,3.40,qC-0.845*mz));   // only the thread that carries it, not the brook beside it     // the mapped river keeps its mapped size
@@ -8529,7 +8775,7 @@ void main(){
         vec2 sum=vec2(0.0), dir=vec2(1.0,0.0);
         float total=0.0;
         for(int i=0;i<8;i++){
-          vec2 r=carveRiv(bedUV+dir*4.0/vec2(40030.0*clK,20015.0));
+          vec3 r=carveRiv(bedUV+dir*4.0/vec2(40030.0*clK,20015.0));
           float w=1.0-smoothstep(0.0,4.0,r.x*16.0);
           total+=w; sum+=w*dir;
           dir=0.70710678*vec2(dir.x-dir.y,dir.x+dir.y);
@@ -8677,7 +8923,18 @@ void main(){
       col=mix(col,vec3(0.720,0.650,0.510)*lit,coldBar*max(rim,rvI)*flow*live);
       wat=mix(wat, vec3(0.640,0.700,0.740), frzR);
       wat*=1.0+rvC*0.16*(vnoise3(rm*3100.0+53.0)-0.5);
-      col=mix(col, wat, clamp(water,0.0,1.0)*(1.0-0.92*rvI)*flow*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise)));
+      covered=clamp(water,0.0,1.0)*(1.0-0.92*rvI)*flow*brd*live*mix(0.18,1.0,smoothstep(0.35,0.95,rise));
+      col=mix(col,wat,covered);
+    }
+    /* Distributaries share the bed's bend but never feed its flow (3.57).
+       Fade the old outlets away before changing the drainage map. */
+    if(outlet<0.9){
+      float edge=(outlet*255.0-128.0)/80.0, px=max(0.04,gPxKm);
+      float arm=gCv*(1.0-covered*trunkCover)*(1.0-landIce)*outletWeight*(1.0-smoothstep(0.25,0.46,px));
+      edge+=0.23*reachC+0.16*smallB.x;
+      vec3 mud=mix(col,vec3(0.59,0.54,0.43)*clamp(shade,0.7,1.2),0.45);
+      col=mix(col,mud,arm*(0.26+0.35*midB.y)*(1.0-smoothstep(0.05,0.42+px,edge)));
+      col=mix(col,riverWater(2.1,dryR,T)*(1.0+0.14*smallB.y),arm*clamp(0.5-edge/px,0.0,1.0));
     }
   }
 
@@ -11910,16 +12167,101 @@ function readPar(p,to){
    with the inputs in it, comes back with the results in it, and is used again. */
 const SLAB={inp:0,par:NN*16,px:0,size:NN*21};      // the picture lies over the inputs, which are read by then (3.42.1)
 const slabPar=(b,o)=>({d:new Int16Array(b,o,NN),A:new Uint16Array(b,o+NN*2,NN),r:new Uint8Array(b,o+NN*4,NN)});
+/* On the tile that owns the fork, find a through channel. Walk each
+   connected bed just once, so a pool at the tip cannot win (3.57). */
+function joinArms(q,px,lines){
+  const {level,row,col}=q, nc=cols(level,row), sx=CORE*nc/2048, sy=CORE*rows(level)/1024, km=cellKm(level);
+  const seen=new Uint8Array(NN), cells=new Int32Array(NN), joins=new Map();
+  function through(x,y){
+    const i=y*N+x;
+    if(seen[i])return seen[i]===2;
+    let n=1, left=x, right=x, top=y, bottom=y;
+    seen[i]=1; cells[0]=i;
+    for(let k=0;k<n;k++){
+      const c=cells[k], u=c%N, v=(c/N)|0;
+      left=Math.min(left,u); right=Math.max(right,u); top=Math.max(top,v); bottom=Math.min(bottom,v);
+      if(!u||!v||u===N-1||v===N-1)continue;
+      for(const off of OFF){
+        const h=c+off, p=4*(NN+h);
+        if(!seen[h]&&px[p]<=1&&px[p+1]>=130){seen[h]=1;cells[n++]=h;}
+      }
+    }
+    const wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*(row*CORE-PAD+(top+bottom+1)/2)/(CORE*rows(level))));
+    if(Math.hypot((right-left)*wx,(top-bottom)*km)<15)return false;
+    for(let k=0;k<n;k++)seen[cells[k]]=2;
+    return true;
+  }
+  for(const a of lines){
+    const {line,hw}=a, wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*line[1]/1024));
+    const x0=((line[0]+2048)%2048)*sx-col*CORE+PAD-.5, y0=(1024-line[1])*sy-row*CORE+PAD-.5;
+    const j=Math.min(12,line.length-2), tx=(line[j]-line[0])*sx*wx, ty=(line[1]-line[j+1])*sy*km;
+    const bias=hw>.3 ? .65/Math.max(.01,Math.hypot(tx,ty)) : 0, radius=level===4?18:3;
+    let best=Infinity, dx=0, dy=0;
+    for(let y=Math.max(1,PAD-row*CORE,Math.ceil(y0-radius/km));y<=Math.min(N-2,CORE*(rows(level)-row)+PAD-1,y0+radius/km);y++)   // no bed beyond a pole
+      for(let x=Math.max(1,Math.ceil(x0-radius/wx));x<=Math.min(N-2,x0+radius/wx);x++){
+        const i=y*N+x, b=4*(NN+i);
+        if(px[b]>1||px[b+1]<130)continue;
+        const ex=(x-x0)*wx, ey=(y-y0)*km, d=Math.hypot(ex,ey), flow=px[b+1]*6.5/255;
+        const cost=d+bias*(ex*tx+ey*ty)+radius*Math.max(0,(hw>.3?5.25:4.8)-flow);
+        if(d<=radius&&cost<best&&through(x,y)){best=cost;dx=(x-x0)/sx;dy=(y0-y)/sy;}
+      }
+    a.owner=null;
+    if(!isFinite(best)){joins.set(a.id,level===4?null:a);continue;}
+    // Keep the final shore point fixed (3.57).
+    const len=Math.min(1.5*radius,Math.hypot((line[line.length-2]-line[0])*sx*wx,(line[line.length-1]-line[1])*sy*km));
+    for(let k=line.length-2;k>=0;k-=2){
+      const f=Math.min(1,Math.hypot((line[k]-line[0])*sx*wx,(line[k+1]-line[1])*sy*km)/Math.max(.01,len)), w=1-f*f*(3-2*f);
+      line[k]+=w*dx; line[k+1]+=w*dy;
+    }
+    // The narrowest arms first show at level six. Follow the last
+    // bend of the bed in the finer parent before drawing them (3.57).
+    if(level===4&&hw<cellKm(5)){
+      const r=Math.floor((1-line[1]/1024)*rows(5)), c=Math.floor(((line[0]+2048)%2048)/2048*cols(5,r));
+      a.owner={L:5,r,c,id:[5,r,c].join('_')};
+    }
+    joins.set(a.id,a);
+  }
+  return joins;
+}
+/* Measure the same segments on both sides of every tile edge. Only the
+   picture's spare alpha changes, after saving the parent drainage (3.57). */
+function drawArms(q,px){
+  const {level,row,col}=q, nc=cols(level,row), sx=CORE*nc/2048, sy=CORE*rows(level)/1024, km=cellKm(level);
+  for(const {line,hw,x,owner} of q.lines){
+    if(owner)continue;
+    const wrap=2048*Math.round(((col+.5)/nc)-x/2048), m=hw+1.6;
+    const X=i=>(line[i]+wrap)*sx-col*CORE+PAD-.5, Y=i=>(1024-line[i+1])*sy-row*CORE+PAD-.5;
+    let a=X(0), b=Y(0);
+    for(let j=2;j<line.length;j+=2){
+      const wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*(line[j-1]+line[j+1])/2048));
+      const f=X(j), g=Y(j), dx=(f-a)*wx, dy=(g-b)*km, l=Math.max(1e-9,dx*dx+dy*dy);
+      const left=Math.max(0,Math.ceil(Math.min(a,f)-m/wx)), right=Math.min(N-1,Math.floor(Math.max(a,f)+m/wx));
+      const bottom=Math.max(0,Math.ceil(Math.min(b,g)-m/km)), top=Math.min(N-1,Math.floor(Math.max(b,g)+m/km));
+      for(let y=bottom;y<=top;y++)for(let x=left;x<=right;x++){
+        const ex=(x-a)*wx, ey=(y-b)*km, k=Math.max(0,Math.min(1,(ex*dx+ey*dy)/l));
+        const i=4*(NN+y*N+x)+3, d=Math.sqrt((ex-k*dx)**2+(ey-k*dy)**2);
+        px[i]=Math.min(px[i],Math.round(128+80*(d-hw)));
+      }
+      a=f;b=g;
+    }
+  }
+}
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
   root.onmessage=e=>{ if(e.data.probe){ const t=performance.now(); let x=0.5; for(let i=0;i<4e7;i++)x=x*0.9999+1.0/(1.0+x); root.postMessage({probe:x||1,ms:performance.now()-t}); return; }
-    const q=e.data, t0=performance.now(), b=q.slab, w=wasm(), top=q.level===LEVELS, inp=new Float32Array(b,SLAB.inp,NN*4), out=new Uint8Array(b,SLAB.px,NN*12);
+    const q=e.data, t0=performance.now(), b=q.slab, w=!q.gpu&&wasm(), top=q.level===LEVELS, inp=new Float32Array(b,SLAB.inp,NN*4), out=new Uint8Array(b,SLAB.px,NN*12);
     if(w){ const m=w.memory.buffer, F=(p,n)=>new Float32Array(m,p,n);
       unpack(inp,F(w.inp(),NN*8)); if(q.par)readPar(slabPar(b,SLAB.par),{d:F(w.pard(),NN),A:F(w.parA(),NN),rec:new Int32Array(m,w.parRec(),NN)});
       w.carve(q.level,q.row,q.col,q.par?1:0);
       out.set(new Uint8Array(w.memory.buffer,w.px(),NN*12)); if(q.par&&lowLand(new Float32Array(w.memory.buffer,w.z(),NN))){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top){ const n=w.memory.buffer; keepPar({d:new Float32Array(n,w.d(),NN),A:new Float32Array(n,w.A(),NN),rec:new Int32Array(n,w.rec(),NN)},slabPar(b,SLAB.par)); } }
-    else{ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(q.par&&lowLand(c.z)){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
-    root.postMessage({id:q.id,ms:performance.now()-t0,slab:b,par:!top},[b]); };
+    else if(!q.gpu){ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(q.par&&lowLand(c.z)){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
+    let joins;
+    if(q.lines){
+      if(q.level>4)drawArms(q,out);
+      const forks=q.lines.filter(a=>a.owner);
+      if(forks.length)joins=joinArms(q,out,forks);
+    }
+    root.postMessage({id:q.id,joins,ms:(q.ms||0)+performance.now()-t0,slab:b,par:!top},[b]); };
 }
 const api={SLAB,arms,pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
@@ -12435,9 +12777,9 @@ function ensureBitmap(kind,i,force){
   // Elevation defines the world, then the kinds that define how time LOOKS
   // between keyframes (KIND_PRIORITY), then the rest.
   const pri=kind==='e'?20:(kind==='r'||kind==='v'||kind==='p')?15:10;
-  let t0=0;
+  let t0=0, arms;
   const p=fieldBlob(i,kind,pri)
-    .then(b=>{t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
+    .then(async b=>{if(kind==='d')arms=await riverArms(b,i).catch(()=>undefined); t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
       premultiplyAlpha:'none',colorSpaceConversion:'none'});})
     .then(bm=>{
       _bmPending.delete(key);
@@ -12453,7 +12795,7 @@ function ensureBitmap(kind,i,force){
         lim=Math.max(4,nb<0?1e9:Math.abs(nb-cur));   // closer than what's shown
       }
       if(Math.abs(i-cur)>Math.max(lim,_mapReach(cur))){bm.close&&bm.close();return;}
-      const e={bm,t:null,u:0,b:bm.width*bm.height*8};
+      const e={bm,arms,t:null,u:0,b:bm.width*bm.height*8};
       TEXCACHE.set(key,e);_texBytes+=e.b;_cacheTouch(e);
       _cacheEvict(key);
     })
@@ -12505,6 +12847,7 @@ function getTex(kind,i){
     if((kind==='e'||kind==='r')&&_sq.get('red')!=='0'){t.format=THREE.RedFormat;t.unpackAlignment=1;e.one=true;}
     t.needsUpdate=true;
     if(_BITMAPS&&kind!=='m'&&kind!=='p')t.onUpdate=()=>_bmShed(e);
+    if(e.arms)t.arms=e.arms;
     e.t=t;
   }
   _cacheTouch(e);
@@ -12650,7 +12993,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0831';
+const DATA_V='20270102-1000';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -12748,7 +13091,7 @@ const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
                    ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['g',()=>GMI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
-const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
+const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V+(n.endsWith('_d.webp')||n==='phan_0000_i.webp'?'-357':'');   // outlet lines, today's glaciers (3.57)
 const _fieldTried=new Set();     // kind+i once a fetch has SETTLED, success or not
 const _fieldPending=new Map();   // kind+i -> in-flight promise, so nothing is asked for twice
 
@@ -13275,7 +13618,7 @@ function loadCloudImage(){
   if(performance.now()<_cloudRetryAt)return;
   _cloudPending=true;
   const maxW=Math.min(renderer.capabilities.maxTextureSize,MACHINE.mem<8?2048:4096);
-  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V,1,null)
+  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V+'-357',1,null)
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none',
       resizeWidth:maxW,resizeQuality:'high'}))      // width only: the 2:1 aspect is kept
     .then(bm=>{
@@ -15861,7 +16204,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270102-355';
+const SHEET_V='20270102-357';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 /* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
@@ -16293,7 +16636,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-354';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-357';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -16326,9 +16669,19 @@ function _cgProf(){ for(let l=1;l<=6;l++)delete _prof['cut'+l]; }               
 function _cgOff(why){ _cg.G=null; _cg.why=why; for(const w of [..._pyr.pool])if(w.gpu)w.onerror({message:why}); _pyr.fell=0; _pyr.slow=!!SLOW_WHY; _workersSet(_cg.was); _cgProf(); _pyr.dirty=true; }
 /* What stands in for a worker: two tiles in hand, so that the card has the next one when it is done with one. A tile that failed
    is asked for again; three in a row, and the workers take over. */
+let _armFell=0;                                          // the outlets' own worker fell this often; after three, no outlets (3.57)
 function _cgWorker(G){
-  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;}}; let busy=0, end=0, bad=0;
-  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; w.onmessage({data:{id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS}}); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
+  // Even with GPU carving, keep the outlet pass off the page (3.57).
+  let worker;
+  function finish(m,ms){
+    const data={id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS};
+    if(!m.lines){w.onmessage({data});return;}
+    const fall=e=>{_armFell++; w.onerror(e);};           // counted apart: tiles without an arm go on succeeding in between (3.57)
+    try{ if(!worker){worker=new Worker('carve.js?v='+CARVE_V); worker.onmessage=w.onmessage; worker.onerror=fall;}
+      worker.postMessage({...m,...data,gpu:true},[m.slab]); }catch(e){fall(e);}
+  }
+  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;if(worker)worker.terminate();}}; let busy=0, end=0, bad=0;
+  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; finish(m,ms); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
   return w;
 }
 const _pyr={pass:0,slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
@@ -16488,9 +16841,84 @@ function _poolProbe(ms){
   p.got.push(p.one/ms); if(p.got.length===POOL_TRY){ p.cores=+p.got.reduce((a,b)=>a+Math.min(1,b),0).toFixed(1); _workersSet(Math.max(_workers,Math.round(p.cores)-1)); }
 }
 function _workersSet(n){ if(_cg.G){_cg.was=n;return;} _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
+/* The field's optional outlet lines (3.57). Keep the decoded alpha for
+   drainage, including the parent tiles. A fork must never divert the trunk. */
+async function riverArms(blob,age){
+  const b=await blob.arrayBuffer(), v=new DataView(b);
+  if(b.byteLength<12||v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57454250||v.getUint32(4,true)!==b.byteLength-8)return;
+  let arms;
+  for(let i=12;i<b.byteLength;){
+    if(i+8>b.byteLength)return;
+    const n=v.getUint32(i+4,true), end=i+8+n;
+    if(end+(n&1)>b.byteLength)return;
+    if(v.getUint32(i)===0x41524d53){ // ARMS
+      if(arms||!n||n>131072)return;
+      arms=[];
+      let j=i+8, points=0;
+      const word=()=>{ j+=2; return v.getInt16(j-2,true); };
+      while(j<end){
+        if(j+8>end)return;
+        const rank=word(), count=word();
+        let x=word(), y=word();
+        if(count<2||j+4*count>end||rank<0||rank>3||(points+=count)>16384||arms.length>=512)return;
+        if(x<0||x>2048||y<0||y>=1024)return;
+        const line=new Float32Array(2*count);
+        let l=Infinity, r=-Infinity, top=Infinity, bottom=-Infinity;
+        for(let k=0;k<count;k++){
+          const dx=word()/1024, dy=word()/1024;
+          // Only the first pair is relative to a cell. Steps may cross the date line (3.57).
+          if(!k&&(dx<0||dx>=1||dy<0||dy>=1))return;
+          x+=dx; y+=dy;
+          if(y<0.5||y>=1023.5||(!k&&x>2048))return;
+          if(k&&(Math.abs(x-line[0])>1024||Math.abs(dy)>.5||Math.abs(dx)*Math.max(.03,Math.sin(y*Math.PI/1024))>.5))return;
+          line[2*k]=x; line[2*k+1]=y;
+          l=Math.min(l,x); r=Math.max(r,x); top=Math.min(top,y); bottom=Math.max(bottom,y);
+        }
+        // Include both possible fork offsets and the bank in the bounds (3.57).
+        const m=25/19.54, pad=m/Math.max(.03,Math.sin(Math.PI*Math.min(top,1024-bottom)/1024));
+        const row=Math.floor((1-line[1]/1024)*TectonicCarve.rows(4)), col=Math.floor(line[0]%2048/2048*TectonicCarve.cols(4,row));
+        const owner={L:4,r:row,c:col,id:[4,row,col].join('_')};
+        arms.push({line,owner,id:age+'_'+arms.length,hw:[.30,.46,.77,1.2][rank],x:(l+r)/2,y:(top+bottom)/2,w:(r-l)/2+pad,h:(bottom-top)/2+m});
+      }
+    }
+    i=end+(n&1);
+  }
+  return arms;
+}
+/* Only the tile containing the fork chooses its join. Wait as for
+   a parent, and retain even a rejection if that tile is evicted (3.57). */
+function tileArms(u,t,win){
+  if(t.L<4||_armFell>2||Math.min(u.mixf.value,1-u.mixf.value)>=.48)return;
+  const src=(u.mixf.value<0.5?u.surfA:u.surfB).value;
+  if(!src||!src.arms)return;
+  const T=TectonicCarve, x=(win.u+win.du/2)*2048, y=(1-win.v-win.dv/2)*1024;
+  const joins=_pyr.ref.joins||(_pyr.ref.joins=new Map());
+  let lines;
+  for(const a of src.arms){
+    if(Math.abs(y-a.y)>a.h+512*win.dv)continue;
+    const dx=x-a.x;
+    if(Math.abs(dx-2048*Math.round(dx/2048))>a.w+1024*win.du)continue;
+    let path=joins.has(a.id)?joins.get(a.id):a;
+    if(!path)continue;
+    if(path.owner){
+      const owner=path.owner;
+      if(t.L<owner.L)continue;
+      if(t.L===owner.L){
+        if(t.id!==owner.id)continue;
+      }else{
+        const o=_pyrTile(owner);
+        if(o.sea||o.state===3){joins.set(a.id,null);continue;}
+        return o;
+      }
+    }else if(T.cellKm(t.L)>path.hw||t.L===4)continue;
+    (lines||(lines=[])).push(path);
+  }
+  return lines;
+}
 function _pyrWorker(){
   const w=_cg.G?_cgWorker(_cg.G):new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&!w.gpu&&!_cg.G&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
+    if(q.joins)for(const [id,path] of q.joins)t.joins.set(id,path);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
   /* One that falls over is replaced and its tiles are asked for again; only four in a row without a tile between them
@@ -16676,12 +17104,12 @@ function _batchRun(){
     for(const q of D){ const t=q.t; if(t.re){t.re=false;t.red=true;} if(t.img===q.page){ t.plain=q.plain; if(!t.deep)_pxDrop(t); _pyr.drawn++; _pyr.dirty=true; continue; } _ghostDrop(t); if(t.img&&t.a>0.5&&t.k)t.gh={img:t.img,k:t.k.slice(),w:t.w}; else _pyrDrop(t); t.img=q.page; t.plain=q.plain; _pyr.drawn++; if(!t.deep)_pxDrop(t); if(!q.plain)t.state=3; t.a=0; t.k=null; t.born=now; _pyr.dirty=true; }
   }
   _cellMat.uniforms.yl.value.set(0,1);
-  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
+  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,lines:q.lines,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
-function _pyrRead(t){
+function _pyrRead(t,win,lines){
   if(_bq.cells+1>BATCH){_bq.full=true;return;}
-  _bq.cells++; _bq.read.push({t,win:TectonicCarve.tileWin(t.L,t.r,t.c)}); t.state=1; t.asked=performance.now(); _pyr.flight++;
+  _bq.cells++; _bq.read.push({t,win,lines}); t.state=1; t.asked=performance.now(); _pyr.flight++;
 }
 /* Taking one tile's inputs over and handing it to a worker is about a millisecond
    of the page's time, so how many a frame may take is what limits a zoom on a
@@ -16705,7 +17133,7 @@ function _pyrHarvest(rawMs){
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; t.wk=w; _pyr.jobs.set(id,t);
-    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
+    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,lines:q.lines,slab,par:!!par},[slab]);
   }
 }
 function _pyrTile(q){
@@ -16723,7 +17151,11 @@ function _pyrCut(t){
     if(pt.sea){t.sea=true;t.state=3;return 1;}
   }
   if(_pyr.flight>=(_pyr.slow?Math.max(2,_workers>>1):_afloat()))return 0;
-  _pyrRead(t); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
+  // Playback can bind another age before the read returns (3.57).
+  const win=T.tileWin(t.L,t.r,t.c), lines=tileArms(mat.uniforms,t,win);
+  if(lines&&lines.L)return _pyrCut(lines);
+  if(lines)t.joins=_pyr.ref.joins;
+  _pyrRead(t,win,lines); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
 }
 /* How much ground the parents of level 5 may keep, for a view that lingers there. */
 const _deep=[];

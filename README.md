@@ -1240,6 +1240,16 @@ Shaders (`index__FRAG`, and the blue correction gone from three others), `build_
 - **The picture stays** (`_pyrStays()`, `_stayEnd()`, `A.stay`). Between two keyframes the resting globe is drawn from heights halfway between theirs, which is another picture than the one in motion. The carried ground now stays on top as long as the view stands still and is as fine as the view; the exact ground is made under it and rises once the view has moved and it is whole. `_page()` takes the pages of ground in view last.
 - **Speed** at 5800x3000 on a quiet machine: as 3.55, 2.7 to 2.8 ms a frame.
 
+### 5.54 Where sand and ice lie, and rivers that reach the sea (3.57, 2027-01-02)
+
+`river_field.py`, `ice_field.py`, `cloud_seam.py`, `app.js`, `carve.js`, `index__FRAG`; new lines in the `_d` fields, a new ice map for today, new world sheets.
+
+- **Sand.** Today's sand seas are 41 tilted bodies and the Dahna; older ones follow the climate rule, and no drainage line cuts through them. Quiet, dry ground rusts red.
+- **Ice.** Mountain ice gathers in high basins and runs down the carved valleys; the edge of an ice sheet follows them. `ice_field.py --refresh-present` redraws today's glaciers in `phan_0000_i.webp`.
+- **River outlets** are lines stored beside the river map (an `ARMS` chunk in each `*_d.webp`, written by `river_field.py --fields IN --out OUT`, 3,322 arms in 250 of 251 ages) and drawn after the carving (`riverArms()`, `tileArms()`, `joinArms()`, `drawArms()`), so a trunk upstream does not change when its mouth does. An arm that does not join both trunk and sea is not drawn. With the carving on the card, a worker of its own draws them.
+- **The cloud picture** had a step at the date line, where two days of the satellite's pictures meet. `cloud_seam.py` levels it over 9 degrees.
+- **Speed** as 3.56, 2.8 ms a frame.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2503,6 +2513,26 @@ The tile pass leaves the shared time mix at 0 when it is done, and the page's ow
 - The land-flag target is two-channel (RG). With one channel the share of a tile's own colour is lost and risen land turns blue.
 - `uStrict` is close to 0 near a tile's own age, so a rule multiplied by it is half on for the first few Myr.
 - A test of stopping has to play for 10 Myr first: after a short run the old resting ground is still on the screen and shows a change that is not there.
+
+### 7.167 River arms live in an extra chunk of a picture file (3.57)
+
+Each `*_d.webp` carries an `ARMS` chunk. Opening such a file and saving it with any image tool drops the chunk with no message: the rivers then end short of the sea again. Copy and serve these files byte for byte.
+
+### 7.168 Two steps that may run once only (3.57)
+
+`ice_field.py --refresh-present` takes the 3.56 map; a second pass moves the glaciers again. `cloud_seam.py` takes the original cloud picture.
+
+### 7.169 A tint has a brightness of its own (3.57)
+
+The first rust colour halved the brightness of the ground, until its own brightness was divided out.
+
+### 7.170 One tile decides where a river forks (3.57)
+
+Tiles that each look for the fork come to different answers at their common edge. The tile that holds the fork decides, and its neighbours and children take the answer.
+
+### 7.171 `web/fields` is empty in a fresh clone (3.57)
+
+Copy `docs/fields` there before world pictures are made, or they come out without rivers and ice. The quality for the 8192 pictures is 78.
 
 ## 8. Sources
 

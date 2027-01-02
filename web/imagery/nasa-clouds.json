@@ -13,8 +13,8 @@
   "asset": "nasa-clouds-4096.jpg",
   "width": 4096,
   "height": 2048,
-  "bytes": 3456885,
-  "sha256": "bd872c8d3cb239433c142e48729e6ce33ad452517b441971446adf83b419b299",
-  "preparation": "Full global field converted to a scalar grayscale texture, Lanczos downsampled to 4096x2048 and encoded as progressive JPEG quality 95. No cloud shapes painted, synthesized, sharpened or rearranged in the bitmap.",
+  "bytes": 3456727,
+  "sha256": "757e96ca15e102a79a00fb2c893ece50826ee6c2aa842dcfe1310788754a35e8",
+  "preparation": "Full global field converted to a scalar grayscale texture, Lanczos downsampled to 4096x2048 and encoded as progressive JPEG quality 95. Within some 9 degrees of the date line the jump in brightness between the two days is levelled out (build/cloud_seam.py, 3.57). No cloud shapes painted, synthesized, sharpened or rearranged in the bitmap.",
   "runtime": "Longitude wraps, latitude clamps. Accelerated coherent transport and bounded deformation; broad era moisture modulates opacity. Illustrative weather, not a paleo-weather reconstruction or forecast."
 }
