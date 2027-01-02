@@ -38,11 +38,7 @@ void main(){
   }
   vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
   if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
-    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-smoothstep(0.05,0.16,abs(ln.a-lo.a)));
-    /* A rim of shallows that lies over deep water now was a second coast, drawn in turquoise 100 km out at sea, and an inland
-       sea that has come or gone since left its shape on the land (3.53): the broad tones of then and now tell. The change
-       itself is the measure, so it sets in as the shore moves and not at a given age. */
-    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-smoothstep(0.12,0.25,abs((ln.b-ln.r)-(lo.b-lo.r))));
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-uStrict*smoothstep(0.05,0.16,abs(ln.a-lo.a)));
   }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
