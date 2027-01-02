@@ -5064,9 +5064,15 @@ void main(){
       { vec3 q=gCvG*gCvG*3.0/0.90; iceCol*=mix(vec3(1.0),clamp(q,0.6,1.12),gPl*smoothstep(0.97,0.995,gCvA)); }      // close in, the grain of real ice (3.39)
       float crev=smoothstep(0.25,0.75,rugC)*(1.0-iceDeep);
       iceCol*=1.0-crev*(0.5-vnoise3(mdi*1900.0+29.0))*0.12*sN;
-      float iceAlpha=landIce*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
+      /* A close margin ends sharply. Keep the mapped coverage for the ice budget (3.57). */
+      float cap=1.0-smoothstep(1.2,3.5,gPxKm);
+      float lip=mix(landIce,smoothstep(0.18,0.82,landIce),cap*(1.0-uSnowball));
+      float iceAlpha=lip*mix(0.30+0.70*smoothstep(0.15,2.4,iceIm), 1.0-mix(0.75,0.60*smoothstep(0.35,0.9,gWall),uIceNow)*gWall*(1.0-smoothstep(1.2,3.5,iceIm)), iceM);
       col=mix(col, iceCol, iceAlpha);
       gIceCol=vec4(iceCol, iceAlpha*smoothstep(0.8,3.0,iceIm)*(1.0-uSnowball));
+      /* Snow covers the bed a little way inside the wet rim (3.57). */
+      gIceCol.a=mix(gIceCol.a,landIce*smoothstep(0.0,0.36,iceIm)*(1.0-uSnowball),cap);
+      gIceCol.rgb*=1.0+cap*mix(0.095,0.023,ab);
       gIceA=iceAlpha;
     }
     /* THE GROUND IN FRONT OF THE ICE (3.28): outwash and moraine, grey-brown and
@@ -5169,6 +5175,7 @@ void main(){
       shelfCol=mix(vec3(0.735,0.778,0.812), vec3(0.846,0.866,0.880), smoothstep(0.05,0.85,tone));
       shelfCol=mix(shelfCol, clamp(pic/0.89,0.0,1.06)*mix(shelfCol,vec3(0.850,0.868,0.882),0.5), gPl*(1.0-glacS)*(1.0-gnd));
       shelfCol=mix(shelfCol, mix(vec3(0.838,0.858,0.876),vec3(0.872,0.886,0.898),gT)*mix(vec3(1.0),clamp(pic/0.90,0.6,1.12),gPl), gnd);
+      shelfCol*=1.0+0.095*gnd*(1.0-smoothstep(1.2,3.5,gPxKm))*(1.0-glacS);     // same snow where the bed dips below sea level (3.57)
       if(gnd>0.5) gIceK=2.0;
       // new ice skins over the leads
       col=mix(col, vec3(0.200,0.300,0.385), 0.45*solid*(1.0-shelf));
@@ -6837,6 +6844,7 @@ void main(){
     shd=mix(shd, 1.27*q, gFl*(1.0-sa_g));
   }
   if(z<wl) hw=mix(hw,1.0,sa_g*(1.0-uSnowball)); else hw*=1.0-0.62*landIce*iceM*(1.0-uSnowball)*(1.0-nunIce);      // the slope of an ice sheet is a degree: lit as the mountains are, one side of Greenland was grey (3.39)
+  if(z>=wl && landIce>0.0) hw*=1.0-0.58*gIceCol.a*(1.0-nunIce)*(1.0-smoothstep(1.2,3.5,gPxKm));     // light the cap above the buried slopes (3.57)
   /* THE SATELLITE'S COLOUR (3.32). Our own colour for this ground, in this age,
      drawn toward what Sentinel-2 sees on ground of the same kind: always its
      mean, and close up the pieces themselves (groundTiles, laid down once per
@@ -6867,6 +6875,25 @@ void main(){
     vec3 q=gCvG*gCvG*3.0; q=mix(vec3(1.0),q,(uCarveOn>1.5?gPl:gCv)*uGround.w*smoothstep(0.97,0.995,gCvA));       // 2: a tile without its cut valleys (3.42.1), whose ground is laid all the same
     float kG=mix(uGround.z,uGround.y,bG)*(1.0-gSnowC)*(1.0-landIce)*(1.0-0.80*gRkS*(1.0-gErg));
     col=mix(col, groundMean(cG,T,hG*uVeg)*pow(cG,vec3(1.0-GEXP))*q, kG);
+  }
+  /* Short slip faces, broken into groups by changes in the wind (3.57).
+     Sample along the crests and take the slope across them. */
+  if(gErgP>0.08 && landIce<1.0 && gSnowC<1.0 && gRkS<1.0 && gMatW<0.48 && gPxKm<0.30 && uSchem<0.5){
+    float bed=smoothstep(0.08,0.72,gErgP)*(1.0-landIce)*(1.0-gSnowC)*(1.0-gRkS)*(1.0-smoothstep(0.22,0.48,gMatW));
+    vec3 m=matDir(sdir);
+    float field=vnoise3(m*176.0+23.0), wind=vnoise3(m*60.0+13.0);
+    float wa=0.785*clamp(-sdir.y/0.16,-1.0,1.0)+1.6*(wind-0.5)+0.8*(field-0.5);
+    vec3 t=matRot(Eax*cos(wa)+Nax*sin(wa)), a=cross(m,t);
+    float drift=vnoise3(m*830.0+5.0)-0.5;
+    vec3 p=m+(t+a)*drift*0.00028+a*(vnoise3(m*6100.0+7.0)-0.5)*0.000061;
+    float face=licGrad(p,t,a,9500.0,0.000033+0.000052*wind,0.000046);
+    face+=0.25*smoothstep(0.14,0.38,face)-0.025;
+    col*=1.0+bed*(0.068+0.141*smoothstep(0.27,0.80,field+0.66*drift))*face*(1.0-smoothstep(0.155,0.30,gPxKm));
+  }
+  /* Pale gravel throws light back into the shadows of bare desert rock (3.57). */
+  if(z>=wl && gDbgE.z<0.24 && gPxKm<3.5 && uSchem<0.5){
+    float reg=(1.0-smoothstep(0.05,0.24,gDbgE.z))*(1.0-gSnowC)*(1.0-landIce)*(1.0-uSnowball);
+    hw*=1.0-0.62*reg*(1.0-smoothstep(1.2,3.5,gPxKm));
   }
   gAlb=col; gShd=(1.0-hw)+hw*shd;
   col*=((1.0-hw)+hw*shd);
