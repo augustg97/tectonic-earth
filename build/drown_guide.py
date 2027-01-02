@@ -1,7 +1,7 @@
 """DROWNED VALLEYS' GUIDE (3.22): the alpha channel of every `_w` field.
 
 WHY. A fjord is 2-6 km wide and the grid is ~10-20 km, so the inlets
-themselves are drawn per pixel (the DROWNED VALLEYS block of index__FRAG). What the shader
+themselves are drawn per pixel (drownedKm() in index__FRAG). What the shader
 cannot find out per pixel is WHERE they belong: how far inland this point is
 (the baked coast distance in the green stops at 32 km, and is multiplied up
 round protected features) and how rugged the coast behind the shore is. The

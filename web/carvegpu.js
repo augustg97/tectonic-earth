@@ -158,17 +158,6 @@ fn dist2(i:u32,c:u32)->f32{ let w=wx(i/NU); let p=vec2f(f32(i%NU)*w,f32(i/NU)); 
   O[i]=select(sg(e,1.0)|(sg(n,1.0)<<8u)|(sg(z-F[f_zt+i],1500.0)<<16u),0x808080u,wet)|0xff000000u;
   let s=U[d.a+i]; var v=0xffu; var k=0.0; if(s==NONE){ O[NN+i]=rnd8(16.0/16.0*255.0)|0xffff0000u; } else { let dk=sqrt(select(dist2(i,s),0.0,s==i))*t.km; O[NN+i]=rnd8(dk/16.0*255.0)|(rnd8(log10_(1.0+F[f_A+s])/6.5*255.0)<<8u)|(rnd8(255.0*sqrt(min(max(z-F[f_z+s],0.0)/600.0,1.0)))<<16u)|0xff000000u; }
   O[2u*NN+i]=rnd8(255.0*max(F[f_wt+i],max(0.45*(F[f_wt+xl]+F[f_wt+xr]),0.45*(F[f_wt+yl]+F[f_wt+yr]))))|(select(sg(z-F[f_lo+i],500.0),128u,wet)<<8u)|(rnd8(255.0*sqrt(min(length(vec2f(e,n)),1.0)))<<16u)|0xff000000u; }
-// ---- arms of the sea (3.54): arms() of carve.js. How far a place lies from the water that would stand over the parent's lesser streams
-fn wxP(y:f32)->f32{ return wx(u32(clamp((y-f32(t.py))*2.0+0.5,0.0,f32(N-1)))); }
-fn armT()->f32{ let k=2.0*t.km; return max(60.0,6.0*k*k); }
-fn armD(i:u32,c:u32)->f32{ let w=wxP(f32(i/NU)); let a=vec2f(f32(c%NU)*w,f32(c/NU)); let p=vec2f(f32(i%NU)*w,f32(i/NU))-a; let r=U[u_prec+c]; let e=vec2f(f32(r%NU)*w,f32(r/NU))-a; let l=dot(e,e); let s=select(0.0,clamp(dot(p,e)/l,0.0,1.0),l>0.0); let q=p-s*e;
-  let k=min(1.0,log10_(F[f_pA+c]/armT())/1.5); return length(q)*2.0*t.km-(0.35+1.75*k*k*(3.0-2.0*k)+0.5*k); }
-@compute @workgroup_size(256) fn armSeed(@builtin(global_invocation_id) g:vec3u){ let i=g.x; if(i>=NN){return;} U[u_s0+i]=select(NONE,i,F[f_pA+i]>=armT()&&U[u_prec+i]!=i); }
-@compute @workgroup_size(256) fn armJump(@builtin(global_invocation_id) g:vec3u){ let i=g.x; if(i>=NN){return;} let x=i32(i%NU); let y=i32(i/NU); var c=U[d.a+i]; var b=1e9; if(c!=NONE){b=armD(i,c);}
-  for(var q=0u;q<8u;q++){ let e=off(q)*d.r; if(x+e.x<0||y+e.y<0||x+e.x>=N||y+e.y>=N){continue;} let o=U[d.a+u32((y+e.y)*N+x+e.x)]; if(o==NONE||o==c){continue;} let v=armD(i,o); if(v<b){b=v;c=o;} } U[d.b+i]=c; }
-fn armAt(x:i32,y:i32)->f32{ let i=ix(x,y); let c=U[d.a+i]; if(c==NONE){return 9.0;} return min(9.0,armD(i,c)); }
-@compute @workgroup_size(256) fn armPaint(@builtin(global_invocation_id) g:vec3u){ let i=g.x; if(i>=NN){return;} let u=f32(t.px)+f32(i%NU)*0.5-0.25; let v=f32(t.py)+f32(i/NU)*0.5-0.25; let x=i32(floor(u)); let y=i32(floor(v)); let fx=u-f32(x); let fy=v-f32(y);
-  let m=mix(mix(armAt(x,y),armAt(x+1,y),fx),mix(armAt(x,y+1),armAt(x+1,y+1),fx),fy); O[2u*NN+i]=(O[2u*NN+i]&0xffffffu)|(select(rnd8((m+4.0)*31.75),255u,m>=4.0)<<24u); }
 fn kd(i:u32)->u32{ let v=select(F[f_z+i]-F[f_zt+i],0.0,U[u_fix+i]==1u); return u32(i32(clamp(floor(v*4.0+0.5),-32767.0,32767.0)))&65535u; }
 fn kA(i:u32)->u32{ return u32(min(65535.0,floor(log2(1.0+max(0.0,F[f_A+i]))*2048.0+0.5))); }
 fn kr(i:u32)->u32{ let r=i32(U[u_rec+i])-i32(i); if(r==0){return 8u;} let v=(r+N+1); let o=vec2i(v%N,v/N); let k=u32(o.y*3+o.x); return select(k,k-1u,k>4u); }
@@ -186,7 +175,7 @@ function plan(level,par,P){
   for(let i=0;i<P.it[L];i++){ flow(); blur('z','lo',R); go('rise'); leaps('leapMin'); go('cutA'); const e=leaps('leapCut'); go('cutB',u(e?'p1':'p0'),0,e); go('creep'); }
   if(P.fill[L]>0){ const q=Math.max(1,Math.round(7.5/km)); go('sqz'); blur('z','lo',q); blur('pz','sq',q); go('fill'); }
   flow(); go('endsAt'); { const e=leaps('leapTo'); go('plains',u(e?'p1':'p0')); } leaps('leapMin'); go('done'); blur('z','lo',5);
-  let s=0; for(let j=256;j>=1;j>>=1){go('jump',u(s?'s1':'s0'),u(s?'s0':'s1'),j);s^=1;} go('jump',u(s?'s1':'s0'),u(s?'s0':'s1'),1); s^=1; go('paint',u(s?'s1':'s0')); if(par){ go('armSeed'); let e=0; for(const j of [32,16,8,4,2,1,1]){go('armJump',u(e?'s1':'s0'),u(e?'s0':'s1'),j);e^=1;} go('armPaint',u(e?'s1':'s0')); } if(level<C.LEVELS)go('keep');
+  let s=0; for(let j=256;j>=1;j>>=1){go('jump',u(s?'s1':'s0'),u(s?'s0':'s1'),j);s^=1;} go('jump',u(s?'s1':'s0'),u(s?'s0':'s1'),1); s^=1; go('paint',u(s?'s1':'s0')); if(level<C.LEVELS)go('keep');
   return out;
 }
 /* Where mapped rivers come in over the rim of a tile of level 1: a list of cells, +2^21 for those that bring water. */

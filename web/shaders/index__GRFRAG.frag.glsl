@@ -191,7 +191,7 @@ vec2 libS(float row, float col, vec2 u, float lod){
   u=1.0-abs(1.0-mod(u,2.0)); float m=0.0015*exp2(lod); u=clamp(u,m,1.0-m); vec2 p=vec2(col+u.x,6.0-row+u.y)/vec2(8.0,7.0);
   return floorDec(vec2(texture2DLodEXT(uFlib,p,lod).r, texture2DLodEXT(uFlib,p+vec2(0.5,0.0),lod).r));
 }
-vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine, float sure){
+vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine){
   float age=a.x, z=a.z, K=a.w, S=b.x;
   float wT=b.y*smoothstep(-135.0,-95.0,S)*(1.0-smoothstep(30.0,58.0,S)), wS=K<900.0?(1.0-wT)*smoothstep(0.12,0.32,b.w)*smoothstep(-24.0,-14.0,K)*(1.0-smoothstep(2.0,9.0,K)):0.0;
   float deep=smoothstep(-900.0,-2600.0,z), q=(1.0-wT-wS)*deep, n1=vnoise3(mk/2300.0+11.0), n2=vnoise3(mk/1500.0+37.0);
@@ -206,9 +206,8 @@ vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine, 
     vec3 r=vec3(hash3(id+0.5),hash3(id+19.3),hash3(id+47.9)), ctr=id+0.5+(r-0.5)*0.8, dv=pw-ctr;
     float g=1.0-dot(dv,dv)/1.75; if(g<=0.0)continue; g*=g; g*=g*g*g;
     float k=hash3(id+71.7)*tot, h=hash3(id+93.1), col=floor(hash3(id+113.5)*3.999), fl=h<0.5?-1.0:1.0; vec3 d=(p-ctr)*P/307.2; float at=0.0; vec2 de=vec2(dot(d,Ec),dot(d,Nc));
-    float plain=0.0;      // ridge pieces give way to the plain floor before their direction is lost (3.54)
-  for(int j=0;j<6;j++){
-      float a1=at+w[j], m=(j==0?1.0:smoothstep(at-0.05,at+0.05,k))-(j==5?0.0:smoothstep(a1-0.05,a1+0.05,k)); at=a1; m*=smoothstep(0.0,0.03,w[j])*g; if(j>=2&&j<5){ plain+=m*(1.0-sure); m*=sure; } if(j==5)m+=plain; if(m<1e-4)continue;
+    for(int j=0;j<6;j++){
+      float a1=at+w[j], m=(j==0?1.0:smoothstep(at-0.05,at+0.05,k))-(j==5?0.0:smoothstep(a1-0.05,a1+0.05,k)); at=a1; m*=smoothstep(0.0,0.03,w[j])*g; if(m<1e-4)continue;
       float ang=j==0?b.z:a.y, amp=1.0, row; vec2 u; if(j>3)ang=h*6.2832;
       float ca=cos(ang), sa=sin(ang); u=j>3 ? vec2(dot(d,e0)*ca+dot(d,n0)*sa, dot(d,n0)*ca-dot(d,e0)*sa) : vec2(de.x*ca+de.y*sa, de.y*ca-de.x*sa); u.y*=fl;
       if(j==0){ row=hash3(id+7.7)<0.5?4.0:5.0; u=vec2(0.60+S/307.2, 0.5+u.y+(r.y-0.5)*0.3); }
@@ -222,7 +221,7 @@ vec2 libFloor(vec3 mk, vec3 Ec, vec3 Nc, vec4 a, vec4 b, float lod, float fine, 
   acc*=min(tot,1.0)/sum;
   /* FRACTURE ZONES. The scars that offsets of the ridge leave run along the way of spreading for a thousand km and more, and from orbit
      they are the plainest lines on the floor: noise drawn out along that way, and a trough beside a crest wherever it passes through nothing. */
-  if(fine<0.5&&fab>0.02){ fab*=sure;
+  if(fine<0.5&&fab>0.02){
     vec3 A=Ec*cos(a.y)+Nc*sin(a.y), B=Nc*cos(a.y)-Ec*sin(a.y); float v0=0.0, v1=0.0; const float H=14.0;
     for(int i=-5;i<=5;i++){ vec3 m=(mk+A*float(i)*85.0)/92.0+71.0; float w5=1.0-abs(float(i))/6.5; v0+=w5*(vnoise3(m-B*H/184.0)-0.5); v1+=w5*(vnoise3(m+B*H/184.0)-0.5); }
     float gr=(v1-v0)/H, dk=0.5*(v0+v1)/(abs(gr)>1e-4?gr:1e-4), wk=max(5.0,1.3*4.886*exp2(lod-3.03)), x=dk/wk, keep=smoothstep(0.007,0.020,abs(gr))*smoothstep(0.30,0.55,vnoise3(mk/420.0+91.0));
@@ -235,7 +234,7 @@ vec3 crustAt(vec2 v){ return texture2D(uP0,uCell[2]+clamp(v,0.004,0.996)*uCs).xy
 /* the place on the crust, evened between the cells it was read at */
 vec3 crustFine(vec2 v, float n){ vec2 q=v*n-0.5, f=fract(q); q=(floor(q)+0.5)/n; float s=1.0/n; vec3 a=crustAt(q), b=crustAt(q+vec2(s,0.0)), c=crustAt(q+vec2(0.0,s)), d=crustAt(q+s);
   float far=6.0*uKm; if(distance(a,b)>far||distance(a,c)>far||distance(a,d)>far)return f.y<0.5?(f.x<0.5?a:b):(f.x<0.5?c:d); return mix(mix(a,b,f.x),mix(c,d,f.x),f.y); }
-vec3 seaFloor(vec4 a, vec4 b, vec2 v, float spread){
+vec3 seaFloor(vec4 a, vec4 b, vec2 v){
   float s=1.5/uHave; vec3 c=crustFine(v,uHave), x1=crustAt(v+vec2(s,0.0)), x0=crustAt(v-vec2(s,0.0)), y1=crustAt(v+vec2(0.0,s)), y0=crustAt(v-vec2(0.0,s)), c1=crustAt(v);
   vec3 N=distance(y1,y0)<8.0*uKm?y1-y0:distance(y1,c1)<5.0*uKm?y1-c1:c1-y0, up=normalize(c); N=normalize(N-up*dot(N,up)+vec3(1e-6)); vec3 E=distance(x1,x0)<8.0*uKm?x1-x0:distance(x1,c1)<5.0*uKm?x1-c1:c1-x0; E=dot(cross(N,up),E)<0.0?-cross(N,up):cross(N,up);
   /* today's floor, turned with its crust; only where that crust is as old today as it should be */
@@ -246,8 +245,7 @@ vec3 seaFloor(vec4 a, vec4 b, vec2 v, float spread){
   for(int i=0;i<8;i++)if(uFs[i].z>=0.0&&abs(uFs[i].x-gi.x)+abs(uFs[i].y-gi.y)<0.1){ gt.y=1.0-gt.y; f=floorDec(vec2(textureLod(uFine,vec3(gt,uFs[i].z),0.0).r,textureLod(uFine,vec3(gt,uFs[i].z+1.0),0.0).r)); full=1.63; }
   vec3 t=e0*f.x+n0*f.y; f=vec2(dot(t,E),dot(t,N));
   float l2=max(0.0,uFlod+3.03);
-  float sure=smoothstep(0.25,0.70,spread);
-  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0,sure)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full,sure)*wr*0.6;
+  vec2 o=f*wr; if(wr<0.99)o+=libFloor(c,E,N,a,b,l2,0.0)*(1.0-wr); if(wr>0.01&&l2<full-0.45)o+=libFloor(c,E,N,a,b,l2,full)*wr*0.6;
   o*=1.0+0.30*clamp(l2-0.8,0.0,3.2);       // seen from farther out the slopes average away, and the light has to be steeper to say as much
   o=clamp(o,-158.0,158.0); return vec3(0.50196+0.49804*sign(o)*sqrt(abs(o)/160.0),wr);
 }
@@ -262,6 +260,6 @@ void main(){
       vec3 x=clamp((d.rgb-vec3(0.640,0.545,0.440))*1.22+vec3(0.645,0.545,0.436),0.05,1.0)*mix(vec3(1.0),vec3(0.98,1.06,1.16),cold)*mix(vec3(1.0),vec3(1.0,0.80,0.66),smoothstep(1.75,2.5,b.r/max(b.b,0.05)));      // the plains of Central Asia are greyer, and the sand of an old craton is brick red
       q=mix(q, x/pow(clamp(b.rgb,0.02,1.0),vec3(1.0-GEXP))/groundMean(b.rgb,a.x,a.y*uVegG), w); dune=w; }
     if(uCl>0.0)q*=mix(vec3(1.0),closeTiles(ml,b.rgb,a.x,a.y,dune,uClod),uCl); }
-  else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv,c.a),0.0); return; }
+  else if(uHave>0.0){ gl_FragColor=vec4(seaFloor(a,b,vUv),0.0); return; }
   gl_FragColor=vec4(sqrt(clamp(q/3.0,0.0,1.0)),1.0);
 }
