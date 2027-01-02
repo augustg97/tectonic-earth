@@ -86,8 +86,8 @@ const SPEED=+(q.get('speed')||2), SPIN=q.has('spin')?+q.get('spin'):(REDUCED?0:0
 const FPS=+(q.get('fps')||(REDUCED?10:30));
 let CLOUDS=q.get('clouds')!=='0';
 const WEATHER=q.get('weather')!=='0'&&!REDUCED;
-const SHEET_V='20270101-351', FIELD_V='20270101-351', IMAGERY_V='20270101-345';
-const DATA_V='20270102-0335';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
+const SHEET_V='20270102-355', FIELD_V='20270101-351', IMAGERY_V='20270101-345';
+const DATA_V='20270102-0717';   // stamped by build/stamp_data_version.py (its own line, as the stamp expects)
 /* AS SHARP AS THE SCREEN (3.39). The page had been drawn for a machine left idle: sheets half the
    app's width, at most 1.5 pixels a CSS pixel, plain bilinear magnification. On a laptop's screen
    each texel covered three to four pixels each way. A small or saving machine keeps the lean set. */
@@ -96,7 +96,7 @@ const RES=+(q.get('res')||(LEAN?2048:4096)), DPR=Math.min(+(q.get('dpr')||0)||Ma
 let SHEET_DIR=RES>2048?'sheets/':'sheets2048/';
 // asset bases (D4): directories the field and sheet files sit in when hosted off the page; see index.html
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
-const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE');
+const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE'), SHEET_ROOT=_base('sheetroot','SHEET_ROOT');
 const KEEP=6;            // sheets held: the pair, the two ahead, spares
 const $=s=>document.querySelector(s);
 if(q.get('ui')==='0'){$('#hud').hidden=true;$('#chrome').hidden=true;}
@@ -191,7 +191,7 @@ function requestAround(f,dir){
   for(const i of order){
     if(i<0||i>=n)continue;
     const file=SM.files[String(TL[i].age)];
-    if(file)want(sheetKey(i),(SHEET_BASE||SHEET_DIR)+file+'?v='+SHEET_V,true,true);
+    if(file)want(sheetKey(i),(SHEET_BASE||SHEET_ROOT+SHEET_DIR)+file+'?v='+SHEET_V,true,true);
     // the oldest keyframe declares it has no displacement field (manifest .no)
     if(!(TL[i].no&&TL[i].no.includes('v'))){
       want('v'+i,(FIELD_BASE||'fields/')+vFile(i)+'?v='+FIELD_V,false,false);

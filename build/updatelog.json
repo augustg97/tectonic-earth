@@ -2,6 +2,35 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.55",
+   "date": "2 January 2027",
+   "title": "Mountains that branch, rivers that reach the sea",
+   "summary": "Ranges no longer look like combed wrinkles, great rivers look like their satellite pictures, and the whole globe has new pictures for all 251 ages.",
+   "sections": [
+    {
+     "name": "Mountains",
+     "items": [
+      "Long parallel folds stand only where bedded rock folds, as in the Zagros and the Appalachians. The Andes and the ranges of every older age branch the way real ones do.",
+      "High young ranges stand in blocks 20 to 40 km across with deep valleys between them."
+     ]
+    },
+    {
+     "name": "Rivers",
+     "items": [
+      "Rivers reach the sea in their own color, and their silt thins out to one side through green into blue.",
+      "Banks are smooth, wide rivers grow out of thin streams, and the rivers of the far north are dark with pale sandbars.",
+      "The Nile's delta and valley are patchy fields with a ragged edge in place of a hard green triangle."
+     ]
+    },
+    {
+     "name": "The globe",
+     "items": [
+      "New world pictures for all 251 ages, so the globe keeps the same mountains, rivers and sea from far away to close in."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.54",
    "date": "2 January 2027",
    "title": "Fjords, lakes and a clearer blue",
