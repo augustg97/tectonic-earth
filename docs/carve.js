@@ -363,16 +363,101 @@ function readPar(p,to){
    with the inputs in it, comes back with the results in it, and is used again. */
 const SLAB={inp:0,par:NN*16,px:0,size:NN*21};      // the picture lies over the inputs, which are read by then (3.42.1)
 const slabPar=(b,o)=>({d:new Int16Array(b,o,NN),A:new Uint16Array(b,o+NN*2,NN),r:new Uint8Array(b,o+NN*4,NN)});
+/* On the tile that owns the fork, find a through channel. Walk each
+   connected bed just once, so a pool at the tip cannot win (3.57). */
+function joinArms(q,px,lines){
+  const {level,row,col}=q, nc=cols(level,row), sx=CORE*nc/2048, sy=CORE*rows(level)/1024, km=cellKm(level);
+  const seen=new Uint8Array(NN), cells=new Int32Array(NN), joins=new Map();
+  function through(x,y){
+    const i=y*N+x;
+    if(seen[i])return seen[i]===2;
+    let n=1, left=x, right=x, top=y, bottom=y;
+    seen[i]=1; cells[0]=i;
+    for(let k=0;k<n;k++){
+      const c=cells[k], u=c%N, v=(c/N)|0;
+      left=Math.min(left,u); right=Math.max(right,u); top=Math.max(top,v); bottom=Math.min(bottom,v);
+      if(!u||!v||u===N-1||v===N-1)continue;
+      for(const off of OFF){
+        const h=c+off, p=4*(NN+h);
+        if(!seen[h]&&px[p]<=1&&px[p+1]>=130){seen[h]=1;cells[n++]=h;}
+      }
+    }
+    const wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*(row*CORE-PAD+(top+bottom+1)/2)/(CORE*rows(level))));
+    if(Math.hypot((right-left)*wx,(top-bottom)*km)<15)return false;
+    for(let k=0;k<n;k++)seen[cells[k]]=2;
+    return true;
+  }
+  for(const a of lines){
+    const {line,hw}=a, wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*line[1]/1024));
+    const x0=((line[0]+2048)%2048)*sx-col*CORE+PAD-.5, y0=(1024-line[1])*sy-row*CORE+PAD-.5;
+    const j=Math.min(12,line.length-2), tx=(line[j]-line[0])*sx*wx, ty=(line[1]-line[j+1])*sy*km;
+    const bias=hw>.3 ? .65/Math.max(.01,Math.hypot(tx,ty)) : 0, radius=level===4?18:3;
+    let best=Infinity, dx=0, dy=0;
+    for(let y=Math.max(1,PAD-row*CORE,Math.ceil(y0-radius/km));y<=Math.min(N-2,CORE*(rows(level)-row)+PAD-1,y0+radius/km);y++)   // no bed beyond a pole
+      for(let x=Math.max(1,Math.ceil(x0-radius/wx));x<=Math.min(N-2,x0+radius/wx);x++){
+        const i=y*N+x, b=4*(NN+i);
+        if(px[b]>1||px[b+1]<130)continue;
+        const ex=(x-x0)*wx, ey=(y-y0)*km, d=Math.hypot(ex,ey), flow=px[b+1]*6.5/255;
+        const cost=d+bias*(ex*tx+ey*ty)+radius*Math.max(0,(hw>.3?5.25:4.8)-flow);
+        if(d<=radius&&cost<best&&through(x,y)){best=cost;dx=(x-x0)/sx;dy=(y0-y)/sy;}
+      }
+    a.owner=null;
+    if(!isFinite(best)){joins.set(a.id,level===4?null:a);continue;}
+    // Keep the final shore point fixed (3.57).
+    const len=Math.min(1.5*radius,Math.hypot((line[line.length-2]-line[0])*sx*wx,(line[line.length-1]-line[1])*sy*km));
+    for(let k=line.length-2;k>=0;k-=2){
+      const f=Math.min(1,Math.hypot((line[k]-line[0])*sx*wx,(line[k+1]-line[1])*sy*km)/Math.max(.01,len)), w=1-f*f*(3-2*f);
+      line[k]+=w*dx; line[k+1]+=w*dy;
+    }
+    // The narrowest arms first show at level six. Follow the last
+    // bend of the bed in the finer parent before drawing them (3.57).
+    if(level===4&&hw<cellKm(5)){
+      const r=Math.floor((1-line[1]/1024)*rows(5)), c=Math.floor(((line[0]+2048)%2048)/2048*cols(5,r));
+      a.owner={L:5,r,c,id:[5,r,c].join('_')};
+    }
+    joins.set(a.id,a);
+  }
+  return joins;
+}
+/* Measure the same segments on both sides of every tile edge. Only the
+   picture's spare alpha changes, after saving the parent drainage (3.57). */
+function drawArms(q,px){
+  const {level,row,col}=q, nc=cols(level,row), sx=CORE*nc/2048, sy=CORE*rows(level)/1024, km=cellKm(level);
+  for(const {line,hw,x,owner} of q.lines){
+    if(owner)continue;
+    const wrap=2048*Math.round(((col+.5)/nc)-x/2048), m=hw+1.6;
+    const X=i=>(line[i]+wrap)*sx-col*CORE+PAD-.5, Y=i=>(1024-line[i+1])*sy-row*CORE+PAD-.5;
+    let a=X(0), b=Y(0);
+    for(let j=2;j<line.length;j+=2){
+      const wx=KMU/(CORE*nc)*Math.max(.03,Math.sin(Math.PI*(line[j-1]+line[j+1])/2048));
+      const f=X(j), g=Y(j), dx=(f-a)*wx, dy=(g-b)*km, l=Math.max(1e-9,dx*dx+dy*dy);
+      const left=Math.max(0,Math.ceil(Math.min(a,f)-m/wx)), right=Math.min(N-1,Math.floor(Math.max(a,f)+m/wx));
+      const bottom=Math.max(0,Math.ceil(Math.min(b,g)-m/km)), top=Math.min(N-1,Math.floor(Math.max(b,g)+m/km));
+      for(let y=bottom;y<=top;y++)for(let x=left;x<=right;x++){
+        const ex=(x-a)*wx, ey=(y-b)*km, k=Math.max(0,Math.min(1,(ex*dx+ey*dy)/l));
+        const i=4*(NN+y*N+x)+3, d=Math.sqrt((ex-k*dx)**2+(ey-k*dy)**2);
+        px[i]=Math.min(px[i],Math.round(128+80*(d-hw)));
+      }
+      a=f;b=g;
+    }
+  }
+}
 /* The worker: one tile a message, its parent's ground with it. The finest tiles have no children, so their ground stays here. */
 if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
   root.onmessage=e=>{ if(e.data.probe){ const t=performance.now(); let x=0.5; for(let i=0;i<4e7;i++)x=x*0.9999+1.0/(1.0+x); root.postMessage({probe:x||1,ms:performance.now()-t}); return; }
-    const q=e.data, t0=performance.now(), b=q.slab, w=wasm(), top=q.level===LEVELS, inp=new Float32Array(b,SLAB.inp,NN*4), out=new Uint8Array(b,SLAB.px,NN*12);
+    const q=e.data, t0=performance.now(), b=q.slab, w=!q.gpu&&wasm(), top=q.level===LEVELS, inp=new Float32Array(b,SLAB.inp,NN*4), out=new Uint8Array(b,SLAB.px,NN*12);
     if(w){ const m=w.memory.buffer, F=(p,n)=>new Float32Array(m,p,n);
       unpack(inp,F(w.inp(),NN*8)); if(q.par)readPar(slabPar(b,SLAB.par),{d:F(w.pard(),NN),A:F(w.parA(),NN),rec:new Int32Array(m,w.parRec(),NN)});
       w.carve(q.level,q.row,q.col,q.par?1:0);
       out.set(new Uint8Array(w.memory.buffer,w.px(),NN*12)); if(q.par&&lowLand(new Float32Array(w.memory.buffer,w.z(),NN))){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top){ const n=w.memory.buffer; keepPar({d:new Float32Array(n,w.d(),NN),A:new Float32Array(n,w.A(),NN),rec:new Int32Array(n,w.rec(),NN)},slabPar(b,SLAB.par)); } }
-    else{ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(q.par&&lowLand(c.z)){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
-    root.postMessage({id:q.id,ms:performance.now()-t0,slab:b,par:!top},[b]); };
+    else if(!q.gpu){ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(q.par&&lowLand(c.z)){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
+    let joins;
+    if(q.lines){
+      if(q.level>4)drawArms(q,out);
+      const forks=q.lines.filter(a=>a.owner);
+      if(forks.length)joins=joinArms(q,out,forks);
+    }
+    root.postMessage({id:q.id,joins,ms:(q.ms||0)+performance.now()-t0,slab:b,par:!top},[b]); };
 }
 const api={SLAB,arms,pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
