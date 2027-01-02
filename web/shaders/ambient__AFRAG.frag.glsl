@@ -9,6 +9,7 @@ varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@icefront*/
 /*@iceshare*/
 /*@motion*/
+/*@seablue*/
 /* MAGNIFIED, NOT SMEARED (3.39). Near the middle of the globe a texel covers one
    and a half to two pixels. Catmull-Rom keeps the edges the bake drew, as the
    app's LFRAG does, and a light unsharp step gives back what the sheets' own
@@ -32,12 +33,12 @@ void main(){
   vec2 ua=vUv, ub=vUv; float mm=mixf;
   if(uWarp>0.5){ vec4 mv=mvWay(dispA,vUv); if(mvShare>=0.0) mm=mvShare; ua+=mvOff(vUv,mv.xy); ub+=mvOff(vUv,mv.zw); }
   float tpp=uPx.x>0.5 ? max(length(dFdx(vUv)*uPx),length(dFdy(vUv)*uPx)) : 9.0, m=1.0-smoothstep(0.80,1.30,tpp);
-  vec4 cA=crisp(sheetA,ua,m); float rgA=gRough; vec4 cB=mixf>0.001?crisp(sheetB,ub,m):cA;
+  vec4 cA=seaBlue(crisp(sheetA,ua,m)); float rgA=gRough; vec4 cB=mixf>0.001?seaBlue(crisp(sheetB,ub,m)):cA;
   float gm=iceShare(vUv,mm);           // where ice comes or goes between the two, its edge travels (3.39)
   gRough=mix(rgA,gRough,gm);
   vec3 col=mix(cA.rgb,cB.rgb,gm); float al=mix(cA.a,cB.a,gm);
   if(gm>0.002&&gm<0.998&&mixf>0.001){      // the app's hand-over (3.40): broad tones blend, grain and shores pass from one picture to the other place by place
-    vec3 lA=textureLod(sheetA,ua,3.0).rgb, lB=textureLod(sheetB,ub,3.0).rgb, cp=mvDir(ua);
+    vec3 lA=seaBlue(textureLod(sheetA,ua,3.0)).rgb, lB=seaBlue(textureLod(sheetB,ub,3.0)).rgb, cp=mvDir(ua);
     float tn=clamp(0.5+1.5*(0.62*iceRag(cp*14.0+3.0)+0.38*iceRag(cp*41.0+11.0)),0.0,1.0)*0.70, gd=smoothstep(tn,tn+0.30,gm), same=1.0-smoothstep(0.1,0.4,abs(cA.a-cB.a));
     vec3 sharp=clamp(mix(lA,lB,gm)+mix(cA.rgb-lA,cB.rgb-lB,gd),0.0,1.0);
     col=mix(mix(cA.rgb,cB.rgb,gd),sharp,same); al=mix(mix(cA.a,cB.a,gd),al,same);

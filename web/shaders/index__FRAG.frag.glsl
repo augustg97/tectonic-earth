@@ -188,6 +188,7 @@ uniform vec4 uCarveWin;
 uniform vec4 uCarveK;     // light, height, floodplain, side valleys (?cvN= ?cvH= ?cvF= ?cvS=)
 float gPl=0.0;        // the fourth plane is here, on land and at sea
 float gIceK=0.0;      // what ice lies here, for GRFRAG's iceTiles (3.39)
+float gCvS=1.0;      // arms of the sea (3.54): web/carve.js, arms()
 float gCv=0.0; vec3 gCv0=vec3(0.5), gCv1=vec3(1.0,0.0,1.0), gCv2=vec3(0.0,0.5,0.0), gCvG=vec3(0.5); float gCvA=1.0;
 /* THE EROSION RELIEF (the mountain round, 2026-09; see eroRelief): x the
    amplitude (?ero=, 0 switches the whole term off), y the gain its slope
@@ -634,7 +635,7 @@ bool mollweideInv(vec2 p, out vec2 lonlat){
 }
 
 void carveAt(vec2 uv){
-  gCv=0.0; gPl=0.0; if(uCarveOn<0.5) return;
+  gCv=0.0; gPl=0.0; gCvS=1.0; if(uCarveOn<0.5) return;
   vec2 t=vec2(fract(uv.x-uCarveWin.x+0.25)-0.25, uv.y-uCarveWin.y)/uCarveWin.zw;
   if(t.x<0.0||t.x>1.0||t.y<0.0||t.y>1.0) return;
   vec2 rim=min(t,1.0-t);
@@ -643,7 +644,7 @@ void carveAt(vec2 uv){
   gPl=smoothstep(0.0,0.03,min(rim.x,rim.y)); vec4 g4=texture2D(uAtlas,t+vec2(0.0,3.0/4.0)); gCvG=g4.rgb;
   gCvA=g4.a;      // this plane holds colours on land and ice and slopes on the sea floor (alpha 0): read between the two it is neither, and painted coast cells blue, purple or olive (3.51)
   gCv=a.a*gPl; if(gCv<0.004) return;
-  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; gCv2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)).rgb;
+  gCv0=a.rgb; gCv1=texture2D(uAtlas,t+vec2(0.0,1.0/4.0)).rgb; vec4 g2=texture2D(uAtlas,t+vec2(0.0,2.0/4.0)); gCv2=g2.rgb; gCvS=g2.a;
 }
 /* The river of the carved ground at uv, bent a little so it wanders inside its cells. */
 vec2 carveRiv(vec2 uv){
@@ -1343,6 +1344,7 @@ float shoreRough(vec3 m, float sd, float rk, float gm, float crO){
       vec3 pj=pi+0.9*vec3(vnoise3(pi*1.9+3.0),vnoise3(pi*1.9+23.0),vnoise3(pi*1.9+43.0));          // bent, or each would be an egg
       e=max(e,(vnoise3(pj)-mix(0.64,0.83,far)-0.22*(1.0-arch))*Li*1.25); pi=TR*pi*2.2+5.1; Li/=2.2;
     }
+    e=mix(-6.0,e,smoothstep(-25.0,-15.0,sd));      // the tallest islets sink before the search ends, or they stood cut off along one line (3.54)
     s=max(s,mix(s,e,smoothstep(-6.0,-1.5,e)));      // only where there is an islet: the distance to the coast stays what it was between them
   }
   return s-sd;
@@ -1733,71 +1735,6 @@ const float DROWN_KM=90.0, DROWN_MAX=1.27778;   // drown_guide.REACH_KM, F_MAX
 float drownF(vec3 p){
   vec2 q=uvFromDir(p);
   return (1.0-mix(texture2D(waterA,wA(q)).a, texture2D(waterB,wB(q)).a, mixf))*(255.0/195.0)*DROWN_MAX;
-}
-/* Km from a stripe octave's nearest valley axis, for stripes L km apart. */
-float axisKm(vec3 e, float L){ return (3.14159265-acos(clamp(e.x,-1.0,1.0)))*0.15915494*L/max(e.z,0.06); }
-/* Km INSIDE the water (negative: km to it). fj is how glacial this coast is, 0
-   a coast of rias to 1 a coast of fjords. side: the world direction in which
-   the ground rises away from the nearest water, for the walls. */
-vec3 gDrDbg=vec3(0.0);
-float gDrW=0.0;     // the half width of the water nearest
-float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
-  side=vec3(0.0); gDrW=0.0;
-  /* Up-valley is down the guide's gradient: square to the smoothed coast. */
-  vec3 e0=normalize(cross(vec3(0.0,1.0,0.0),sd3)+vec3(1e-6,0.0,0.0)), n0=cross(sd3,e0);
-  float h=17.0/6371.0;
-  vec3 up=e0*(drownF(normalize(sd3-e0*h))-drownF(normalize(sd3+e0*h)))
-         +n0*(drownF(normalize(sd3-n0*h))-drownF(normalize(sd3+n0*h)));
-  float ul=length(up);
-  if(ul<1e-4) return -99.0;
-  up/=ul;
-  vec3 m=matDir(sd3), G=matRot(up);
-  /* The course bends: fjords along old faults (long, few bends), rias as
-     rivers do. */
-  vec3 qa=m*170.0, qb=m*430.0+vec3(7.1,3.3,9.7);
-  vec3 wv=(vec3(vnoise3(qa),vnoise3(qa+vec3(17.7,3.1,8.3)),vnoise3(qa+vec3(5.9,29.1,13.3)))-0.5)*mix(17.0,12.0,fj)
-         +(vec3(vnoise3(qb),vnoise3(qb+vec3(11.7,23.1,2.3)),vnoise3(qb+vec3(25.9,9.1,14.3)))-0.5)*mix(9.0,5.0,fj);
-  vec3 mw=normalize(m+wv*(1.0/6371.0));
-  vec3 aw=pow(abs(mw),vec3(12.0)); aw/=(aw.x+aw.y+aw.z);
-  vec3 t=normalize(G-mw*dot(G,mw)), n=cross(mw,t);
-  const float L1=44.0;
-  vec3 e1=eroOct(mw*(6371.0/L1)+vec3(2.7,9.1,4.4), n, aw, 0.8, 1.0);
-  float a1=axisKm(e1,L1), s1=e1.y>=0.0 ? 1.0 : -1.0;
-  /* Each stretch of coast has its own reach: some valleys are flooded to
-     their heads, some hardly at all. hd is the km left to this one's head. */
-  float rv=smoothstep(0.20,0.78,vnoise3(mw*105.0+vec3(8.8,1.1,6.6)));
-  float hd=(F-mix(mix(0.90,0.90-0.34*ria,rv), mix(0.72,0.10,rv), fj))*DROWN_KM;
-  float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
-  /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
-     by ice); a ria narrows all the way (a valley cut by a river). Close in,
-     their true widths (3.35): a ria a kilometre or two across at the mouth, a
-     fjord three to five. They had stood at two to three times that, so that a
-     coast seen from afar still showed them. */
-  float w1=mix(0.85*ria*open1, (0.65+1.05*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);     // to scale from any height (3.36)
-  gDrW=w1;
-  float s=hd>0.0 ? w1-a1 : -99.0;
-  vec3 sN=s1*n;
-  /* Arms: up-valley and away from the trunk, both sides. */
-  float armR=mix(10.0,17.0,fj)*smoothstep(3.0,26.0,hd);
-  if(armR>1.0 && a1<armR+2.0){
-    const float L2=21.0;
-    vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
-    vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
-    float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
-    float w2=mix(0.35*open1*ria,0.80,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
-    if(w2>0.05 && w2-a2>s){ s=w2-a2; gDrW=w2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
-  }
-  /* Sounds along a glaciated shore, where F is near its value at the coast. */
-  if(fj>0.02 && F>0.62){
-    const float L3=17.0;
-    vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
-    float a3=axisKm(e3,L3);
-    float w3=0.95*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
-    if(w3>0.05 && w3-a3>s){ s=w3-a3; gDrW=w3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
-  }
-  gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
-  side=matDirInv(-sN);
-  return s;
 }
 /* The moisture solve advects along rows of constant latitude, which leaves
    faint row-to-row streaks in the rainfall field — and those streaks were
@@ -2288,13 +2225,13 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      the dark green of river water. An old sea keeps its green. */
   if(uFloor.y>0.0){
     float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
-    vec3 g=mix(vec3(0.248,0.298,0.470), vec3(0.196,0.244,0.424), smoothstep(-150.0,-1500.0,zr));
-    g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
-    g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
-    g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
+    vec3 g=mix(vec3(0.172,0.332,0.478), vec3(0.122,0.264,0.428), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.083,0.204,0.374), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.053,0.148,0.313), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.023,0.074,0.212), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.007,0.020,0.060), smoothstep(-6000.0,-8800.0,zr));
+    g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-1500.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon. Over the same depths as it lightens, or a pale hem runs along every shelf edge (3.54)
     if(sE>0.01 && uEpoch.z>0.001){          // an old shelf is one smooth depth: give it deeps, banks and channels to be seen through the water (3.45)
       vec3 ms=matDir(sd), md=drawn(ms); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(md*47.0+9.0)+0.18*fbm3(md*170.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
-      g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-700.0,-250.0,zr)); }
+      g*=mix(vec3(1.0), mix(vec3(0.58,0.68,0.80),vec3(1.07,1.08,1.05),smoothstep(0.34,0.62,ps)), 0.85*sE*uEpoch.z*smoothstep(-1400.0,-250.0,zr)); }
     float lg=dot(g,vec3(0.30,0.59,0.11)); g=mix(lg*vec3(0.62,1.28,1.10), g, uSeaTint);
     float clr=uShore.x>0.0?smoothstep(12.0,22.5,gSeaT)*(1.0-0.80*gSeaRiv):0.5, nr=exp(min(z,0.0)/16.0), bay=smoothstep(0.58,0.88,gSeaRing);
     g=mix(g, c*0.80, clamp(nr*mix(0.30,0.85,clr)+0.55*clr*uEpoch.y*sE*exp(min(zsb,0.0)/60.0),0.0,0.9));
@@ -2361,20 +2298,139 @@ vec3 gSmL=vec3(0.0);
 float smallLakes(vec3 m, float T, float Rf, float zp){
   float hum=Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)), cold=smoothstep(9.0,-1.0,T)*smoothstep(-16.0,-9.0,T), dry=1.0-smoothstep(0.20,0.50,hum), flat_=1.0-smoothstep(0.05,0.16,gRugG);
   float shield=smoothstep(0.42,0.60,vnoise3(m*9.0+31.0)), nowS=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);      // today's warm plains have the lakes they have on the map, and no craters that are not there (3.46)
-  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,vnoise3(m*24.0+7.0))*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold)*(1.0-0.85*nowS))+(1.0-flat_)*cold*0.30;
+  // Wet shield and dry pan never overlap. Reuse the pan sample for a
+  // roughly 50 km water colour field where the dry term is zero.
+  float tint=vnoise3(dry>0.0?m*24.0+7.0:m*126.0+61.0);
+  float dens=flat_*(cold*smoothstep(0.35,0.8,hum)*mix(0.30,1.0,shield)+0.16*dry*smoothstep(0.02,0.20,hum)*smoothstep(0.38,0.62,tint)*(1.0-cold)+0.07*(1.0-dry)*(1.0-cold)*(1.0-0.85*nowS))+(1.0-flat_)*cold*0.30;
   if(dens<0.02||gErgP>0.04)return 0.0;
-  const float C=26.0; vec3 p=m*6371.0/C, b=floor(p-0.5); float best=0.0;
+  float best=0.0;
+  // On reconstructed ground require a cold, wet shield. Today's ice also
+  // scoured the milder country at its southern limit. Spare high tarns.
+  float low=1.0-smoothstep(850.0,1550.0,zp);
+  float ice=mix(shield*smoothstep(0.72,0.96,cold),smoothstep(0.01,0.19,cold),nowS)
+           *smoothstep(0.50,0.62,hum)*low;
+  float scour=ice*smoothstep(0.01,0.38,flat_);
   vec3 wv=(vec3(vnoise3(m*1300.0+3.0),vnoise3(m*1300.0+33.0),vnoise3(m*1300.0+63.0))-0.5)*3.4+(vec3(vnoise3(m*4100.0+3.0),vnoise3(m*4100.0+33.0),vnoise3(m*4100.0+63.0))-0.5)*1.1;
   vec3 wv2=(vec3(vnoise3(m*620.0+11.0),vnoise3(m*620.0+41.0),vnoise3(m*620.0+71.0))-0.5)*8.5;      // arms and bays, for the larger ones: with the fine bends alone they were smooth eggs (3.46)
-  for(int i=0;i<8;i++){
-    vec3 id=b+vec3(mod(float(i),2.0),mod(floor(float(i)/2.0),2.0),floor(float(i)/4.0)), r=vec3(hash3(id+3.3),hash3(id+23.1),hash3(id+51.7));
-    if(hash3(id+77.7)>dens)continue; vec3 c=(id+0.25+0.5*r)*C; float rc=length(c); if(abs(rc-6371.0)>0.62*C)continue; c*=6371.0/rc;
-    float h=hash3(id+101.3), crater=step(0.94+0.1*nowS,hash3(id+131.9))*step(cold,0.5), rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_)); if(rad<0.45*gPxKm)continue;
-    vec3 up=m, ax=normalize(cross(up,r-0.5)+1e-5), d=m*6371.0-c+(wv*min(1.35,rad/2.2)+wv2*smoothstep(1.8,4.5,rad))*(1.0-crater); d-=up*dot(d,up); float al=dot(d,ax), st=mix(1.0+1.8*hash3(id+151.1),1.0,crater); d-=ax*al*(1.0-1.0/st);
-    float q=(rad-length(d))*mix(5.0,14.0,max(crater,h))+7.0; if(q>best){best=q; if(q>4.0)gSmL=vec3(1.0,hash3(id+171.0),hash3(id+191.0));}
+  float angle=ice>0.0?2.3*(vnoise3(m*19.0+81.0)-0.5):0.0;
+  vec3 east=normalize(cross(vec3(0.0,1.0,0.0),m)+1e-6);
+  vec3 axis=cos(angle)*cross(m,east)+sin(angle)*east;
+  vec3 side=cross(m,axis);
+  // Leave the reconstructed grids and colours alone wherever the
+  // crater threshold below can still be reached.
+  float modern=smoothstep(0.61,1.0,nowS);
+  float recent=scour*modern;
+  float bank=ice>0.0 ? 0.29*wv.y+1.05*(vnoise3(m*9200.0+41.0)-0.5)
+                       +0.72*(vnoise3(m*23100.0+61.0)-0.5) : 0.0;
+  if(scour>0.0){
+    // Bend the whole sheet before cell lookup. Many little pools and a
+    // sparser set of longer troughs share the same ridges between them.
+    float belt=0.5+0.19*wv2.x+0.24*wv.x;
+    float chance=scour*mix(0.72,1.0,shield)*mix(0.04,1.0,smoothstep(0.12,0.72,belt));
+    // The larger basins follow broader wet patches so a local ridge
+    // can form an island without cutting every neighbouring arm short.
+    float basin=scour*mix(0.72,1.0,shield)*smoothstep(-0.25,0.96,0.5+0.18*wv2.x);
+    vec2 water=vec2(0.0);
+    for(int layer=0;layer<2;layer++){
+      float C=recent>0.0?(layer==0?2.45:9.6):(layer==0?1.62:5.6);
+      float cover=chance*(layer==0?1.0:0.54);
+      if(recent>0.0)cover=layer==0?0.78*chance:0.46*chance+0.72*basin;
+      vec3 p=(m*6371.0+wv.z*side*(layer==0?0.62:1.05))/C;
+      vec3 b=floor(p-0.5);
+      for(int i=0;i<8;i++){
+        vec3 id=b+vec3(i%2,(i/2)%2,i/4);
+        vec2 key=id.xy+id.z*vec2(31.37,-17.71);
+        vec2 pick=eroHash(key);
+        float wet=cover-pick.x;
+        if(wet<=0.0)continue;
+        vec2 xy=eroHash(key+12.1);
+        vec3 centre=id+0.2+0.6*vec3(xy,pick.y);
+        vec3 d=p-centre;
+        // An unsearched centre is at least 0.7 cells away in one coordinate.
+        float reach=length(d);
+        if(reach>=0.69 || abs(length(centre)-6371.0/C)>0.43)continue;
+        d=C*(d-m*dot(d,m));
+        float h=fract(17.3*pick.y);
+        float along=dot(d,axis), across=dot(d,side);
+        float cut;
+        if(recent>0.0){
+          // Fork a trough off the main valley. Vary the junction, bearing
+          // and width together along the same displaced drainage.
+          float tilt=fract(7.3*xy.y)-0.5;
+          float y=across+tilt*along;
+          float width=C*(0.022+0.096*h*h);
+          float mainD=length(vec2(along/(2.5+5.6*xy.x),y));
+          float arm=along-C*0.32*tilt;
+          float forkD=length(vec2(arm*0.175,y+arm*(pick.y-0.5)*1.8));
+          cut=max(width-mainD,0.74*width-forkD);
+          if(layer==1){
+            float channel=length(vec2(along*0.14,y+1.3*(2.0*xy.x-1.0)+0.72*wv.x));
+            cut=max(cut,0.56*width-channel);
+          }
+          cut+=(0.72*bank+0.10*wv.y)*(layer==0?0.44:1.20);
+        }else{
+          float rad=C*(0.041+0.13*h*h*h*h);
+          float dist=length(vec2(along/(2.6+4.0*fract(9.7*xy.x)),across));
+          cut=rad-dist+bank*(layer==0?0.37:1.12);
+        }
+        float q=7.0+(layer==0?24.0:11.0)*cut;
+        // Keep ponds shallow where they meet a mapped lake.
+        q=min(q,12.0)*smoothstep(0.0,0.045,wet)*(1.0-smoothstep(0.54,0.69,reach));
+        if(q>best){ best=q; water=fract(xy*13.7); }
+      }
+    }
+    if(best>0.0)gSmL=vec3(1.0,water);
+  }
+  {
+    const float C=26.0; vec3 p=m*6371.0/C, b=floor(p-0.5);
+    vec3 winner=vec3(0.0);
+    float ponds=best;
+    for(int i=0;i<8;i++){
+      vec3 id=b+vec3(i%2,(i/2)%2,i/4);
+      if(hash3(id+77.7)>dens)continue;
+      vec3 r=vec3(hash3(id+3.3),hash3(id+23.1),hash3(id+51.7));
+      vec3 c=(id+0.25+0.5*r)*C;
+      float rc=length(c);
+      if(abs(rc-6371.0)>0.62*C)continue;
+      // Use the unprojected distance for the bound. A centre outside the
+      // eight cells is at least 0.75 C away, even before the shore bends.
+      float reach=length(m*6371.0-c)/C;
+      if(reach>=0.74)continue;
+      c*=6371.0/rc;
+      float h=hash3(id+101.3), crater=step(0.94+0.1*nowS,hash3(id+131.9))*step(cold,0.5);
+      float rad=mix(mix(0.7,5.2,h*h*h),1.2+1.4*h,max(crater,1.0-flat_));
+      if(rad<0.45*gPxKm)continue;
+      vec3 ax=normalize(cross(m,r-0.5)+1e-5), delta=m*6371.0-c;
+      vec3 d=delta+(wv*min(1.35,rad/2.2)+wv2*smoothstep(1.8,4.5,rad))*(1.0-crater);
+      d-=m*dot(d,m);
+      float st=mix(1.0+1.8*hash3(id+151.1),1.0,crater);
+      d-=ax*dot(d,ax)*(1.0-1.0/st);
+      float q=(rad-length(d))*mix(5.0,14.0,max(crater,h))+7.0;
+      if(crater<0.5 && ice>0.0){
+        float x=dot(delta,axis), y=dot(delta,side)+wv.z;
+        float cut=rad*0.32-length(vec2(x/5.0,y))+1.7*bank;
+        if(recent>0.0){
+          y+=0.42*wv2.z+x*(r.x-0.5);
+          float branch=x+6.0*(r.y-0.5);
+          float arms=max(rad*0.50-length(vec2(x*0.15,y)),
+                  rad*0.34-length(vec2(branch*0.24,y+branch*(r.z-0.5)*1.9)))+2.1*bank;
+          cut=mix(cut,arms,recent);
+        }
+        q=mix(q,7.0+8.0*cut,ice);
+      }
+      q*=1.0-smoothstep(0.68,0.74,reach);
+      if(q>best){best=q; winner=id;}
+    }
+    if(best>ponds)gSmL=vec3(1.0,hash3(winner+171.0),hash3(winner+191.0));
+  }
+  if(recent>0.0 && best>0.0){
+    // Most water is dark. Opposite tails give peat and blue-green
+    // districts. Keep a small contribution from the winning basin.
+    vec2 district=vec2(0.17,0.28)+vec2(0.58*max(0.0,1.0-2.0*tint),0.64*max(0.0,2.0*tint-1.0));
+    gSmL.yz=mix(gSmL.yz,district,0.94*modern);
   }
   if(gCv>0.05) best-=clamp(cvS(gCv2.g,500.0)*0.10,-2.0,9.0)*step(0.1,best);       // it lies in the hollows
-  if(best<4.0)gSmL=vec3(0.0);
+  if(best<=0.0 || (ice<=0.0 && best<4.0))gSmL=vec3(0.0);
   return max(best,0.0);
 }
 void main(){
@@ -2740,6 +2796,10 @@ void main(){
   float landRing=0.0;
   if(pw>0.004){
     float r=3.6/2048.0*PI;                  // blur radius AND gradient baseline (same angle at 2048 rows)
+    /* Near a pole a ring of one size copied a mountain front onto the plain before it, and the sand ended on that line (450 Ma):
+       inland, where the sand is laid, its size varies from place to place (3.54). */
+    float z0p=baseElev(uv);
+    if(uCarveIn>4.5 && z0p>220.0){ vec3 mR=matDir(sdir); r*=1.0+smoothstep(220.0,400.0,z0p)*(0.95*(vnoise3(mR*265.0+13.0)-0.5)+0.55*(vnoise3(mR*780.0+5.0)-0.5)); }
     float sum=0.0; vec2 gv=vec2(0.0); float seaP=0.0;
     for(int k=0;k<6;k++){
       float a=(float(k)+0.5)/6.0*2.0*PI;
@@ -2752,7 +2812,6 @@ void main(){
     // the detail character does not step at the branch. The ring mean less
     // the centre is its second difference (x4 to the sum of the two axes'),
     // for the same reason as there: relief, not slope, or crests read flat.
-    float z0p=baseElev(uv);
     float qP=0.5*0.0156863*sqrt(Z_RANGE*max(z0p,1.0));
     float lapR=4.0*(sum/6.0-z0p);
     vec3 dP=vec3(gv*1.78, lapR);
@@ -6582,8 +6641,9 @@ void main(){
   if(uCarveIn>2.5){
     float hG=z<wl?0.0:gDbgE.z; vec3 cG=clamp(col,0.02,1.0);
     // what GRFRAG needs to choose and lay the pieces: the kind of place, its own colour, and where it is on its crust
-    if(z<wl && abs(gIceK)<=0.5 && uCarveIn<4.5){          // open sea: what lies on its floor
+    if(z<wl && abs(gIceK)<=0.5){          // open sea: what lies on its floor
       vec3 oc=mixf<0.5 ? texture2D(oceanA,wA(uv)).rgb : texture2D(oceanB,wB(uv)).rgb; vec2 sp=oc.gb*2.0-1.0;
+      if(uCarveIn>4.5){ gl_FragColor=vec4(matDir(sdir)*6371.0,length(sp)); return; }      // at sea the sand's slot carries how surely the spreading has a direction (3.54)
       /* ridges run straight for hundreds of km, and the age map's own grain would comb them into curls: the way of spreading is the mean of 150 km around */
       if(length(sp)>0.25){ vec2 s0=sp, k0=vec2(1.0/max(cos((uv.y-0.5)*PI),0.08),2.0)/360.0; for(int i=0;i<12;i++){ float an=float(i)*2.39996, rr=0.6+0.40*float(i); vec2 qv=uv+vec2(cos(an),sin(an))*rr*k0;
           vec2 s1=(mixf<0.5 ? texture2D(oceanA,wA(qv)).gb : texture2D(oceanB,wB(qv)).gb)*2.0-1.0; if(length(s1)>0.25)sp+=dot(s1,s0)<0.0?-s1:s1; } sp=length(sp)>0.25?sp:s0; }
@@ -7136,6 +7196,11 @@ void main(){
       vec3 wnl=normalize(vec3((q1-q2)*0.5,(q2-q1)*0.5,1.0));
       float spc=pow(clamp(dot(wnl,Lsl),0.0,1.0),44.0);
       lakeCol=lakeCol*(0.95+0.08*q1)+vec3(0.55,0.66,0.76)*spc*0.05;
+      if(gSmL.x>0.0){
+        vec3 pool=mix(vec3(0.018,0.022,0.030),vec3(0.191,0.132,0.068),smoothstep(0.38,0.88,gSmL.y));
+        pool=mix(pool,vec3(0.060,0.195,0.194),smoothstep(0.56,0.98,gSmL.z));
+        lakeCol=mix(lakeCol,pool*(0.90+0.18*shal),0.80*(1.0-max(aridL,glacL))*(1.0-oneL)*laN*(1.0-smoothstep(850.0,1550.0,zp)));
+      }
       /* Winter. The app has one season, the year's mean: a lake whose mean
          is well below freezing is under ice most of it, in floes and leads. */
       float frz=(1.0-smoothstep(-16.0,-8.0,T))*(0.62+0.38*smoothstep(0.30,0.70,fbm3(matDir(sdir)*260.0+vec3(2.2,5.5,8.8))));
@@ -7155,6 +7220,8 @@ void main(){
       if(real>0.0 && offK<9.0){
         float fr=vnoise3(matDir(sdir)*1100.0+6.0), px=max(gPxKm,0.05);
         float strand=clamp((1.1*fr+0.35-offK)/px+0.5,0.0,1.0)*(1.0-shore)*min(1.0,1.4/px);
+        if(gSmL.x>0.0)strand*=1.0-laN*(1.0-smoothstep(850.0,1550.0,zp));
+        strand*=mix(smoothstep(4.0,14.0,T)*smoothstep(0.50,0.70,vnoise3(matDir(sdir)*310.0+27.0)), 1.0, aridL);      // ice left few beaches, and rain country has them here and there: an even pale rim made every lake a drop of ink (3.54)
         float reeds=(1.0-smoothstep(0.8,3.0+4.0*fr,offK))*(1.0-shore)*(1.0-aridL)*uVeg*(1.0-landIce);
         float pan=(1.0-smoothstep(1.0,3.0+6.0*fr,offK))*(1.0-shore)*aridL*(1.0-landIce);
         col=mix(col, vec3(0.170,0.225,0.105), reeds*real*0.45*uShore.z);
@@ -7187,20 +7254,27 @@ void main(){
       float zbD=baseElev(uv);
       float nowD=1.0-clamp((uCoast.y-1.5)/4.5,0.0,1.0);     // today only where the ice truly cut them: Norway, the west Highlands, Patagonia; the survey has the rest
       float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(mix(7.0,4.5,nowD),mix(12.5,9.0,nowD),T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
-      if(nowD>0.0){ vec2 gb=abs(vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(-4.0,55.2)); fjD*=1.0-nowD*(1.0-smoothstep(6.3,7.3,gb.x))*(1.0-smoothstep(5.3,6.0,gb.y)); }     // the firths of Britain and Ireland are on the survey
+      if(nowD>0.0){ vec2 gb=abs(vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(-4.0,55.2)); fjD*=1.0-nowD*(1.0-smoothstep(6.3,7.3,gb.x))*(1.0-smoothstep(5.3,6.0,gb.y)); gb=abs(vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(157.5,55.5)); fjD*=1.0-nowD*(1.0-smoothstep(6.5,7.5,gb.x))*(1.0-smoothstep(5.6,6.4,gb.y)); }     // the firths of Britain and Ireland are on the survey, and Kamchatka has plains by the sea and no fjords (3.54)
       float riD=(1.0-nowD)*uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
-      vec3 sideD;
-      float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
-      float inD=(1.0-FD)*DROWN_KM;
-      float pxD=max(gPxKm,0.02);
-      float farD=(1.0-smoothstep(4.0,7.0,gPxKm))*(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
-      float covD=clamp(sD/pxD+0.5,0.0,1.0)*min(1.0,2.6*gDrW/pxD)*farD;     // a pixel is as wet as the water in it
+      /* THE WATER STANDS IN THE CARVED VALLEYS (3.54). Up to 3.53 it was drawn as courses of its own, smooth hooks that crossed
+         ridges and ended in nothing. The ground has been cut by running water close in, and each place knows its nearest river, how
+         much water that carries and its own height: a valley is flooded up to a level, as the sea flooded what the ice had deepened,
+         so the shore is a contour of that ground, with its side arms, and always runs down to the sea. */
+      float sD=-99.0, inD=(1.0-FD)*DROWN_KM, pxD=max(gPxKm,0.02); fjD=clamp(fjD,0.0,1.0); riD=clamp(riD,0.0,1.0);
+      if(gCv>0.5){
+        vec3 mD=matDir(sdir); float rvD=smoothstep(0.20,0.78,vnoise3(mD*105.0+vec3(8.8,1.1,6.6))), qD=gCv1.g*6.5;
+        /* beds fall towards the sea, so an arm reaches it wherever the level does not: it may change only over hundreds of km */
+        float rlD=smoothstep(0.25,0.75,vnoise3(mD*19.0+vec3(2.7,5.3,0.4)));
+        float lvF=fjD*mix(240.0,560.0,rlD)*smoothstep(0.03,0.50,FD)*smoothstep(3.05,3.60,qD), lvR=riD*mix(4.0,26.0,rvD)*smoothstep(0.35,0.95,FD)*smoothstep(4.0,5.0,qD);
+        float wdD=max(fjD*mix(1.8,3.6,rvD)*smoothstep(3.05,3.60,qD),riD*1.1*smoothstep(0.35,0.95,FD)*smoothstep(4.0,5.4,qD))-gCv1.r*16.0, slD=1000.0*max(gCv2.b*gCv2.b,0.03);
+        sD=min((max(lvF,lvR)-(z-wl))/slD,wdD);
+        /* side arms: the lesser streams of a glaciated shore, as far up as their beds lie low */
+        float lvS=fjD*smoothstep(0.06,0.45,FD)*mix(130.0,360.0,rlD);
+        if(lvS>1.0)sD=max(sD,min((lvS-(z-wl))/slD,((1.0-gCvS)*8.0-4.0)-1.5*(1.0-smoothstep(0.0,0.4,fjD))));
+      }
+      float farD=(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
+      float covD=clamp(sD/pxD+0.5,0.0,1.0)*farD;
       float fjS=smoothstep(0.10,0.45,fjD);
-      /* THE WALLS. A fjord's sides stand a kilometre over two: the one facing
-         the sun is lit and the other is in shade, over the first few km. */
-      float wall=exp(-max(-sD,0.0)/2.2)*step(-9.0,sD)*farD*mix(0.25,1.0,fjS);
-      float ls=dot(vec2(-dot(sideD,Eax),dot(sideD,Nax)),Lh)*1.28;   // Lh is ~0.78 long
-      col*=1.0+wall*(ls>0.0 ? 0.22 : 0.42)*ls;
       if(covD>0.002){
         /* The sea's own hue for the age, as the lakes take it: a fjord is
            hundreds of metres deep to its walls, so it is the deep tone with a
@@ -7217,7 +7291,7 @@ void main(){
         wD=mix(wD, vec3(0.700,0.760,0.800), clamp(frD,0.0,0.85));
         col=mix(col, wD, covD);
       }
-      if(uDrown.w>0.5) col=uDrown.w<1.5 ? gDrDbg : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
+      if(uDrown.w>0.5) col=uDrown.w<1.5 ? vec3(clamp(FD,0.0,1.0),clamp(inD/90.0,0.0,1.0),0.0) : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
     }
   }
 

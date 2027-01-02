@@ -16,6 +16,7 @@ varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
 /*@icefront*/
 /*@iceshare*/
+/*@seablue*/
 const float PI=3.14159265359, Z_RANGE=8000.0;
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*Z_RANGE; }
 bool mollweideInv(vec2 p, out vec2 lonlat){
@@ -82,6 +83,7 @@ void main(){
   if(uFull.y>0.004) cB=sheetTap(sheetB,ub,mag,uSheetPx);
   if(uFull.x<0.996){ vec4 s=sheetTap(miniA,ua,1.0,vec2(1024.0,512.0)); cA=mix(s,cA,uFull.x); }
   if(uFull.y<0.996){ vec4 s=sheetTap(miniB,ub,1.0,vec2(1024.0,512.0)); cB=mix(s,cB,uFull.y); }
+  cA=seaBlue(cA); cB=seaBlue(cB);
   /* THE COASTLINE STAYS SHARP. Where the two sheets disagree about a pixel
      (land in one keyframe, sea in the other) a plain blend would dissolve the
      shoreline across the whole interval. The interpolated height says which
@@ -96,7 +98,7 @@ void main(){
      Atlantic): at sea a picture that holds more land hereabouts than the other leaves the place to the other one. (On
      land the same would bare strips of beach.) Near its own age it is the one that is right, so this waits an eighth of the way (3.53). */
   bool tone=uTileOn>0.5||uWinDraw>0.5; vec4 loA=vec4(0.0), loB=vec4(0.0);
-  if(tone||(gm>0.002&&gm<0.998)){ loA=textureLod(sheetA,ua,3.0); loB=textureLod(sheetB,ub,3.0); }
+  if(tone||(gm>0.002&&gm<0.998)){ loA=seaBlue(textureLod(sheetA,ua,3.0)); loB=seaBlue(textureLod(sheetB,ub,3.0)); }
   float rA=1.0, rB=1.0;
   if(uGone>0.5&&land<0.5&&mA*mB>0.5){ float d=(loA.a-loB.a)*smoothstep(0.9,0.996,min(uFull.x,uFull.y)); rA=1.0-smoothstep(0.005,0.10,d)*smoothstep(0.02,0.20,gm); rB=1.0-smoothstep(0.005,0.10,-d)*smoothstep(0.02,0.20,1.0-gm); }
   float wA=(1.0-gm)*mA*rA, wB=gm*mB*rB, ws=wA+wB;
@@ -106,8 +108,8 @@ void main(){
      years. Their broad tones still blend; the grain on them passes from one to the other place by place, at a time
      of each place's own, and is sharp before and after. */
   if(tone){                                    // the broad tone of the moment
-    if(uFull.x<0.996){ vec4 s=texture2D(miniA,ua); loA=mix(s,loA,uFull.x); }
-    if(uFull.y<0.996){ vec4 s=texture2D(miniB,ub); loB=mix(s,loB,uFull.y); }
+    if(uFull.x<0.996){ vec4 s=seaBlue(texture2D(miniA,ua)); loA=mix(s,loA,uFull.x); }
+    if(uFull.y<0.996){ vec4 s=seaBlue(texture2D(miniB,ub)); loB=mix(s,loB,uFull.y); }
     if(uWinDraw>0.5){ gl_FragColor=mix(loA,loB,gm); return; }       // and how much of it is land
   }
   vec3 lA=loA.rgb, lB=loB.rgb, lowNow=mix(lA,lB,gm);
