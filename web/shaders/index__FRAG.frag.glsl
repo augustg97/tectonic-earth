@@ -1734,6 +1734,71 @@ float drownF(vec3 p){
   vec2 q=uvFromDir(p);
   return (1.0-mix(texture2D(waterA,wA(q)).a, texture2D(waterB,wB(q)).a, mixf))*(255.0/195.0)*DROWN_MAX;
 }
+/* Km from a stripe octave's nearest valley axis, for stripes L km apart. */
+float axisKm(vec3 e, float L){ return (3.14159265-acos(clamp(e.x,-1.0,1.0)))*0.15915494*L/max(e.z,0.06); }
+/* Km INSIDE the water (negative: km to it). fj is how glacial this coast is, 0
+   a coast of rias to 1 a coast of fjords. side: the world direction in which
+   the ground rises away from the nearest water, for the walls. */
+vec3 gDrDbg=vec3(0.0);
+float gDrW=0.0;     // the half width of the water nearest
+float drownedKm(vec3 sd3, float F, float fj, float ria, out vec3 side){
+  side=vec3(0.0); gDrW=0.0;
+  /* Up-valley is down the guide's gradient: square to the smoothed coast. */
+  vec3 e0=normalize(cross(vec3(0.0,1.0,0.0),sd3)+vec3(1e-6,0.0,0.0)), n0=cross(sd3,e0);
+  float h=17.0/6371.0;
+  vec3 up=e0*(drownF(normalize(sd3-e0*h))-drownF(normalize(sd3+e0*h)))
+         +n0*(drownF(normalize(sd3-n0*h))-drownF(normalize(sd3+n0*h)));
+  float ul=length(up);
+  if(ul<1e-4) return -99.0;
+  up/=ul;
+  vec3 m=matDir(sd3), G=matRot(up);
+  /* The course bends: fjords along old faults (long, few bends), rias as
+     rivers do. */
+  vec3 qa=m*170.0, qb=m*430.0+vec3(7.1,3.3,9.7);
+  vec3 wv=(vec3(vnoise3(qa),vnoise3(qa+vec3(17.7,3.1,8.3)),vnoise3(qa+vec3(5.9,29.1,13.3)))-0.5)*mix(17.0,12.0,fj)
+         +(vec3(vnoise3(qb),vnoise3(qb+vec3(11.7,23.1,2.3)),vnoise3(qb+vec3(25.9,9.1,14.3)))-0.5)*mix(9.0,5.0,fj);
+  vec3 mw=normalize(m+wv*(1.0/6371.0));
+  vec3 aw=pow(abs(mw),vec3(12.0)); aw/=(aw.x+aw.y+aw.z);
+  vec3 t=normalize(G-mw*dot(G,mw)), n=cross(mw,t);
+  const float L1=44.0;
+  vec3 e1=eroOct(mw*(6371.0/L1)+vec3(2.7,9.1,4.4), n, aw, 0.8, 1.0);
+  float a1=axisKm(e1,L1), s1=e1.y>=0.0 ? 1.0 : -1.0;
+  /* Each stretch of coast has its own reach: some valleys are flooded to
+     their heads, some hardly at all. hd is the km left to this one's head. */
+  float rv=smoothstep(0.20,0.78,vnoise3(mw*105.0+vec3(8.8,1.1,6.6)));
+  float hd=(F-mix(mix(0.90,0.90-0.34*ria,rv), mix(0.72,0.10,rv), fj))*DROWN_KM;
+  float open1=smoothstep(0.0,mix(26.0,9.0,fj),hd);
+  /* Half-widths, km. A fjord keeps its width nearly to the head (a trough cut
+     by ice); a ria narrows all the way (a valley cut by a river). Close in,
+     their true widths (3.35): a ria a kilometre or two across at the mouth, a
+     fjord three to five. They had stood at two to three times that, so that a
+     coast seen from afar still showed them. */
+  float w1=mix(0.85*ria*open1, (0.65+1.05*rv)*open1*mix(0.70,1.0,smoothstep(8.0,45.0,hd)), fj);     // to scale from any height (3.36)
+  gDrW=w1;
+  float s=hd>0.0 ? w1-a1 : -99.0;
+  vec3 sN=s1*n;
+  /* Arms: up-valley and away from the trunk, both sides. */
+  float armR=mix(10.0,17.0,fj)*smoothstep(3.0,26.0,hd);
+  if(armR>1.0 && a1<armR+2.0){
+    const float L2=21.0;
+    vec3 t2=normalize(t*0.75-n*s1*0.66); vec3 n2=normalize(cross(mw,t2));
+    vec3 e2=eroOct(mw*(6371.0/L2)+vec3(12.3,1.9,7.7), n2, aw, 0.8, 1.0);
+    float a2=axisKm(e2,L2), k2=clamp(1.0-a1/armR,0.0,1.0);
+    float w2=mix(0.35*open1*ria,0.80,fj)*sqrt(k2)*smoothstep(0.34,0.62,vnoise3(mw*230.0+vec3(3.1,6.2,1.7)));
+    if(w2>0.05 && w2-a2>s){ s=w2-a2; gDrW=w2; sN=(e2.y>=0.0?1.0:-1.0)*n2; }
+  }
+  /* Sounds along a glaciated shore, where F is near its value at the coast. */
+  if(fj>0.02 && F>0.62){
+    const float L3=17.0;
+    vec3 e3=eroOct(mw*(6371.0/L3)+vec3(5.5,14.1,3.9), t, aw, 0.8, 1.0);
+    float a3=axisKm(e3,L3);
+    float w3=0.95*fj*smoothstep(0.62,0.80,F)*smoothstep(0.40,0.62,vnoise3(mw*140.0+vec3(1.2,17.6,4.9)))*(1.0-smoothstep(12.0,20.0,a1));
+    if(w3>0.05 && w3-a3>s){ s=w3-a3; gDrW=w3; sN=(e3.y>=0.0?1.0:-1.0)*t; }
+  }
+  gDrDbg=vec3(clamp(F,0.0,1.0),clamp(hd/60.0,0.0,1.0),a1/22.0);
+  side=matDirInv(-sN);
+  return s;
+}
 /* The moisture solve advects along rows of constant latitude, which leaves
    faint row-to-row streaks in the rainfall field — and those streaks were
    showing up as straight horizontal bands of vegetation. Blur across latitude
@@ -2223,9 +2288,9 @@ vec3 oceanColour(float z, vec3 sd, float latd){
      the dark green of river water. An old sea keeps its green. */
   if(uFloor.y>0.0){
     float zr=mix(zc,zsb,gShelfE>=0.0?gShelfE:0.0);
-    vec3 g=mix(vec3(0.172,0.332,0.478), vec3(0.122,0.264,0.428), smoothstep(-150.0,-1500.0,zr));
-    g=mix(g, vec3(0.083,0.204,0.374), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.053,0.148,0.313), smoothstep(-2900.0,-4500.0,zr));
-    g=mix(g, vec3(0.023,0.074,0.212), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.007,0.020,0.060), smoothstep(-6000.0,-8800.0,zr));
+    vec3 g=mix(vec3(0.248,0.298,0.470), vec3(0.196,0.244,0.424), smoothstep(-150.0,-1500.0,zr));
+    g=mix(g, vec3(0.151,0.193,0.375), smoothstep(-1300.0,-3000.0,zr)); g=mix(g, vec3(0.103,0.141,0.321), smoothstep(-2900.0,-4500.0,zr));
+    g=mix(g, vec3(0.045,0.065,0.225), smoothstep(-4400.0,-6200.0,zr)); g=mix(g, vec3(0.010,0.017,0.060), smoothstep(-6000.0,-8800.0,zr));
     g*=mix(vec3(1.0), mix(vec3(0.66,0.80,0.80),vec3(1.0),smoothstep(1.0,14.0,gSeaT)), smoothstep(-700.0,-150.0,zr));       // a cold shelf is greyer and darker: Hudson Bay is no lavender lagoon
     if(sE>0.01 && uEpoch.z>0.001){          // an old shelf is one smooth depth: give it deeps, banks and channels to be seen through the water (3.45)
       vec3 ms=matDir(sd), md=drawn(ms); float ps=0.50*seamFbm(ms,13.0,41.0)+0.32*fbm3(md*47.0+9.0)+0.18*fbm3(md*170.0+3.0)+0.10*exp(min(zsb,0.0)/35.0)-0.10*smoothstep(-60.0,-170.0,zsb);
@@ -7124,20 +7189,18 @@ void main(){
       float fjD=uDrown.x*uDrown.z*(1.0-smoothstep(mix(7.0,4.5,nowD),mix(12.5,9.0,nowD),T0sl))*(1.0-smoothstep(1700.0,2600.0,zbD))*smoothstep(0.10,0.26,Rf);
       if(nowD>0.0){ vec2 gb=abs(vec2(uv.x*360.0-180.0,uv.y*180.0-90.0)-vec2(-4.0,55.2)); fjD*=1.0-nowD*(1.0-smoothstep(6.3,7.3,gb.x))*(1.0-smoothstep(5.3,6.0,gb.y)); }     // the firths of Britain and Ireland are on the survey
       float riD=(1.0-nowD)*uDrown.y*mix(0.50,1.0,uDrown.z)*mix(0.08,1.0,smoothstep(0.08,0.26,Rf));   // a desert's wadis hold no water between floods (3.29)
-      /* THE WATER STANDS IN THE CARVED VALLEYS (3.54). Up to 3.53 it was drawn as courses of its own, smooth hooks that crossed
-         ridges and ended in nothing. The ground has been cut by running water close in, and each place knows its nearest river, how
-         much water that carries and its own height: a valley is flooded up to a level, as the sea flooded what the ice had deepened,
-         so the shore is a contour of that ground, with its side arms, and always runs down to the sea. */
-      float sD=-99.0, inD=(1.0-FD)*DROWN_KM, pxD=max(gPxKm,0.02); fjD=clamp(fjD,0.0,1.0); riD=clamp(riD,0.0,1.0);
-      if(gCv>0.5){
-        vec3 mD=matDir(sdir); float rvD=smoothstep(0.20,0.78,vnoise3(mD*105.0+vec3(8.8,1.1,6.6))), qD=gCv1.g*6.5;
-        float lvF=fjD*mix(70.0,330.0,rvD)*smoothstep(0.04,0.60,FD)*smoothstep(3.3,4.5,qD), lvR=riD*mix(4.0,26.0,rvD)*smoothstep(0.35,0.95,FD)*smoothstep(4.0,5.0,qD);
-        float wdD=max(fjD*mix(1.6,3.2,rvD),riD*1.1*smoothstep(0.35,0.95,FD)*smoothstep(4.0,5.4,qD))-gCv1.r*16.0;
-        sD=min((max(lvF,lvR)-(z-wl))/(1000.0*max(gCv2.b*gCv2.b,0.03)),wdD);
-      }
-      float farD=(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
-      float covD=clamp(sD/pxD+0.5,0.0,1.0)*farD;
+      vec3 sideD;
+      float sD=drownedKm(sdir, FD, clamp(fjD,0.0,1.0), clamp(riD,0.0,1.0), sideD);
+      float inD=(1.0-FD)*DROWN_KM;
+      float pxD=max(gPxKm,0.02);
+      float farD=(1.0-smoothstep(4.0,7.0,gPxKm))*(1.0-smoothstep(0.35,0.85,landIce));   // under an ice sheet the trough is full of ice
+      float covD=clamp(sD/pxD+0.5,0.0,1.0)*min(1.0,2.6*gDrW/pxD)*farD;     // a pixel is as wet as the water in it
       float fjS=smoothstep(0.10,0.45,fjD);
+      /* THE WALLS. A fjord's sides stand a kilometre over two: the one facing
+         the sun is lit and the other is in shade, over the first few km. */
+      float wall=exp(-max(-sD,0.0)/2.2)*step(-9.0,sD)*farD*mix(0.25,1.0,fjS);
+      float ls=dot(vec2(-dot(sideD,Eax),dot(sideD,Nax)),Lh)*1.28;   // Lh is ~0.78 long
+      col*=1.0+wall*(ls>0.0 ? 0.22 : 0.42)*ls;
       if(covD>0.002){
         /* The sea's own hue for the age, as the lakes take it: a fjord is
            hundreds of metres deep to its walls, so it is the deep tone with a
@@ -7154,7 +7217,7 @@ void main(){
         wD=mix(wD, vec3(0.700,0.760,0.800), clamp(frD,0.0,0.85));
         col=mix(col, wD, covD);
       }
-      if(uDrown.w>0.5) col=uDrown.w<1.5 ? vec3(clamp(FD,0.0,1.0),clamp(inD/90.0,0.0,1.0),0.0) : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
+      if(uDrown.w>0.5) col=uDrown.w<1.5 ? gDrDbg : uDrown.w<2.5 ? vec3(fjD,riD,covD) : vec3(sD>0.0?1.0:0.0, clamp(-sD/20.0,0.0,1.0), 0.0);
     }
   }
 
