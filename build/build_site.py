@@ -31,10 +31,6 @@ SHEET_BASE = _arg("--sheet-base")
 # The pictures of 8192 (3.51) never sit in this repository: their manifest does, and the page fetches them from the map repository.
 SHEET_BIG_BASE = _arg("--sheet-big-base") or "https://augustg97.github.io/tectonic-earth-maps/sheets8192/"
 
-# Since 3.55 the smaller sets live there too, each in its folder: every bake put 350 MB into this repository's history, which stood at 9 GB.
-# --sheets-here ships them with the site again.
-SHEET_ROOT = "" if "--sheets-here" in sys.argv else (_arg("--sheet-root") or "https://augustg97.github.io/tectonic-earth-maps/")
-
 # THE VALIDATORS RUN BEFORE THE DEPLOY, not after it. Every one of them is
 # read-only and the whole set takes a few seconds; the alternative is finding out
 # from the live site that a card lost its hedge or a label window slipped, which
@@ -315,10 +311,6 @@ for _sub in ("sheets", "sheets2048", "sheets1024"):
                 os.makedirs(sdst, exist_ok=True)
                 shutil.copy2(os.path.join(ssrc, "manifest.json"), os.path.join(sdst, "manifest.json"))
                 print(f"{_sub}: manifest only; the files are served from {SHEET_BASE}")
-        elif SHEET_ROOT:
-            os.makedirs(sdst, exist_ok=True)
-            shutil.copy2(os.path.join(ssrc, "manifest.json"), os.path.join(sdst, "manifest.json"))
-            print(f"{_sub}: manifest only; the files are served from {SHEET_ROOT}{_sub}/")
         else:
             shutil.copytree(ssrc, sdst)
             print(f"{_sub}: {len(os.listdir(sdst)) - 1} world sheets, {_w} wide")
@@ -330,9 +322,9 @@ if os.path.exists(_big):
     print("sheets8192: manifest only; the files are served from " + SHEET_BIG_BASE)
 else:
     SHEET_BIG_BASE = ""
-if FIELD_BASE or SHEET_BASE or SHEET_BIG_BASE or SHEET_ROOT:
-    stamp = ("<script>window.FIELD_BASE=%s;window.SHEET_BASE=%s;window.SHEET_BIG_BASE=%s;window.SHEET_ROOT=%s;</script>"
-             % (json.dumps(FIELD_BASE), json.dumps(SHEET_BASE), json.dumps(SHEET_BIG_BASE), json.dumps(SHEET_ROOT)))
+if FIELD_BASE or SHEET_BASE or SHEET_BIG_BASE:
+    stamp = ("<script>window.FIELD_BASE=%s;window.SHEET_BASE=%s;window.SHEET_BIG_BASE=%s;</script>"
+             % (json.dumps(FIELD_BASE), json.dumps(SHEET_BASE), json.dumps(SHEET_BIG_BASE)))
     for page in ("index.html", "ambient.html"):
         p = os.path.join(SITE, page)
         html = open(p).read()

@@ -419,7 +419,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0556';
+const DATA_V='20270102-0335';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -438,9 +438,7 @@ const IMAGERY_V='20270101-345';
 const _base=(q,w)=>{const v=new URLSearchParams(location.search).get(q);const b=v!=null?v:(window[w]||'');return b&&!b.endsWith('/')?b+'/':b;};
 const FIELD_BASE=_base('fieldbase','FIELD_BASE'), SHEET_BASE=_base('sheetbase','SHEET_BASE'), SHEET_BIG_BASE=_base('sheetbigbase','SHEET_BIG_BASE');
 const SLOT_URL=_base('slotbase','SLOT_BASE')+'slots.bin';
-/* Since 3.55 the folders of every set (sheets/, sheets2048/, sheets1024/) sit in the map repository too, under SHEET_ROOT; the page keeps their manifests. */
-const SHEET_ROOT=_base('sheetroot','SHEET_ROOT');
-const MINI_BASE=_base('minibase','MINI_BASE')||SHEET_ROOT+'sheets1024/';
+const MINI_BASE=_base('minibase','MINI_BASE')||'sheets1024/';
 async function loadAll(){
   const files=['timeline','boundaries','plates','hotspots','labels','plates_time','eras','life','art','photos','platerot','platetrack'];
   if(window.INLINE_JSON){files.forEach(f=>DATA[f]=window.INLINE_JSON[f]);}
@@ -3630,7 +3628,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270102-355';
+const SHEET_V='20270101-351';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 /* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
@@ -3662,7 +3660,7 @@ function _shippedSheet(i){
      site that ships its sheets never bakes one. */
   if((_sheetRetryAt.get(i)||0)>performance.now())return true;
   _shippedPending.add(i); const t0=performance.now(); let turn=false;
-  LOADER.get(((big?SHEET_BIG_BASE:SHEET_BASE)||SHEET_ROOT+dir)+file+'?v='+SHEET_V,25,i)
+  LOADER.get(((big?SHEET_BIG_BASE:SHEET_BASE)||dir)+file+'?v='+SHEET_V,25,i)
     .then(async b=>{ if(big){ const dt=performance.now()-t0+350; _bigMs=_bigMs?_bigMs*0.6+dt*0.4:dt; await _bigTurn(i); turn=true; } return b; })
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none'}))
     .then(bm=>{
