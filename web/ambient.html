@@ -434,7 +434,7 @@ function loop(now){
      a.x=Math.max(0.45,(1+0.012*(L('gmst')-14.4)+0.35*old)*(1-0.30*sn)); a.w=0.6*old*(1-sn);}
     if(CLOUDS){
       // the image is asked for once the globe shows, so it never delays the first picture
-      if(!cloudAsked){cloudAsked=true;want('c','imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V,true,true);}
+      if(!cloudAsked){cloudAsked=true;want('c','imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V+'-357',true,true);}
       const ct=tex('c');
       if(ct){cmat.uniforms.uCloudDetail.value=ct;fade=Math.min(1,fade+dt/1.4);}
       if(WEATHER)wt+=Math.min(0.1,dt);

@@ -1044,7 +1044,7 @@ function loadCloudImage(){
   if(performance.now()<_cloudRetryAt)return;
   _cloudPending=true;
   const maxW=Math.min(renderer.capabilities.maxTextureSize,MACHINE.mem<8?2048:4096);
-  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V,1,null)
+  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V+'-357',1,null)
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none',
       resizeWidth:maxW,resizeQuality:'high'}))      // width only: the 2:1 aspect is kept
     .then(bm=>{

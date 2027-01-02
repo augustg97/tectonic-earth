@@ -6978,7 +6978,7 @@ void main(){
      as on land. The lines go on far out to sea, so measure from shore too;
      the coast's own distance ends at 32 km, and so does the silt. */
   float offS=(z<wl && uSchem<0.5) ? max(0.0,(126.0-mix(coastByte(wqa.g),coastByte(wqb.g),mixf))*(32.0/124.0)) : 99.0;
-  if(offS<31.5){
+  if(offS<31.5 || (landRing>0.34 && offS<90.0)){
     /* Wind and current carry it to one side: west under the trades, east
        under the westerlies. Read upwind, so a mouth has no ring round it,
        and along a bent path: the map's cells are 20 km wide. */
@@ -6990,20 +6990,29 @@ void main(){
     if(mixf<1.0){ rn+=(1.0-mixf)*riverSpread(surfA,wA(wP+2.0*upw)); rf+=(1.0-mixf)*riverSpread(surfA,wA(wP+21.0*upw)); }
     if(mixf>0.0){ rn+=mixf*riverSpread(surfB,wB(wP+2.0*upw)); rf+=mixf*riverSpread(surfB,wB(wP+21.0*upw)); }
     vec2 rp=0.5*(rn+rf);
+    /* Water shut in between the islands of a great river's mouth is the river's own, also where no line runs (3.57):
+       the Amazon's lay open-sea blue beside its brown channel. The greatest river within some 70 km answers for it. */
+    float shut=0.0;
+    if(landRing>0.24 && max(rn.y,rf.y)>0.0 || landRing>0.46){
+      vec2 best=vec2(0.0); float all=0.0;
+      for(int i=0;i<8;i++){ float an=0.785*float(i)+0.4, r=i%2==0?34.0:66.0; vec2 q=wP+vec2(cos(an)*r/kmE,sin(an)*r/20015.0), v=mixf<0.5?riverSpread(surfA,wA(q)):riverSpread(surfB,wB(q)); if(v.y>best.y)best=v; all+=0.125*smoothstep(1.2,2.4,v.y); }
+      shut=smoothstep(0.44,0.74,landRing+0.75*max(all-0.2,0.0)+0.30*curl+0.22*(vnoise3(mp*90.0+7.0)-0.5))*smoothstep(1.9,2.7,best.y); rn=mix(rn,max(rn,vec2(15.0,best.y)),shut); rp=mix(rp,max(rp,vec2(20.0,best.y)),shut);
+    }
     if(rp.y>0.0){
       float dryP=1.0-smoothstep(0.10,0.42,Rf/(0.46*clamp((T+12.0)/34.0,0.16,1.35)));
       float bay=smoothstep(0.50,0.74,landRing)*smoothstep(1.3,2.7,rn.y);      // only a great river fills its bay
       float size=min(3.0,rp.y+0.40+bay);
       bay*=1.0-smoothstep(5.0,23.0,offS);
+      bay=max(bay,shut);
       /* A sound holds the river's water right up to either bank. */
       float side=smoothstep(0.0,25.0,rp.x)*smoothstep(0.0,2.2,rp.y);
-      side=mix(side,(1.0-exp(-4.0*rn.y))*smoothstep(3.0,15.0,rn.x),bay);
-      float far=offS*(1.0+0.5*curl)*(1.0-0.70*bay)/(11.0+9.0*size);
-      float load=side*mix(1.0,0.50,dryP)*mix(exp(-2.6*far),exp(-4.2*far*far),bay)*(1.0-smoothstep(19.0,31.0,offS));
+      side=mix(side,(1.0-exp(-4.0*rn.y))*smoothstep(3.0,15.0,rn.x),bay); side=mix(side,0.92,shut);
+      float far=offS*(1.0+0.5*curl)*(1.0-0.70*bay)*(1.0-0.85*shut)/(11.0+9.0*size);
+      float load=side*mix(1.0,0.50,dryP)*mix(exp(-2.6*far),exp(-4.2*far*far),bay)*(1.0-smoothstep(19.0,31.0,offS)*(1.0-shut));
       /* It leaves in lobes and soft streaks, thins out fast and ends blue-green. */
       float lobe=smoothstep(0.24,0.68,0.62*vnoise3(mp*210.0+vec3(5.0,17.0,2.0))+0.38*vnoise3(mp*610.0+vec3(0.0,23.0,9.0)));
       load*=mix(mix(0.25,1.0,lobe),0.62+0.38*lobe,bay);
-      float st=vnoise3(mp*510.0+vec3(31.0,offS*0.55+4.0*curl,7.0))-0.5;
+      float st=vnoise3(mp*510.0+vec3(31.0,offS*0.55*(1.0-shut)+4.0*curl,7.0))-0.5;
       load+=load*(1.0-load)*st*1.10*(1.0-smoothstep(0.5,2.0,gPxKm));
       vec3 wat=riverWater(size,dryP,T)*(1.0+0.06*st);
       vec3 edge=mix(vec3(0.075,0.290,0.300),vec3(0.190,0.335,0.265),load*(1.0-dryP));
