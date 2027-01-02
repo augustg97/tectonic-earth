@@ -1230,6 +1230,16 @@ Shaders (`index__FRAG`, and the blue correction gone from three others), `build_
 - **Tried and left out:** two rules that split a delta into channels (broken or curling branches: it needs connected channels in the map), black water for the Rio Negro (nothing the shader reads tells it from its neighbour), and a change of `carve.js` (it moved the numbers by 0.02).
 - **The sheets** of all four widths are served from the map repository (`window.SHEET_ROOT`, `?sheetroot=`); this one keeps their manifests. A bake put 350 MB into the history here. `build_site.py --sheets-here` ships them along as before. Order of a release with new sheets: bake (`--width 8192 --lean --quality 78`, 13 minutes on the Mac Studio, then `build_minis.py`), push them to a branch there, merge that branch, wait until Pages serves it, then merge here. The names stay the same, so a page of the release before reads the new pictures in the meantime.
 
+### 5.53 Seas that travel, and a picture that stays (3.56, 2027-01-02)
+
+`app.js`, `_motion.glsl` and four shaders of the moving globe. No field, no sheet.
+
+- **Seas travel** (`_shoreOf()`, `index__MVFRAG` passes 7 to 10, `mvOrder`, `shoreMix()`). A plain is all of one height, so between two keyframes it went under in one step: 45,000 km² in one frame near 72 Ma. Once a keyframe the card works out how far every place is from that age's shore (512 x 256, twelve passes). From the two distances comes the moment at which the shore passes a place, packed in whole twos of the way's third number. The largest such place from 75 to 70 Ma is 543 km² now; the sum of the largest jumps per quarter million years over the whole timeline fell from 17.9 to 4.7 million km². The largest left is 120,000 km² in a quarter million years, near 556 Ma. Cards without linear float textures keep the old way.
+- **Ground beside a moved shore** keeps its own colour and grain, so risen land is sharp while time runs.
+- **No black valleys** (`tileL.g`, `index__LFRAG`). A tile's light and shade are added to the world picture; taken from snow and laid on ground without snow they went below zero. They now shrink with the brightness of the ground as it is at that moment, down to 0.80 of the darker of the two.
+- **The picture stays** (`_pyrStays()`, `_stayEnd()`, `A.stay`). Between two keyframes the resting globe is drawn from heights halfway between theirs, which is another picture than the one in motion. The carried ground now stays on top as long as the view stands still and is as fine as the view; the exact ground is made under it and rises once the view has moved and it is whole. `_page()` takes the pages of ground in view last.
+- **Speed** at 5800x3000 on a quiet machine: as 3.55, 2.7 to 2.8 ms a frame.
+
 ## 6. Build and deploy
 
 ```bash
@@ -2481,6 +2491,18 @@ Colours here and slopes there, in one texture read with a linear filter, give no
 ### 7.164 A frame grabbed after the page's own draw lies
 
 The tile pass leaves the shared time mix at 0 when it is done, and the page's own draw sets it again. A canvas grabbed after an extra draw of one's own showed the coast of the wrong keyframe in 4 of 10 frames, and a first count of second coasts was worthless. Grab inside the page's draw.
+
+### 7.165 A speed gain measured while something else runs is not one
+
+3.56 first measured a quarter faster than 3.55. Other work on the Mac had slowed the runs of the old version; on a quiet machine the two were equal. Compare in turns, old, new, old, new, and look at what else runs.
+
+### 7.166 The ground that stays, and the frame before (3.56)
+
+- `A.done` belongs to the frame before: never act on it in the frame in which the view changed.
+- `_refs` also holds ground outside the view, and all of it counts as seen. Only the ground whose id is in `A.stay` may end the stay when it loses a page.
+- The land-flag target is two-channel (RG). With one channel the share of a tile's own colour is lost and risen land turns blue.
+- `uStrict` is close to 0 near a tile's own age, so a rule multiplied by it is half on for the first few Myr.
+- A test of stopping has to play for 10 Myr first: after a short run the old resting ground is still on the screen and shows a change that is not there.
 
 ## 8. Sources
 

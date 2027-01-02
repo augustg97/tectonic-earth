@@ -657,7 +657,7 @@ body.m-left #mLeft,body.m-right #mRight{border-color:var(--accent);color:var(--a
   <div id="title">
     <h1>Tectonic&nbsp;Earth <span id="aboutBtn" title="About &amp; data sources">ⓘ</span> <span id="aboutPageBtn" title="About this project — features, models &amp; sources">About</span> <span id="logBtn" title="What has changed, and when">Update&nbsp;Log</span></h1>
     <div class="sub">Deep-time plate reconstruction · 1000 Ma → +250 Myr</div>
-    <div class="ver">Version 3.55</div>
+    <div class="ver">Version 3.56</div>
   </div>
   <div id="readout">
     <div id="age">0 Ma</div>
@@ -1775,13 +1775,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -1791,10 +1793,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -9215,13 +9219,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -9231,10 +9237,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -9326,7 +9334,7 @@ void main(){
   float alp=ws>1e-4?(cA.a*wA+cB.a*wB)/ws:mix(cA.a,cB.a,gm);
   if(uTileOn>0.5){
     ivec2 px=ivec2(gl_FragCoord.xy); vec4 tc=texelFetch(tile,px,0);
-    if(tc.a>0.0){ col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*tc.a+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+texelFetch(tileL,px,0).r; }
+    if(tc.a>0.0){ vec2 tl=texelFetch(tileL,px,0).rg; col=clamp(col*(1.0-tc.a)+(lowNow-0.5)*(tc.a-tl.g)+tc.rgb,0.0,1.0); alp=alp*(1.0-tc.a)+tl.r; }
   }
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
@@ -9372,13 +9380,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -9388,10 +9398,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -10418,9 +10430,13 @@ MVFRAG:`precision highp float;
    from the present moment (uM below 0: at the keyframe itself), 4 takes it to
    the next older keyframe, 5 to the next younger, along the same paths the
    picture moves on; 6 makes one from the plates' own rotations, for a drag
-   that passes ages whose drift has not come. w is 0 where there is none. */
+   that passes ages whose drift has not come. w is 0 where there is none.
+
+   uPass 7 to 10, once a keyframe: how far every place is from that age's shore, land above 0, in thousands of km. 7 is the
+   share of land in a cell, 8 marks the cells the shore runs through, 9 hands the nearest of them on from cell to cell in
+   ever shorter leaps (uM cells), 10 measures. Pass 2 finds from two of these when the shore goes by (3.56). */
 uniform sampler2D trace; uniform vec4 uTurn[48];
-uniform sampler2D drift, elevA, wP, wC, wN, stepT;
+uniform sampler2D drift, elevA, wP, wC, wN, stepT, shA, shB; uniform float uShore;
 uniform float uPass, uM, uHalf; uniform vec2 uHave;     // the drift before and after this interval is here (0 to 1)
 varying vec2 vUv;
 const float PI=3.14159265359;
@@ -10449,13 +10465,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -10465,10 +10483,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -10510,10 +10530,25 @@ void main(){
       we=go(wC,normalize(best+e))-go(wC,normalize(best-e)), wn=go(wC,normalize(best+n))-go(wC,normalize(best-n));
     float q=1.0/(2.0*0.021*0.021), ja=(1.0+dot(de,e)*q)*(1.0+dot(dn,n)*q)-dot(de,n)*dot(dn,e)*q*q, jw=(1.0+dot(we,e)*q)*(1.0+dot(wn,n)*q)-dot(we,n)*dot(wn,e)*q*q;
     ja=max(ja,0.05); float sa=max(1.0,ja), sb=max(1.0,ja/max(jw,0.05)), wa=(1.0-uM)/(sa*sa), wb=uM/(sb*sb), share=wb/max(wa+wb,1e-6);
-    gl_FragColor=vec4(dot(xa,E)+(uHalf>0.5?0.0:2.0*(1.0+floor(share*200.0+0.5))),dot(xa,N),dot(xb,E),dot(xb,N));
+    /* the shore goes from where it was to where it will be: a place close to the first is passed early, one close to the other late. The far inland counts less and less, or a sea that opens there would wait. */
+    float oz=0.0; if(uShore>0.5&&uHalf<0.5){ float a=abs(texture2D(shA,mvUv(xa)).r), b=abs(texture2D(shB,mvUv(xb)).r); a=a/(1.0+2.5*a)+0.004; b=b/(1.0+2.5*b)+0.004; oz=2.0*floor(a/(a+b)*198.0+1.5); }
+    gl_FragColor=vec4(dot(xa,E)+(uHalf>0.5?0.0:2.0*(1.0+floor(share*200.0+0.5))),dot(xa,N),dot(xb,E)+oz,dot(xb,N));
   } else if(uPass<3.5) gl_FragColor=vec4(uM<0.0?p:normalize(p+go(stepT,p)),1.0);
   else if(uPass<4.5){ vec4 v=mvWay(drift,vUv); gl_FragColor=mvRead(trace,vUv+mvOff(vUv,v.xy)); }
   else if(uPass<5.5) gl_FragColor=mvRead(trace,mvUv(normalize(p+go(wC,p))));
+  else if(uPass>6.5){
+    vec2 c=1.0/vec2(512.0,256.0);
+    if(uPass<7.5){ float s=0.0; for(int i=0;i<16;i++) s+=step(0.0,hAt(vUv+(vec2(mod(float(i),4.0),floor(float(i)*0.25))-1.5)*0.25*c)); gl_FragColor=vec4(s/16.0); }
+    else if(uPass<8.5){
+      float s=texture2D(trace,vUv).r-0.5; vec3 q=vec3(0.0); float n=0.0;
+      for(int i=0;i<4;i++){ vec2 o=i<2?vec2(c.x,0.0):vec2(0.0,c.y); vec2 u=vUv+(mod(float(i),2.0)<0.5?o:-o); float t=texture2D(trace,vec2(u.x,clamp(u.y,0.5*c.y,1.0-0.5*c.y))).r-0.5; if((s>=0.0)!=(t>=0.0)){ float f=abs(s)/max(abs(s)+abs(t),1e-3); q+=mix(p,mvDir(u),f); n+=1.0; } }
+      gl_FragColor=n>0.5?vec4(normalize(q),1.0):vec4(0.0);
+    } else {
+      vec4 near=vec4(0.0); float top=-2.0;
+      for(int y=-1;y<=1;y++) for(int x=-1;x<=1;x++){ vec2 u=vUv+vec2(float(x),float(y))*(uPass<9.5?uM:0.0)*c; if(u.y<0.0||u.y>1.0) continue; vec4 t=texture2D(trace,vec2(fract(u.x),u.y)); if(t.w>0.5){ float e=dot(t.xyz,p); if(e>top){ top=e; near=t; } } }
+      gl_FragColor=uPass<9.5?near:vec4((texture2D(shA,vUv).r>=0.5?1.0:-1.0)*(near.w>0.5?6.371*acos(clamp(top,-1.0,1.0)):9.0));
+    }
+  }
   else { vec4 t=uTurn[int(texture2D(drift,vUv).r*255.0+0.5)]; gl_FragColor=t.w<1.5?vec4(p+2.0*cross(t.xyz,cross(t.xyz,p)+t.w*p),1.0):vec4(p,0.0); }
 }
 `,
@@ -10527,7 +10562,7 @@ uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag, uLoose; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
-varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine;      // the way back, from the mesh's corners (index__TVERT)
+varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine, vOz;      // the way back, from the mesh's corners (index__TVERT)
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
 vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
@@ -10553,13 +10588,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -10569,10 +10606,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -10593,7 +10632,7 @@ void main(){
   if(uMov>0.5){
     w*=uLoose>0.5?vLo:vKp; if(w<0.002) discard;
     vec3 x=normalize(vP), ap; vec2 un, ua, ub; float gm=mixf;
-    if(vFine>0.9999){ un=vUn; ua=un+vOf.xy; ub=un+vOf.zw; gm=vGm; ap=normalize(vAp); q=vQb; ru=vRect.xy+q*vRect.zw; }
+    if(vFine>0.9999){ mvOrder=vOz; un=vUn; ua=un+vOf.xy; ub=un+vOf.zw; gm=vGm; ap=normalize(vAp); q=vQb; ru=vRect.xy+q*vRect.zw; }
     else{
       un=mvUv(x); ua=un; ub=un;
       if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
@@ -10604,12 +10643,21 @@ void main(){
     if(uStrict>0.0){ float ea=decElev(texture2D(elevA,ua).r), eb=decElev(texture2D(elevB,ub).r), h=ea*eb>=0.0?mix(ea,eb,gm):shoreMix(ea,eb,gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
   }
   vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
+  float own=0.0; vec3 was=lo.rgb;             // what is taken off the tile's colour; the globe puts the broad tone of now back
   if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
-    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-smoothstep(0.05,0.16,abs(ln.a-lo.a)));
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); float dA=abs(ln.a-lo.a), sea=0.0;
+    sea=here*smoothstep(0.03,0.10,lo.a-ln.a);
+    w*=(1.0-max(uStrict,sea)*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-(1.0-sea)*smoothstep(0.05,0.16,dA));
+    /* ON LAND THE PIECE KEEPS ITS OWN COLOUR THERE (3.56). It was left out beside a shore that had moved, 50 to 100 km wide, and the coasts
+       of a playing globe went soft. And where snow had gone since, the valleys between white peaks, far darker than the broad tone of their
+       own age, were taken off a tone without snow and came out black. So beside a moved shore the piece is shown as it was drawn; on darker
+       ground its light and shade shrink with the tone; and no place gets much darker than both it and the ground now are. */
+    vec3 to=ln.rgb+(c.rgb-lo.rgb)*clamp((dot(ln.rgb,vec3(0.3,0.6,0.1))+0.02)/(dot(lo.rgb,vec3(0.3,0.6,0.1))+0.02),0.35,1.0);
+    to=max(to,0.80*min(c.rgb,ln.rgb)); own=here*smoothstep(0.03,0.20,lo.a-ln.a); was=mix(lo.rgb,c.rgb-to+ln.rgb,here);
     /* A rim of shallows that lies over deep water now was a second coast, drawn in turquoise 100 km out at sea, and a lake
        that has come or gone since left its shape on the land (3.53): the broad tones of then and now tell. The change itself
        is the measure, so it sets in as the shore moves and not at a given age. */
-    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-here*abs(wat(ln.rgb)-wat(lo.rgb)));
+    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-here*(1.0-sea)*abs(wat(ln.rgb)-wat(lo.rgb)));
   }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
@@ -10618,7 +10666,7 @@ void main(){
   float mag=1.0/max(320.0*max(length(dFdx(vQ)),length(dFdy(vQ))),1e-4);
   k*=1.0-0.72*smoothstep(2.6*uMag,8.0*uMag,mag);
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
-  oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
+  oC=vec4(mix(0.5+c.rgb-was,c.rgb,own),k); oL=vec4(c.a,own,0.0,k);      // own: shown as it was drawn, the globe adds no tone
 }
 `,
 FWFRAG:`precision highp float;
@@ -10653,13 +10701,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -10669,10 +10719,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -10706,7 +10758,7 @@ varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vK
    and four turns of a sphere, in every layer of ground: on a large screen the dearest step of a frame in playback. Those maps have a point every
    20 to 40 km and the mesh of a tile one every 6, so between its corners the way back is straight. Only where two crusts meet (mvOne), near a
    pole or on a very coarse tile does a pixel still find it alone (vFine below 1). */
-varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine;
+varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine, vOz;
 /* THE CRUST UNDER A POINT OF THE MOVING GLOBE (3.40), as index__MVFRAG found it. A direction in the sheets' own frame,
    its east and north, and back to the map. */
 vec3 mvDir(vec2 q){ float lo=q.x*6.28318530718, la=(q.y-0.5)*3.14159265359, c=cos(la); return vec3(-c*cos(lo),sin(la),c*sin(lo)); }
@@ -10732,13 +10784,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -10748,10 +10802,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -10778,7 +10834,7 @@ vec2 keptAt(sampler2D tr, vec3 x){
 }
 void main(){
   vec2 q=vec2(aRect.x+uv.x*aRect.z,clamp(aRect.y+uv.y*aRect.w,0.0,1.0));
-  vec2 mid=q; vQb=uv; vUn=q; vOf=vec4(0.0); vAp=vec3(0.0); vGm=mixf; vFine=0.0;
+  vec2 mid=q; vQb=uv; vUn=q; vOf=vec4(0.0); vAp=vec3(0.0); vGm=mixf; vFine=0.0; vOz=0.0;
   if(uMov>0.5){                                   // the whole tile is round the back
     vec4 m=texture2D(fwd,vec2(fract(aRect.x+0.5*aRect.z),clamp(aRect.y+0.5*aRect.w,0.0,1.0))); if(m.w>0.5&&dot(m.xyz,uCamP)<0.6){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
     if(m.w>0.5){                                  // or out of the picture, by more than twice its own size
@@ -10792,7 +10848,7 @@ void main(){
     vec2 cell=max(vec2(textureSize(trc,0)),uWarp>0.5?vec2(textureSize(dispA,0)):vec2(1.0))*aRect.zw/16.0; vec2 un=mvUv(vP);
     if(max(cell.x,cell.y)<0.45&&max(abs(un.y-0.5),abs(q.y-0.5))<0.45){
       mvOne=1.0; un.x-=floor(un.x-mid.x+0.5); vUn=un;
-      if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) vGm=mix(vGm,mvShare,uPair); vOf=vec4(mvOff(un,mv.xy),mvOff(un,mv.zw)); }
+      if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; vOz=mvOrder; if(mvShare>=0.0) vGm=mix(vGm,mvShare,uPair); vOf=vec4(mvOff(un,mv.xy),mvOff(un,mv.zw)); }
       vec4 at=mvRead(trc,un+vOf.xy); vAp=normalize(at.xyz+vec3(0.0,1e-9,0.0)); vec2 ru=mvUv(vAp); float du=ru.x-aRect.x-0.5*aRect.z; du-=floor(du+0.5);
       vQb=vec2(du/aRect.z+0.5,(ru.y-aRect.y)/aRect.w); vFine=mvOne*step(0.999,at.w)*step(max(abs(vQb.x-0.5),abs(vQb.y-0.5)),4.0);
     }
@@ -11095,13 +11151,15 @@ vec4 mvRead(sampler2D t, vec2 q){
    the younger picture has only its two shores, drawn out over the gap, and the older one has the sea floor; where a plate
    goes under it is the other way about. Each point takes the picture that knows the place. */
 float mvShare=-1.0;
+/* When the shore passes a place between the two ages, 0 to 1 (0: not known): packed in whole twos of z (3.56, index__MVFRAG). */
+float mvOrder=0.0;
 vec4 mvWay(sampler2D t, vec2 q){
   vec2 n=vec2(textureSize(t,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
-  vec4 v[4]; vec4 k, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
-  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5); c.x-=2.0*m; v[j]=c; k[j]=m; same[j]=step(length(c-v[0]),0.012); }
+  vec4 v[4]; vec4 k, kz, w=vec4((1.0-f.x)*(1.0-f.y),f.x*(1.0-f.y),(1.0-f.x)*f.y,f.x*f.y), same, g, o; vec4 r=vec4(0.0);
+  for(int j=0;j<4;j++){ vec4 c=texture2D(t,(i+vec2(mod(float(j),2.0),floor(float(j)*0.5)))/n); float m=floor(c.x*0.5+0.5), mz=floor(c.z*0.5+0.5); c.x-=2.0*m; c.z-=2.0*mz; v[j]=c; k[j]=m; kz[j]=mz; same[j]=step(length(c-v[0]),0.012); }
   g=w*same; o=w-g; if(g.x+g.y+g.z+g.w<0.5) g=o; g/=max(g.x+g.y+g.z+g.w,1e-5);
   vec4 z=step(0.5,k); mvOne*=same.y*same.z*same.w*(1.0-abs(z.x+z.y+z.z+z.w-4.0*z.x)*0.25);
-  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0;
+  mvShare=k.x<0.5?-1.0:(dot(k,g)-1.0)/200.0; mvOrder=dot(kz,g)/200.0;
   for(int j=0;j<4;j++) r+=v[j]*g[j]; return r;
 }
 /* From the way (sines east and north) to an offset on the map, taken the short way round. */
@@ -11111,10 +11169,12 @@ vec2 mvOff(vec2 q, vec2 v){
 }
 /* The height at the moment, where one age has land and the other sea. Mixed evenly, 300 m of plain over 40 m of sea stays
    dry until the last eighth of the interval, and then a whole inland sea stood there at once. The shore is crossed in the
-   order of the heights' small powers, so a sea comes in over most of the interval, low ground first. */
+   order of the heights' small powers, so a sea comes in over most of the interval, low ground first.
+   A wide plain is all of one height, though, and went under in one step: 300,000 km2 at 546 Ma. So the sea now also
+   travels, from the shore of the one age to that of the other (mvOrder, 3.56). */
 float shoreMix(float a, float b, float m){
   if(a*b>=0.0) return mix(a,b,m);
-  float c=a/(a-b), s=pow(abs(a),0.35), k=clamp(s/(s+pow(abs(b),0.35)),0.02,0.98);
+  float c=a/(a-b), s=pow(abs(a),0.35), t=pow(abs(b),0.35); if(mvOrder>0.002){ s=clamp(s/t,0.4,2.5)*mvOrder; t=1.0-mvOrder; } float k=clamp(s/(s+t),0.02,0.98);
   return mix(a,b,m<k?m*c/k:c+(m-k)*(1.0-c)/(1.0-k));
 }
 
@@ -12590,7 +12650,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0717';
+const DATA_V='20270102-0831';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -13470,7 +13530,7 @@ function initGL(){
   let _gone=0; cv.addEventListener('webglcontextlost',()=>{ clearTimeout(_gone); _gone=setTimeout(()=>cardGone('The graphics card was taken away and did not come back. Reload the page; if that fails, quit the browser and open it again.'),6000); });
   cv.addEventListener('webglcontextrestored',()=>{ clearTimeout(_gone); if(_goneShown)$('#load').classList.add('done'); });
   // a lost context takes the cache with it; it is rebuilt on demand
-  cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
+  cv.addEventListener('webglcontextlost',()=>{pyrLost(); _mv.W.clear(); _sh.W.clear(); _sh.a=null; _mv.key=''; if(_sky)_sky.key=''; if(_ground){_ground.rt.dispose();_ground=null;}
     _sheetInDrop(); for(const [i,s] of [...SHEETS])if(!s.rt)_sheetDrop(i);   // a strip-filled texture has no bitmap to re-upload from
     /* nor have these: uploaded once and let go. Left in place they came back as nothing, which reads as the steepest slope there is (3.42). */
     _floorTex=null; _fine=null; if(_grMat){_grMat.dispose();_grMat=null;} for(const m of MINIS.values())if(m.tex){m.tex.dispose();m.tex=null;}
@@ -13482,7 +13542,7 @@ function initGL(){
     for(const m of M)if(m)for(const k in m.uniforms){const v=m.uniforms[k].value; if(v&&v.isTexture&&v.image&&v.image.width===0)m.uniforms[k].value=null;}
     for(const k in _bound)_bound[k]=-1; _lastBoundE=-1; };
   cv.addEventListener('webglcontextlost',stacksLost);
-  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); _sheetInDrop(); for(const i of [...SHEETS.keys()])_sheetDrop(i); _bakeJob=null; if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
+  cv.addEventListener('webglcontextrestored',()=>{ stacksLost(); _mv.W.clear(); _sh.W.clear(); _sh.a=null; _mv.key=''; _sheetInDrop(); for(const i of [...SHEETS.keys()])_sheetDrop(i); _bakeJob=null; if(_pyr.noRoom)_pyr.failed=_pyr.noRoom=false; if(floorLoad.on){floorLoad.on=false; floorLoad();} });
   // stars
   const sg=new THREE.BufferGeometry();const N=1800;const pos=new Float32Array(N*3);
   for(let i=0;i<N;i++){const r=40+Math.random()*30;const th=Math.random()*6.283;const ph=Math.acos(2*Math.random()-1);
@@ -16384,9 +16444,10 @@ function _stackInit(){
 function _page(){ if(!_stack)return 0; if(!_stack.free.length)_pageFree(32); return _stack.free.pop()||0; }
 function _pageFree(n){
   const c=[], seen=_pyr.drawnAt||0, st=_pyr.stamp;
-  _refs.forEach((r,i)=>{ for(const t of r.tiles.values())c.push([(t.seen>=seen?1e9+i*10:i)+(PYR_TOP-t.L)*0.1+(t.seen>=seen?0:(PYR_TOP-t.L)*10),t,r]); });
+  const A=_pyr.ref, C=_pyr.view&&_pyr.view.C, top=A&&A.stay&&C?_refs.find(r=>r.id===A.stay):null, near=t=>{const q=_latOf(t);return q.x*C.x+q.y*C.y+q.z*C.z;};      // of the ground that stays, the farthest from the view goes first (3.56)
+  _refs.forEach((r,i)=>{ for(const t of r.tiles.values())c.push([(r===top?2e9+near(t)*100:t.seen>=seen?1e9+i*10:i)+(PYR_TOP-t.L)*0.1+(t.seen>=seen?0:(PYR_TOP-t.L)*10),t,r]); });
   for(const t of _pyr.tiles.values())if(t.img&&!t.deep){ const q=_latOf(t); if(q.nd!==st&&q.sp!==st)c.push([1e3+t.used*1e-3,t,null]); }
-  c.sort((a,b)=>a[0]-b[0]); for(const [,t,r] of c.slice(0,n)){ _pyrDrop(t); if(r){r.tiles.delete(t.id);r.n++;} else{ t.a=0;t.k=null; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} } }
+  c.sort((a,b)=>a[0]-b[0]); for(const [,t,r] of c.slice(0,n)){ _pyrDrop(t); if(r){if(r===top&&near(t)>=_pyr.edge)_stayEnd();r.tiles.delete(t.id);r.n++;} else{ t.a=0;t.k=null; if(t.state===3){_pxDrop(t);_parDrop(t);_pyr.tiles.delete(t.id);} } }
   if(c.length)_pyr.dirty=true;
 }
 const _latOf=t=>latAt(t.L,t.r,t.c);
@@ -16707,10 +16768,21 @@ function _mvDrift(k,wait){                    // the evened drift from keyframe 
   rt=rt||_mvTarget(false); const u=_mv.m.uniforms; u.drift.value=v; u.elevA.value=e; u.uPass.value=0; u.wP.value=u.wC.value=u.wN.value=u.stepT.value=null;
   const prev=renderer.getRenderTarget(), ac=renderer.autoClear; renderer.autoClear=false; _flat(_mv.m,rt,0,0,MV_W,MV_W/2); renderer.setRenderTarget(prev); renderer.autoClear=ac; _mv.W.set(k,{rt,u:_frameNo}); return rt;
 }
+/* How far each place is from the shore of keyframe k (3.56, index__MVFRAG, passes 7 to 10): twelve passes of 512 x 256, once. */
+const SH_W=512, _sh={W:new Map(),a:null,b:null,c:null};
+function _shoreOf(k,ahead){
+  if(_mv.type!==THREE.FloatType)return null; const w=_sh.W.get(k); if(w){w.u=_frameNo;return w.rt;} const e=TEXCACHE.get('e'+k); if(!(e&&e.t&&(!ahead||e.bm&&e.bm.gone)))return null;
+  const mk=near=>{ const t=new THREE.WebGLRenderTarget(SH_W,SH_W/2,{type:_mv.type,depthBuffer:false,stencilBuffer:false}),x=t.texture; x.minFilter=x.magFilter=near?THREE.NearestFilter:THREE.LinearFilter; x.generateMipmaps=false; x.wrapS=THREE.RepeatWrapping; x.colorSpace=THREE.NoColorSpace; return t; };
+  if(!_sh.a){_sh.a=mk(true);_sh.b=mk(true);_sh.c=mk(true);}
+  let rt=null; if(_sh.W.size>7){ const o=[..._sh.W.entries()].sort((a,b)=>a[1].u-b[1].u)[0]; if(o[1].u<_frameNo){_sh.W.delete(o[0]);rt=o[1].rt;} } rt=rt||mk(false);
+  const u=_mv.m.uniforms, go=(pass,to,from)=>{ u.uPass.value=pass; u.trace.value=from?from.texture:null; _flat(_mv.m,to,0,0,SH_W,SH_W/2); };
+  u.drift.value=u.wP.value=u.wC.value=u.wN.value=u.stepT.value=u.shA.value=u.shB.value=null; u.elevA.value=e.t; go(7,_sh.c,null); u.elevA.value=null; go(8,_sh.a,_sh.c); let a=_sh.a, b=_sh.b;
+  for(let s=SH_W/4;s>=1;s/=2){ u.uM.value=s; go(9,b,a); [a,b]=[b,a]; } u.shA.value=_sh.c.texture; go(10,rt,a); u.shA.value=u.trace.value=null; _sh.W.set(k,{rt,u:_frameNo}); return rt;
+}
 function _mvInit(){
   if(_mv.m)return;
     const x=renderer.extensions; _mv.type=x.has('EXT_color_buffer_float')&&x.has('OES_texture_float_linear')?THREE.FloatType:THREE.HalfFloatType;
-    _mv.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.MVFRAG,uniforms:{drift:{value:null},elevA:{value:null},wP:{value:null},wC:{value:null},wN:{value:null},stepT:{value:null},uPass:{value:0},uM:{value:0},uHalf:{value:_mv.type===THREE.FloatType?0:1},uHave:{value:new THREE.Vector2()},trace:{value:null},uTurn:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))}}});
+    _mv.m=new THREE.ShaderMaterial({depthTest:false,depthWrite:false,vertexShader:FLAT_VERT,fragmentShader:SHADERS.MVFRAG,uniforms:{drift:{value:null},elevA:{value:null},wP:{value:null},wC:{value:null},wN:{value:null},stepT:{value:null},shA:{value:null},shB:{value:null},uShore:{value:0},uPass:{value:0},uM:{value:0},uHalf:{value:_mv.type===THREE.FloatType?0:1},uHave:{value:new THREE.Vector2()},trace:{value:null},uTurn:{value:Array.from({length:48},()=>new THREE.Vector4(0,0,0,2))}}});
     _mv.step=_mvTarget(false); _mv.map=_mvTarget(true);
 }
 function motionStep(f){
@@ -16720,10 +16792,11 @@ function motionStep(f){
   if(c){
     const b=_mvDrift(f.i-1,timeMoving()), n=_mvDrift(f.i+1,timeMoving()), H=_mv.have, ease=timeMoving()&&_mv.k===f.i;
     [b,n].forEach((t,i)=>{H[i]=!t?0:ease?Math.min(1,H[i]+dt/500):1;}); _mv.k=f.i;
-    const key=[f.i,f.t,H[0],H[1]].join();
+    const sA=_shoreOf(f.i), sB=f.j!==f.i?_shoreOf(f.j):sA, sh=sA&&sB?1:0; if(timeMoving()&&_frameNo%4===0)_shoreOf(state.playing&&state.dir<0?f.i-1:f.j+1,true);      // the next one ahead of its time
+    const key=[f.i,f.t,H[0],H[1],sh].join();
     if(key!==_mv.key){ _mv.key=key;
       u.drift.value=u.elevA.value=null; u.wC.value=c.texture; u.wP.value=(b||c).texture; u.wN.value=(n||c).texture; u.uHave.value.set(H[0],H[1]); u.uM.value=f.t;
-      u.stepT.value=null; u.uPass.value=1; _flat(_mv.m,_mv.step,0,0,MV_W,MV_W/2); u.stepT.value=_mv.step.texture; u.uPass.value=2; _flat(_mv.m,_mv.map,0,0,MV_W,MV_W/2); u.stepT.value=null; }
+      u.stepT.value=null; u.uPass.value=1; _flat(_mv.m,_mv.step,0,0,MV_W,MV_W/2); u.stepT.value=_mv.step.texture; u.shA.value=sh?sA.texture:null; u.shB.value=sh?sB.texture:null; u.uShore.value=sh; u.uPass.value=2; _flat(_mv.m,_mv.map,0,0,MV_W,MV_W/2); u.stepT.value=u.shA.value=u.shB.value=null; u.uShore.value=0; }
     out=_mv.map.texture; _mv.mom=f.i+':'+f.t;
   }
   renderer.setRenderTarget(prev); renderer.autoClear=ac; return out;
@@ -16855,7 +16928,8 @@ function pumpPyramid(rawMs){
   const sig=[A.id,L,v.px.toFixed(4),v.x0.toFixed(3),v.y1.toFixed(3),v.C.x.toFixed(5),v.C.y.toFixed(5),v.C.z.toFixed(5),rest,H.on].join();
   let want=_pyr.want;
   if(sig!==_pyr.sig||H.on){
-    _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=_pyrNeed(v,L,null,Math.floor(_stack.cap*0.74)); for(const t of need)t.nd=st; _pyr.need=need.length;
+    let keep=0; if(A.stay)for(const r of _refs)if(r.id===A.stay)for(const t of r.tiles.values())if(t.seen>=(_pyr.drawnAt||0))keep++;      // the carried ground in view keeps its pages while it stays (3.56)
+    _pyr.sig=sig; _pyr.stamp=(_pyr.stamp||0)+1; const st=_pyr.stamp, need=_pyrNeed(v,L,null,Math.floor(_stack.cap*0.74)); _pyr.edge=1; for(const t of need){t.nd=st; if(A.stay)_pyr.edge=Math.min(_pyr.edge,t.x*v.C.x+t.y*v.C.y+t.z*v.C.z);} _pyr.need=need.length;
     if(H.on){
       /* first the coarsest level under all of it, then what will still be in view, each level from the middle of that view */
       want=[]; const La=Math.max(1,pyrLevel(v.px*H.q)), put=t=>{ if(t.sp!==st){t.sp=st;want.push(t);} }, X=H.sx||0, Y=H.sy||0;
@@ -16863,7 +16937,7 @@ function pumpPyramid(rawMs){
       for(const t of need)if(t.L===1)put(t);
       for(let l=1;l<=Math.max(L,La);l++){ mid(l<=La?pyrIn(l,v,H.box,0):[]).forEach(put); if(H.q>0.8)mid(need.filter(t=>t.L===l)).forEach(put); }
       need.forEach(put); const most=Math.floor(_stack.cap*0.8); for(let k=most;k<want.length;k++)want[k].sp=0; if(want.length>most)want.length=most;      // one that is not asked for has no claim on a page (3.48)
-    }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(_stack.cap*0.9)-need.length))):need;
+    }else want=rest?need.concat(_pyrSpare(v,L,Math.max(0,Math.floor(_stack.cap*0.9)-need.length-keep))):need;
     /* RIGHT AFTER THE TIMELINE STOPS (3.41) the view still shows the ground of the age before, carried along, and looks whole.
        What it lacks is the ground round about, which a turn of the globe brings in: that goes first, then the coarsest level
        of the whole planet, and only then the same view over again at its own age.
@@ -16874,7 +16948,7 @@ function pumpPyramid(rawMs){
         want=[...new Set(bare.concat(rest,one,want))];
         /* No more than there are pages for. The ring of the coarsest level came on top of the spare ones, the last few never got a page, and since the work was never
            done the older ages never went, which kept the ring: the globe drew itself sixty times a second for good after every playback (3.49). */
-        const most=Math.floor(_stack.cap*0.9); for(let k=most;k<want.length;k++)if(want[k].nd!==st)want[k].sp=0; if(want.length>most)want.length=most; } }
+        const most=Math.max(need.length,Math.floor(_stack.cap*0.9)-keep); for(let k=most;k<want.length;k++)if(want[k].nd!==st)want[k].sp=0; if(want.length>most)want.length=most; } }
     _pyr.want=want;
   }
   /* The sea floor's sheets under the whole view are sent for at once. Each parent asked when its own turn came, ninety at a
@@ -16884,7 +16958,7 @@ function pumpPyramid(rawMs){
   _pyr.finer=_pyr.slow&&_pyr.left===0&&_fineRest();
   _pyr.spent=false; let left=full?1:_pyrWork(want,now); if(_pyr.spent&&_pyr.left===0)left=0;      // the view is whole and every page is taken: that is all there is room for
   A.done=_pyr.left===0; _pyrRaise(A,now);
-  _pyr.busy=left>0||_pyr.dirty||!!_fine&&_fine.fly+_fine.up.length>0; if(_pyr.busy)_refineBusy=true; else if(rest&&_refs.length&&A.done){ for(const r of _refs)_refFree(r); _refs.length=0; _pyr.n++; }       // the whole planet is of this age now: the older ground can go
+  _pyr.busy=left>0||_pyr.dirty||!!_fine&&_fine.fly+_fine.up.length>0; if(_pyr.busy)_refineBusy=true; else if(rest&&_refs.length&&A.done&&!A.stay&&!A.rise){ for(const r of _refs)_refFree(r); _refs.length=0; _pyr.n++; }       // the whole planet is of this age now: the older ground can go
   const p2=performance.now(); _pt('steps',p2-p1); _pyrTrim(); _pt('trim',performance.now()-p2);
 }
 /* ALL AT ONCE (3.45). The tiles of a new age were shown as each was finished, so for seconds the picture was a patchwork of
@@ -16892,11 +16966,24 @@ function pumpPyramid(rawMs){
    stands until the last needed tile is there, and then one dissolves into the other. Where there is none, the view sharpens
    evenly, a level at a time, each when all of it has come. What a pan brings in from outside the older ground is shown at
    once, and so is everything once the view has been whole. */
+/* WHEN TIME STOPS THE PICTURE STAYS (3.56). Between two keyframes the resting globe is drawn from heights halfway between
+   theirs, and a second after playback had stopped the mountains, lakes and snow of the moving picture were exchanged for
+   others. So long as the view stands where it stood, the ground that was carried here stays on top, and the ground of the exact
+   age lies under it and shows only where the other has gaps. Once the view has moved and that ground is whole, it rises. */
+const _pose=()=>{ const c=renderer.domElement; return [...cam.matrixWorld.elements,...globe.matrixWorld.elements,...cam.projectionMatrix.elements,c.width,c.height,state.zoom,state.age]; };
+function _stayEnd(){ const A=_pyr.ref; if(!A||!A.stay)return; A.stay=false; if(A.done){A.up=true;A.rise=performance.now();} _pyr.dirty=true; }
+function _pyrStays(A,moving,Lv){
+  if(moving){_mo.pose=_pose();return;} if(!A||A.k>=0)return;
+  const q=_mo.pose, now=_pose(), same=!!q&&now.every((x,i)=>Math.abs(x-q[i])<2e-5);
+  if(A.stay===undefined){ let r=null; for(const o of _refs)if(!o.below&&_refW(o)>0.01)r=o; const d=r?Math.abs(r.age-A.age):9;      // the ground on top, if it is no more than two keyframes (10 Myr) from its own age and as fine as the view
+    A.stay=same&&!A.up&&!!r&&r.k>=0&&d<10.5&&d>1e-6&&r.w>=0.97*(r.up1||1)&&[...r.tiles.values()].some(t=>t.L>=Lv)&&r.id; }
+  else if(A.stay&&!same){ A.seenWhole=A.done?(A.seenWhole||0)+1:0; if(A.seenWhole>2)_stayEnd(); }      // A.done is of the frame before: the view has just moved, so three in a row
+}
 function _pyrHolds(t,A){
-  if(!A||A.up)return false; if(A.k>=0)return false; if(A.cover)return _latOf(t).bv===true; return t.L>(A.lvS||0);      // ground made in playback shows at once, under the older (3.45.1)
+  if(!A||A.up||A.stay)return false; if(A.k>=0)return false; if(A.cover)return _latOf(t).bv===true; return t.L>(A.lvS||0);      // ground made in playback shows at once, under the older (3.45.1)
 }
 function _pyrRaise(A,now){
-  if(!A||A.k>=0||A.up)return; A.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); let lv=A.lvS||0, up=_pyr.left===0;
+  if(!A||A.k>=0||A.up||A.stay)return; A.cover=_refs.some(r=>r.w>0.85*(r.up1||1)); let lv=A.lvS||0, up=_pyr.left===0;
   if(now-A.born>(_pyr.slow?2500:7000))up=true;                                        // a slow machine shows what it has
   else if(!up&&!A.cover){ let m=99; for(const q of _pyr.want)if(q.nd===_pyr.stamp&&q.L<m){ const t=_pyr.tiles.get(q.id); if(!t||!t.img)m=q.L; } lv=Math.max(lv,m-1); }
   if(!up&&lv===(A.lvS||0))return;
@@ -16947,7 +17034,7 @@ function _refNew(o){ _pyr.tiles=new Map(); _pyr.sig=''; _pyr.want=[]; _pyr.left=
 function _refOld(){
   const A=_pyr.ref; if(!A)return; _pyr.ref=null; _pyr.jobs.clear(); _deep.length=0;
   const part=!A.up&&(A.k<0||A.cover);                            // left before its view was whole: what was held back stays unseen, or step after step laid loose squares over the ground that stood (3.45)
-  A.below=part&&A.k>=0;                                         // and ground of playback that was not whole stays where it was, under the others
+  A.below=part&&(A.k>=0||!!A.stay);                                         // and ground of playback that was not whole stays where it was, under the others
   for(const t of [...A.tiles.values()]){ _ghostDrop(t); _pxDrop(t); _parDrop(t); if(t.img&&part&&(!(t.a>0)||A.k<0&&A.cover&&_latOf(t).bv!==false))_pyrDrop(t); if(!t.img)A.tiles.delete(t.id); }
   if(!A.tiles.size||!CARRY_ON||!A.low){_refFree(A);}
   else{
@@ -17028,7 +17115,7 @@ function _warmDraws(){
 }
 function _gsTarget(W,H){
   const rt=new THREE.WebGLMultipleRenderTargets(W,H,2,{depthBuffer:true,stencilBuffer:false}), hf=renderer.extensions.has('EXT_color_buffer_float');
-  rt.texture.forEach((x,i)=>{x.minFilter=x.magFilter=THREE.NearestFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;x.type=i||!hf?THREE.UnsignedByteType:THREE.HalfFloatType;x.format=i?THREE.RedFormat:THREE.RGBAFormat;}); return rt;
+  rt.texture.forEach((x,i)=>{x.minFilter=x.magFilter=THREE.NearestFilter;x.generateMipmaps=false;x.colorSpace=THREE.NoColorSpace;x.type=i||!hf?THREE.UnsignedByteType:THREE.HalfFloatType;x.format=i?THREE.RGFormat:THREE.RGBAFormat;}); return rt;
 }
 /* ONE GROUND AT A TIME (3.42.1). While time runs, up to four older ages of ground lay in the stack besides the one being
    made, and all of them were drawn on every frame, each over the last: at the size of a large screen that was 24 to 47 ms of
@@ -17061,7 +17148,7 @@ function _oldRefs(Lv,top){
     /* Ground made for an age that is still ahead has gaps, where its shore or its folds have yet to come, and the ground from
        behind fills them. Newer ground hides older only once the clock has reached it, or where both lie on one side (3.45.1;
        a whole region lost its detail in one frame when the ground ahead was done). */
-    const H=N.filter(n=>Math.abs(n.age-now)<1.2||(r.age-now)*(n.age-now)>0&&Math.abs(n.age-now)<Math.abs(r.age-now));
+    const H=N.filter(n=>Math.abs(n.age-now)<0.3||(r.age-now)*(n.age-now)>0&&Math.abs(n.age-now)<Math.abs(r.age-now));
     const key=r.n+':'+Lv+':'+H.map(n=>n.id).join(); if(r.hk!==key){ r.hk=key; r.hid=_tileOver(r,H,Lv); if(H.length&&!r.hid)r.hk=''; r.left=0; for(const t of r.tiles.values())if(t.img&&t.L<=Lv&&!(r.hid&&r.hid.has(t)))r.left++; }
     if(!r.left||!_refPlace(r))continue; out.unshift(r); if(r.w>0.97&&!r.below)N.push(r); }
   return out.sort((a,b)=>(b.below?1:0)-(a.below?1:0));
@@ -17109,12 +17196,13 @@ function pyrWindow(){
     const r=d/(still?0.5:0.35); _gs.sh=still||_gs.sh>to?_gs.sh+Math.max(-r,Math.min(r,to-_gs.sh)):to; Lw=_gs.sh; gliding=Math.abs(to-Lw)>1e-3; }
   const Lu=Lw<1?Lv-1:Lv; _gs.top.set(TectonicCarve.tileWin(Lv,0,0).dv*1.3,Lw); if(_gs.L!==Lv){ for(const t of _pyr.tiles.values())if(t.img&&!(t.a>0)&&t.L>(_gs.L||0)&&t.L<=Lv)t.born=Lw<0.35?now-2000:now; _gs.L=Lv; _pyr.dirty=true; }      // the zoom itself brings them in, unless it jumped
   const held=t=>t.L>Lv&&!(PYR_EASE===1&&t.a>0&&t.L===Lv+1)||!(t.a>0)&&_pyrHolds(t,A);
-  let more=_refs.some(r=>r.rise); const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
+  _pyrStays(A,moving,Lv); const stay=!!A&&A.k<0&&!!A.stay&&!moving, lift=!!A&&A.k<0&&!!A.rise;
+  let more=_refs.some(r=>r.rise)||lift; const live=A&&_pyr.tiles.size&&A.low&&_refPlace(A), rest=now-(loop._sigAt||0)>120;
   if(_pyr.dirty&&live){ for(const t of _pyr.tiles.values())if(t.img&&t.a<1&&!held(t)){ _pyrCorners(t,now,rest); if(t.a<1)more=true; } }
   /* FROM BELOW (3.45.1). Ground in the making used to wait unseen until it was whole. It lies under the older ground now from
      its first tile on, so it shows only where the older has nothing left to say, and when it is whole it rises over it in a second. */
-  const below=live&&A.k>=0&&!A.up&&A.cover, rise=!live||A.k<0?1:below?0:A.up1; if(live&&rise<1&&!below)more=true;
-  const whole=live&&A.done&&!more&&!_pyr.left, old=_refs.length&&!(whole&&!A.mov)?_oldRefs(Lv,whole?A:null):[];
+  const below=live&&(stay||A.k>=0&&!A.up&&A.cover), rise=!live?1:below?0:A.k<0?(lift?A.up1:1):A.up1; if(live&&rise<1&&!below)more=true;
+  const whole=live&&A.done&&!more&&!_pyr.left&&!stay, old=_refs.length&&!(whole&&!A.mov)?_oldRefs(Lv,whole?A:null):[];
   if(gliding)more=true;
   /* anything new? */
   const W=renderer.domElement.width, H=renderer.domElement.height, e=[...cam.matrixWorld.elements,...globe.matrixWorld.elements,cam.fov,cam.aspect,W,H,U.uDisp.value], lean=U.uDisp.value>0&&state.gtilt>3;
@@ -17132,10 +17220,11 @@ function pyrWindow(){
     const lo=old.length?old[old.length-1]:null, far=r=>r.mov&&Math.abs(r.age-state.age)>3;
     if(lo&&far(lo))_gsFill(n++,lo,'l'+lo.id+':'+lo.hk+Lu,()=>sorted([...lo.tiles.values()].filter(t=>t.L<=Lv&&!(lo.hid&&lo.hid.has(t))&&!_under(lo.tiles,t,Lu))),1);
     for(const r of old)if(r.up1<1)_gsFill(n++,r,'u'+r.id+':'+r.hk+Lu,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!_under(r.tiles,t,Lu))),2,1/r.up1);
+    if(live&&A.k<0&&rise<1)_gsFill(n++,A,'',act(null));
     if(live&&A.k>=0){ if(rise<1)_gsFill(n++,A,'',act(null),2,below?1:1/rise,lo); else if(far(A))_gsFill(n++,A,'',act(null),1); }
-    if(live&&!below)_gsFill(n++,A,'',old.length?act(false):act(null));
+    if(live&&!below&&!lift)_gsFill(n++,A,'',old.length?act(false):act(null));
     for(const r of old){ for(const t of r.tiles.values())if(t.L<=Lv)t.seen=st; _gsFill(n++,r,'o'+r.id+':'+r.hk+Lu,()=>sorted([...r.tiles.values()].filter(t=>t.L<=Lv&&!(r.hid&&r.hid.has(t))&&!_under(r.tiles,t,Lu)))); }
-    if(live&&old.length&&!below)_gsFill(n++,A,'',act(true));
+    if(live&&old.length&&!below)_gsFill(n++,A,'',act(true),0,lift?rise:1);
     for(const o of _gs.scene.children){o.matrix.copy(globe.matrixWorld);o.matrixWorld.copy(globe.matrixWorld);} _gs.depth.visible=lean; for(const g of _gs.g)g.m.depthTest=lean;
     const prev=renderer.getRenderTarget(), ac=renderer.autoClear, cc=renderer.getClearColor(new THREE.Color()), ca=renderer.getClearAlpha(), ly=cam.layers.mask; cam.layers.enableAll(); renderer.setClearColor(0,0); renderer.autoClear=true; renderer.setRenderTarget(_gs.rt); renderer.render(_gs.scene,cam);
     renderer.setRenderTarget(prev); renderer.autoClear=ac; renderer.setClearColor(cc,ca); cam.layers.mask=ly; _gs.any=n>0;
@@ -17975,7 +18064,7 @@ function loop(now,force){
   }else{
     layoutMap();
     liteMat.uniforms.uTileOn.value=0;                   // the globe's window is not the map's
-    drawScene(orthoCam,weatherMoving); _pyrIdle([]);
+    drawScene(orthoCam,weatherMoving); _pyrIdle([]); _pyr.busy=false;      // only pumpPyramid() clears it, and the map drew itself sixty times a second for good (3.56)
     drawMapOverlays();
   }
   layoutLabels();

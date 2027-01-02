@@ -8,7 +8,7 @@ uniform sampler2DArray tiles;
 uniform sampler2D low, lowN, trc, elevA, elevB, dispA;
 uniform float mixf, uWarp, uPair, uMov, uStrict, uW, uMag, uLoose; uniform vec3 uCamP;
 varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vKp, vLo;
-varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine;      // the way back, from the mesh's corners (index__TVERT)
+varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine, vOz;      // the way back, from the mesh's corners (index__TVERT)
 /*@motion*/
 float decElev(float e){ float d=e*2.0-1.0; return sign(d)*d*d*8000.0; }
 /* Ground that has been drawn out or sheared since its picture was taken would show it as combed streaks: how far the
@@ -27,7 +27,7 @@ void main(){
   if(uMov>0.5){
     w*=uLoose>0.5?vLo:vKp; if(w<0.002) discard;
     vec3 x=normalize(vP), ap; vec2 un, ua, ub; float gm=mixf;
-    if(vFine>0.9999){ un=vUn; ua=un+vOf.xy; ub=un+vOf.zw; gm=vGm; ap=normalize(vAp); q=vQb; ru=vRect.xy+q*vRect.zw; }
+    if(vFine>0.9999){ mvOrder=vOz; un=vUn; ua=un+vOf.xy; ub=un+vOf.zw; gm=vGm; ap=normalize(vAp); q=vQb; ru=vRect.xy+q*vRect.zw; }
     else{
       un=mvUv(x); ua=un; ub=un;
       if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) gm=mix(gm,mvShare,uPair); ua+=mvOff(un,mv.xy); ub+=mvOff(un,mv.zw); }
@@ -38,12 +38,21 @@ void main(){
     if(uStrict>0.0){ float ea=decElev(texture2D(elevA,ua).r), eb=decElev(texture2D(elevB,ub).r), h=ea*eb>=0.0?mix(ea,eb,gm):shoreMix(ea,eb,gm), a=2.0+fwidth(h); here=smoothstep(-a,a,h); }
   }
   vec4 c=texture(tiles,vec3(q,floor(vLay+0.5))); vec4 lo=texture2D(low,vec2(fract(ru.x),ru.y));
+  float own=0.0; vec3 was=lo.rgb;             // what is taken off the tile's colour; the globe puts the broad tone of now back
   if(here>=0.0){                              // shore that has moved since takes nothing; and beside it the broad tone held sea that is gone, or land, and would leave a rim of its colour
-    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); w*=(1.0-uStrict*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-smoothstep(0.05,0.16,abs(ln.a-lo.a)));
+    vec4 ln=texture2D(lowN,mvUv(normalize(vP))); float dA=abs(ln.a-lo.a), sea=0.0;
+    sea=here*smoothstep(0.03,0.10,lo.a-ln.a);
+    w*=(1.0-max(uStrict,sea)*abs(smoothstep(0.55,0.95,c.a)-here))*(1.0-(1.0-sea)*smoothstep(0.05,0.16,dA));
+    /* ON LAND THE PIECE KEEPS ITS OWN COLOUR THERE (3.56). It was left out beside a shore that had moved, 50 to 100 km wide, and the coasts
+       of a playing globe went soft. And where snow had gone since, the valleys between white peaks, far darker than the broad tone of their
+       own age, were taken off a tone without snow and came out black. So beside a moved shore the piece is shown as it was drawn; on darker
+       ground its light and shade shrink with the tone; and no place gets much darker than both it and the ground now are. */
+    vec3 to=ln.rgb+(c.rgb-lo.rgb)*clamp((dot(ln.rgb,vec3(0.3,0.6,0.1))+0.02)/(dot(lo.rgb,vec3(0.3,0.6,0.1))+0.02),0.35,1.0);
+    to=max(to,0.80*min(c.rgb,ln.rgb)); own=here*smoothstep(0.03,0.20,lo.a-ln.a); was=mix(lo.rgb,c.rgb-to+ln.rgb,here);
     /* A rim of shallows that lies over deep water now was a second coast, drawn in turquoise 100 km out at sea, and a lake
        that has come or gone since left its shape on the land (3.53): the broad tones of then and now tell. The change itself
        is the measure, so it sets in as the shore moves and not at a given age. */
-    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-here*abs(wat(ln.rgb)-wat(lo.rgb)));
+    w*=(1.0-(1.0-here)*smoothstep(0.03,0.10,length(ln.rgb-lo.rgb)))*(1.0-here*(1.0-sea)*abs(wat(ln.rgb)-wat(lo.rgb)));
   }
   vec2 e=min(q,1.0-q)*320.0, h2=smoothstep(0.0,1.0,(q*320.0-32.0)/256.0);
   float k=mix(mix(vK.x,vK.y,h2.x),mix(vK.z,vK.w,h2.x),h2.y)*smoothstep(3.0,31.0,min(e.x,e.y))*w*ok;
@@ -52,5 +61,5 @@ void main(){
   float mag=1.0/max(320.0*max(length(dFdx(vQ)),length(dFdy(vQ))),1e-4);
   k*=1.0-0.72*smoothstep(2.6*uMag,8.0*uMag,mag);
   if(k<0.002||dot(vP,uCamP)<1.0) discard;
-  oC=vec4(0.5+c.rgb-lo.rgb,k); oL=vec4(c.a,0.0,0.0,k);
+  oC=vec4(mix(0.5+c.rgb-was,c.rgb,own),k); oL=vec4(c.a,own,0.0,k);      // own: shown as it was drawn, the globe adds no tone
 }
