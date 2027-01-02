@@ -204,9 +204,9 @@ function ensureBitmap(kind,i,force){
   // Elevation defines the world, then the kinds that define how time LOOKS
   // between keyframes (KIND_PRIORITY), then the rest.
   const pri=kind==='e'?20:(kind==='r'||kind==='v'||kind==='p')?15:10;
-  let t0=0;
+  let t0=0, arms;
   const p=fieldBlob(i,kind,pri)
-    .then(b=>{t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
+    .then(async b=>{if(kind==='d')arms=await riverArms(b,i).catch(()=>undefined); t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
       premultiplyAlpha:'none',colorSpaceConversion:'none'});})
     .then(bm=>{
       _bmPending.delete(key);
@@ -222,7 +222,7 @@ function ensureBitmap(kind,i,force){
         lim=Math.max(4,nb<0?1e9:Math.abs(nb-cur));   // closer than what's shown
       }
       if(Math.abs(i-cur)>Math.max(lim,_mapReach(cur))){bm.close&&bm.close();return;}
-      const e={bm,t:null,u:0,b:bm.width*bm.height*8};
+      const e={bm,arms,t:null,u:0,b:bm.width*bm.height*8};
       TEXCACHE.set(key,e);_texBytes+=e.b;_cacheTouch(e);
       _cacheEvict(key);
     })
@@ -274,6 +274,7 @@ function getTex(kind,i){
     if((kind==='e'||kind==='r')&&_sq.get('red')!=='0'){t.format=THREE.RedFormat;t.unpackAlignment=1;e.one=true;}
     t.needsUpdate=true;
     if(_BITMAPS&&kind!=='m'&&kind!=='p')t.onUpdate=()=>_bmShed(e);
+    if(e.arms)t.arms=e.arms;
     e.t=t;
   }
   _cacheTouch(e);
@@ -419,7 +420,7 @@ function oldLakeTex(){
    match them — the same silent failure DATA_V exists to prevent, at fifty times
    the size. Bump this whenever build_fields, reskin_seafloor or anything they
    call changes what lands in web/fields. */
-const DATA_V='20270102-0831';
+const DATA_V='20270102-1000';
 const FIELD_V='20270101-351';   // bumped: natural coasts (3.51); ice maps that keep how cold a place is (3.39); rivers, warm poles, the old sea floor, the future (3.29); ice maps, Tibet and today's dry basins (3.28); ground where the source has none, 150-1000 Ma (3.27); Cimmeria's own ground, 245-180 Ma (3.26); six inland seas flooded, and the rain, rivers, lakes and coasts round them (3.25); rain softened, plate seams in _p's green and blue (3.23); the drowned valleys' guide in _w's alpha (3.22); the coast as a signed distance in _w's green (3.20); the sea's rainfall filled from the land (3.19); trenches in _f's alpha and arcs in _t's (3.17), the shelf break in _w's blue, the Precambrian's own motion (_v _p and everything derived), the Caspian
 /* The imagery under web/imagery/ (the Atlas port, 2026-09-07): the NASA cloud
    field and the timeline preview atlas. Bumped by hand when their bytes
@@ -517,7 +518,7 @@ const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
                    ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['g',()=>GMI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
-const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
+const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V+(n.endsWith('_d.webp')||n==='phan_0000_i.webp'?'-357':'');   // outlet lines, today's glaciers (3.57)
 const _fieldTried=new Set();     // kind+i once a fetch has SETTLED, success or not
 const _fieldPending=new Map();   // kind+i -> in-flight promise, so nothing is asked for twice
 
@@ -1044,7 +1045,7 @@ function loadCloudImage(){
   if(performance.now()<_cloudRetryAt)return;
   _cloudPending=true;
   const maxW=Math.min(renderer.capabilities.maxTextureSize,MACHINE.mem<8?2048:4096);
-  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V,1,null)
+  LOADER.get('imagery/nasa-clouds-4096.jpg?v='+IMAGERY_V+'-357',1,null)
     .then(b=>createImageBitmap(b,{imageOrientation:'flipY',premultiplyAlpha:'none',colorSpaceConversion:'none',
       resizeWidth:maxW,resizeQuality:'high'}))      // width only: the 2:1 aspect is kept
     .then(bm=>{
@@ -3630,7 +3631,7 @@ const _rtPool=[]; let _bakeJob=null, _sheetClock=0, _liteOn=false, _liteFrames=0
    playback free at any speed and what the ambient build runs on. A shipped
    sheet may be any width; the LOD rule reads the width of the sheets in use.
    ?noshipped=1 ignores the manifest (the bake script itself needs that). */
-const SHEET_V='20270102-355';
+const SHEET_V='20270102-357';
 let SHEET_MANIFEST=null, SHEET_DIR='sheets/';
 const _shippedPending=new Set(), _shippedMissing=new Set(), _sheetRetryAt=new Map();
 /* LARGE PICTURES, AND WHEN NOT (3.51). A picture of 8192 is 2.5 MB to fetch, 0.2 s to decode and 134 MB until its
@@ -4062,7 +4063,7 @@ function _groundTarget(W,H){
    frame rate allows. ?tile=0 goes back to the live shader at every rest, ?carve=0
    leaves out the running water. */
 const TILE_ON=_sq.get('tile')!=='0'&&_sq.get('sheets')!=='0';
-const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-354';   // bump it with carve.js
+const CARVE_ON=_sq.get('carve')!=='0'&&typeof TectonicCarve!=='undefined'&&typeof Worker!=='undefined', CARVE_V='20270102-357';   // bump it with carve.js
 const _cores=MACHINE.cores; let _bigGpu=MACHINE.mem>=8&&_cores>=8;
 let _workers=Math.max(1,Math.min(30,_cores<=4?_cores-1:_cores-2));
 const PYR_FAR=12;                                       // km a pixel: wider than this the sheets hold all it can show
@@ -4095,9 +4096,19 @@ function _cgProf(){ for(let l=1;l<=6;l++)delete _prof['cut'+l]; }               
 function _cgOff(why){ _cg.G=null; _cg.why=why; for(const w of [..._pyr.pool])if(w.gpu)w.onerror({message:why}); _pyr.fell=0; _pyr.slow=!!SLOW_WHY; _workersSet(_cg.was); _cgProf(); _pyr.dirty=true; }
 /* What stands in for a worker: two tiles in hand, so that the card has the next one when it is done with one. A tile that failed
    is asked for again; three in a row, and the workers take over. */
+let _armFell=0;                                          // the outlets' own worker fell this often; after three, no outlets (3.57)
 function _cgWorker(G){
-  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;}}; let busy=0, end=0, bad=0;
-  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; w.onmessage({data:{id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS}}); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
+  // Even with GPU carving, keep the outlet pass off the page (3.57).
+  let worker;
+  function finish(m,ms){
+    const data={id:m.id,ms,slab:m.slab,par:m.level<TectonicCarve.LEVELS};
+    if(!m.lines){w.onmessage({data});return;}
+    const fall=e=>{_armFell++; w.onerror(e);};           // counted apart: tiles without an arm go on succeeding in between (3.57)
+    try{ if(!worker){worker=new Worker('carve.js?v='+CARVE_V); worker.onmessage=w.onmessage; worker.onerror=fall;}
+      worker.postMessage({...m,...data,gpu:true},[m.slab]); }catch(e){fall(e);}
+  }
+  const q=[], w={load:0,gpu:true,postMessage:m=>{q.push(m);go();},terminate:()=>{q.length=0;if(worker)worker.terminate();}}; let busy=0, end=0, bad=0;
+  const go=()=>{ while(busy<2&&q.length&&!w.gone){ const m=q.shift(), t0=performance.now(); busy++; G.carve(m.level,m.row,m.col,m.slab,m.par).then(()=>{ busy--; if(w.gone)return; bad=0; const now=performance.now(), ms=now-Math.max(t0,end); end=now; _cg.n++; finish(m,ms); go(); },e=>{ busy--; if(w.gone)return; if(++bad>2){_cg.tries=3;_cgOff(String(e&&e.message||e));return;} const t=_pyr.jobs.get(m.id); _pyr.jobs.delete(m.id); w.load--; _pyr.flight=Math.max(0,_pyr.flight-1); _slabBack(m.slab); if(t){t.state=0;t.wk=null;_pyr.dirty=true;} go(); }); } };
   return w;
 }
 const _pyr={pass:0,slow:!!SLOW_WHY,tiles:new Map(),n:0,busy:false,clock:0,failed:false,px:6e5,last:0,seen:null,want:[],
@@ -4257,9 +4268,84 @@ function _poolProbe(ms){
   p.got.push(p.one/ms); if(p.got.length===POOL_TRY){ p.cores=+p.got.reduce((a,b)=>a+Math.min(1,b),0).toFixed(1); _workersSet(Math.max(_workers,Math.round(p.cores)-1)); }
 }
 function _workersSet(n){ if(_cg.G){_cg.was=n;return;} _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
+/* The field's optional outlet lines (3.57). Keep the decoded alpha for
+   drainage, including the parent tiles. A fork must never divert the trunk. */
+async function riverArms(blob,age){
+  const b=await blob.arrayBuffer(), v=new DataView(b);
+  if(b.byteLength<12||v.getUint32(0)!==0x52494646||v.getUint32(8)!==0x57454250||v.getUint32(4,true)!==b.byteLength-8)return;
+  let arms;
+  for(let i=12;i<b.byteLength;){
+    if(i+8>b.byteLength)return;
+    const n=v.getUint32(i+4,true), end=i+8+n;
+    if(end+(n&1)>b.byteLength)return;
+    if(v.getUint32(i)===0x41524d53){ // ARMS
+      if(arms||!n||n>131072)return;
+      arms=[];
+      let j=i+8, points=0;
+      const word=()=>{ j+=2; return v.getInt16(j-2,true); };
+      while(j<end){
+        if(j+8>end)return;
+        const rank=word(), count=word();
+        let x=word(), y=word();
+        if(count<2||j+4*count>end||rank<0||rank>3||(points+=count)>16384||arms.length>=512)return;
+        if(x<0||x>2048||y<0||y>=1024)return;
+        const line=new Float32Array(2*count);
+        let l=Infinity, r=-Infinity, top=Infinity, bottom=-Infinity;
+        for(let k=0;k<count;k++){
+          const dx=word()/1024, dy=word()/1024;
+          // Only the first pair is relative to a cell. Steps may cross the date line (3.57).
+          if(!k&&(dx<0||dx>=1||dy<0||dy>=1))return;
+          x+=dx; y+=dy;
+          if(y<0.5||y>=1023.5||(!k&&x>2048))return;
+          if(k&&(Math.abs(x-line[0])>1024||Math.abs(dy)>.5||Math.abs(dx)*Math.max(.03,Math.sin(y*Math.PI/1024))>.5))return;
+          line[2*k]=x; line[2*k+1]=y;
+          l=Math.min(l,x); r=Math.max(r,x); top=Math.min(top,y); bottom=Math.max(bottom,y);
+        }
+        // Include both possible fork offsets and the bank in the bounds (3.57).
+        const m=25/19.54, pad=m/Math.max(.03,Math.sin(Math.PI*Math.min(top,1024-bottom)/1024));
+        const row=Math.floor((1-line[1]/1024)*TectonicCarve.rows(4)), col=Math.floor(line[0]%2048/2048*TectonicCarve.cols(4,row));
+        const owner={L:4,r:row,c:col,id:[4,row,col].join('_')};
+        arms.push({line,owner,id:age+'_'+arms.length,hw:[.30,.46,.77,1.2][rank],x:(l+r)/2,y:(top+bottom)/2,w:(r-l)/2+pad,h:(bottom-top)/2+m});
+      }
+    }
+    i=end+(n&1);
+  }
+  return arms;
+}
+/* Only the tile containing the fork chooses its join. Wait as for
+   a parent, and retain even a rejection if that tile is evicted (3.57). */
+function tileArms(u,t,win){
+  if(t.L<4||_armFell>2||Math.min(u.mixf.value,1-u.mixf.value)>=.48)return;
+  const src=(u.mixf.value<0.5?u.surfA:u.surfB).value;
+  if(!src||!src.arms)return;
+  const T=TectonicCarve, x=(win.u+win.du/2)*2048, y=(1-win.v-win.dv/2)*1024;
+  const joins=_pyr.ref.joins||(_pyr.ref.joins=new Map());
+  let lines;
+  for(const a of src.arms){
+    if(Math.abs(y-a.y)>a.h+512*win.dv)continue;
+    const dx=x-a.x;
+    if(Math.abs(dx-2048*Math.round(dx/2048))>a.w+1024*win.du)continue;
+    let path=joins.has(a.id)?joins.get(a.id):a;
+    if(!path)continue;
+    if(path.owner){
+      const owner=path.owner;
+      if(t.L<owner.L)continue;
+      if(t.L===owner.L){
+        if(t.id!==owner.id)continue;
+      }else{
+        const o=_pyrTile(owner);
+        if(o.sea||o.state===3){joins.set(a.id,null);continue;}
+        return o;
+      }
+    }else if(T.cellKm(t.L)>path.hw||t.L===4)continue;
+    (lines||(lines=[])).push(path);
+  }
+  return lines;
+}
 function _pyrWorker(){
   const w=_cg.G?_cgWorker(_cg.G):new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&!w.gpu&&!_cg.G&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
+    if(q.joins)for(const [id,path] of q.joins)t.joins.set(id,path);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
   /* One that falls over is replaced and its tiles are asked for again; only four in a row without a tile between them
@@ -4445,12 +4531,12 @@ function _batchRun(){
     for(const q of D){ const t=q.t; if(t.re){t.re=false;t.red=true;} if(t.img===q.page){ t.plain=q.plain; if(!t.deep)_pxDrop(t); _pyr.drawn++; _pyr.dirty=true; continue; } _ghostDrop(t); if(t.img&&t.a>0.5&&t.k)t.gh={img:t.img,k:t.k.slice(),w:t.w}; else _pyrDrop(t); t.img=q.page; t.plain=q.plain; _pyr.drawn++; if(!t.deep)_pxDrop(t); if(!q.plain)t.state=3; t.a=0; t.k=null; t.born=now; _pyr.dirty=true; }
   }
   _cellMat.uniforms.yl.value.set(0,1);
-  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
+  if(R.length){ const s=R.length>wn?gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0):null; R.forEach((q,i)=>{ const e={t:q.t,lines:q.lines,g:q.g,k:q.k,s:i<wn?null:s,last:i>=wn&&i===R.length-1,at:q.at}; if(i<wn)q.g.es.push(e); _pyr.reads.push(e); }); gl.flush(); }
   renderer.setRenderTarget(prev); renderer.autoClear=ac;
 }
-function _pyrRead(t){
+function _pyrRead(t,win,lines){
   if(_bq.cells+1>BATCH){_bq.full=true;return;}
-  _bq.cells++; _bq.read.push({t,win:TectonicCarve.tileWin(t.L,t.r,t.c)}); t.state=1; t.asked=performance.now(); _pyr.flight++;
+  _bq.cells++; _bq.read.push({t,win,lines}); t.state=1; t.asked=performance.now(); _pyr.flight++;
 }
 /* Taking one tile's inputs over and handing it to a worker is about a millisecond
    of the page's time, so how many a frame may take is what limits a zoom on a
@@ -4474,7 +4560,7 @@ function _pyrHarvest(rawMs){
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; t.wk=w; _pyr.jobs.set(id,t);
-    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
+    if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,lines:q.lines,slab,par:!!par},[slab]);
   }
 }
 function _pyrTile(q){
@@ -4492,7 +4578,11 @@ function _pyrCut(t){
     if(pt.sea){t.sea=true;t.state=3;return 1;}
   }
   if(_pyr.flight>=(_pyr.slow?Math.max(2,_workers>>1):_afloat()))return 0;
-  _pyrRead(t); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
+  // Playback can bind another age before the read returns (3.57).
+  const win=T.tileWin(t.L,t.r,t.c), lines=tileArms(mat.uniforms,t,win);
+  if(lines&&lines.L)return _pyrCut(lines);
+  if(lines)t.joins=_pyr.ref.joins;
+  _pyrRead(t,win,lines); return _bq.full?0:T.N*T.N*0.25;            // reading costs the card a sixth of what drawing does, and the whole chain of cuts hangs on it (3.45)
 }
 /* How much ground the parents of level 5 may keep, for a view that lingers there. */
 const _deep=[];
