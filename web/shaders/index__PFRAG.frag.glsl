@@ -16,6 +16,7 @@ uniform vec2 uFrames, uPreviewTexel;
 uniform float mixf, uMapProj, uMapLon, uSchem;
 varying vec2 vUv; varying vec3 vVN; varying vec3 vVP;
 /*@air*/
+/*@seablue*/
 const float PI=3.14159265359;
 vec3 frameColor(float frame, vec2 uv){
   // the bitmap is decoded pre-flipped, so row 0 of the atlas is the TOP of the texture
@@ -35,7 +36,7 @@ void main(){
     float lat=asin(clamp((2.0*th+sin(2.0*th))/PI,-1.0,1.0));
     uv=vec2(fract((lon+uMapLon)/(2.0*PI)+0.5), 0.5+lat/PI);
   }
-  vec3 col=mix(frameColor(uFrames.x,uv), frameColor(uFrames.y,uv), mixf);
+  vec3 col=seaBlue(vec4(mix(frameColor(uFrames.x,uv), frameColor(uFrames.y,uv), mixf),0.5)).rgb;
   if(uSchem>0.001){
     float lum=dot(col,vec3(0.299,0.587,0.114));
     // no height field here: a thumbnail's blue reads as water for the tint
