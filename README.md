@@ -1198,6 +1198,15 @@ Order: after every other step that writes an `_e`; then `rederive_fields.py --ag
 
 **Tried and left out: deep sea after the land in fast playback.** At 10 Myr/s close in, the card makes some 110 to 190 ground tiles a second and an age needs about 490, three quarters of them deep sea floor beside India. Making those last, or one level coarser, and laying the tiles at 80% of the screen were measured in about 190 runs. The sea turned visibly softer where it helped, and limited to the cases where it did no harm the gain was within the spread of the runs (India 1 s sooner for the second ground, the Atlantic nothing). Beginning earlier gained nothing either.
 
+### 5.50 One coast at a time (3.53, 2027-01-02)
+
+**Why.** In playback close in, a second coast stood beside the real one: a strip of old land or a turquoise line 55 to 130 km out at sea, in about a third of all moments over the Atlantic from 120 to 60 Ma.
+
+- **Cause.** Ground made for an earlier age is carried along on its plate (§5.35). Where the sea has opened since, it still had its old shore. The test for that (`index__TFRAG`, `here`) compared only land with sea and came on between 1 and 6 Myr of age, so old shallows over deep water passed, and young ground was hardly tested.
+- **Ground that has changed takes no part.** The broad tones of then and now (`low`, `lowN`) are both at hand in that pass. Their land share counts at once; at sea a change of color of 0.03 to 0.10 takes the ground away; on land a change in how much the tone is water (`wat()`) does. The change is the measure and not the age, so it sets in as the shore moves and nothing switches.
+- **The pictures themselves** had a cut edge at 88 Ma, flat dark blue beside turquoise: where one of the two was land only the other was drawn, and right beside it half of the first one's shallows. At sea the picture with more land nearby (alpha of its third mip level) now leaves the place to the other one (`index__LFRAG`, `rA`, `rB`), from an eighth of the way to its own age on. `?gone=0` is without.
+- **Price.** Fine detail in motion falls by up to 1.5% on land and 6 to 12% at sea, beside shores that move; at rest on a keyframe nothing changes. Sea clearly off in color against the pictures of the moment fell from 0.9 to 3.1% of the view to 0.1 to 1.0% (Atlantic, Tethys, India at 3 and 10 Myr/s).
+
 ## 6. Build and deploy
 
 ```bash
@@ -2445,6 +2454,10 @@ With reads off the page's back the uploads wait for the same full card. What a c
 ### 7.163 Two things in one plane need a mark that survives smoothing
 
 Colours here and slopes there, in one texture read with a linear filter, give nonsense along the border, one cell wide: too thin to see in a picture, plain in a list of cells by colour. Put which-is-which into a channel of its own and trust only its ends.
+
+### 7.164 A frame grabbed after the page's own draw lies
+
+The tile pass leaves the shared time mix at 0 when it is done, and the page's own draw sets it again. A canvas grabbed after an extra draw of one's own showed the coast of the wrong keyframe in 4 of 10 frames, and a first count of second coasts was worthless. Grab inside the page's draw.
 
 ## 8. Sources
 

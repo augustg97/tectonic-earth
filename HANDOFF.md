@@ -1,4 +1,4 @@
-# Handoff — Tectonic Earth (ambient mode by hand 3.52; twice the detail from afar 3.51; down to the ground, storms with lives 3.46; smooth time close in 3.45.1; one planet before and after loading, real deserts, woods with edges 3.45; rocks, deserts and volcanoes 3.44; mountains with a grain, river country and flat land 3.43; no bare squares 3.42.2; smooth again 3.42.1; measured colour, a real sea floor and lakes of many kinds 3.42; full detail on every Mac 3.41.1; crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
+# Handoff — Tectonic Earth (one coast at a time 3.53; ambient mode by hand 3.52; twice the detail from afar 3.51; down to the ground, storms with lives 3.46; smooth time close in 3.45.1; one planet before and after loading, real deserts, woods with edges 3.45; rocks, deserts and volcanoes 3.44; mountains with a grain, river country and flat land 3.43; no bare squares 3.42.2; smooth again 3.42.1; measured colour, a real sea floor and lakes of many kinds 3.42; full detail on every Mac 3.41.1; crisp ground at every distance 3.41; crust in motion and whole skies over the poles 3.40; ice that travels, real ice and a sharp ambient page 3.39; ice at its own scale and ground that is there 3.38; close ground that keeps up 3.37; sand, coasts and fresh water to scale 3.36; mountains to scale and storms by climate 3.35; closer in 3.34; a timeline that moves without pop-in 3.33; steady close views and real ground 3.32; land carved by water 3.31; real storms 3.30; rivers, polar forests, the old sea floor and the future 3.29; ice, shallow water, sun and cloud 3.28; ground where the source has none 3.27; Cimmeria's own ground 3.26; the lost inland seas 3.25; every name on its own ground 3.24; the photoreal round 3.23; fjords and drowned river valleys 3.22; lakes in their era's sea colour 3.21; the shore: a baked waterline, water with a kind 3.20; wet coasts, forming clouds and bowed trenches 3.19; subduction, weather and varied cards 3.17; the future engine and the rain anchor 3.16; close zoom and colour 3.15; mountains 3.12–3.14; flora and fauna 3.6–3.11)
 
 Paste this whole file as the first message of a new session.
 
@@ -21,9 +21,13 @@ Paste this whole file as the first message of a new session.
   known limits.
 - `build/taxa/SCHEMA.md` is the authoring contract for organisms.
 
-## The latest round: ambient mode by hand (3.52, 2027-01-01)
+## The latest round: one coast at a time (3.53, 2027-01-02)
 
-README §5.49. `ambient.html` only. Left out after about 190 measured runs: putting the deep sea's fine ground after the land's in fast playback (no gain worth the softer sea). Open: two coasts at once in fast playback close in, around 84 Ma in the Atlantic, in every version.
+README §5.50, trap 7.164. Two shaders, `index__TFRAG` and `index__LFRAG`. Open: small turquoise specks in the Tethys (110 to 70 Ma) and faint outlines of old lakes over India near 46 Ma in fast playback.
+
+## The round before: ambient mode by hand (3.52, 2027-01-01)
+
+README §5.49. `ambient.html` only. Left out after about 190 measured runs: putting the deep sea's fine ground after the land's in fast playback (no gain worth the softer sea).
 
 ## The round before: twice the detail from afar (3.51, 2027-01-01)
 
