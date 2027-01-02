@@ -91,7 +91,7 @@ function blur(a,r,t,o){
   }
   return o;
 }
-const RIV=1500;                       // water that makes a river, in km2 of well-watered ground
+const RIV=1500, ARM=60;                       // water that makes a river, in km2 of well-watered ground
 /* The least a mapped river of size 0 to 3 carries. Kept above 2 RIV, so every
    mapped river is handed down to the finer tiles: the Rio Grande is a small
    river through dry country and was lost when only the great ones were. */
@@ -294,6 +294,27 @@ function pack(o){
   }
   return out;
 }
+/* ARMS OF THE SEA (3.54). A glaciated shore has an arm in every valley, and plane 1 knows only rivers of RIV and more. The third
+   plane's alpha says how far a place lies from the shore of the water that would stand over the lesser streams, were they drowned:
+   km, less the half width such a stream's valley gets, 0 to 254 for -4 to +4, 255 where there is none. The shader decides where.
+   Lesser streams are routed anew in every tile, so they are the PARENT's: its four children agree on them. */
+const armD=new Float32Array(NN), armS=new Int32Array(NN), armW=new Float32Array(NN), armX=new Float32Array(N), armA=new Float32Array(NN), armR=new Int32Array(NN);
+function arms(out,A,rec,level,row,col){       // A, rec: of the parent (level-1)
+  const pl=level-1, pr=row>>1, km=cellKm(pl), W=tileWin(pl,pr,0), nc=cols(pl,pr), T=Math.max(ARM,6*km*km), c=NN*8+3, x0=(col&1)*CORE/2+PAD/2, y0=(row&1)*CORE/2+PAD/2, m=Math.ceil(7/km),
+    mx=Math.ceil(7/km/Math.max(0.2,Math.cos((Math.abs(W.v+(pr*2<rows(pl)?0:1)*W.dv-0.5))*Math.PI)*KMU/(nc*CORE)/km));      // a cell is narrower toward the pole, so the same 7 km are more of them
+  const X0=Math.max(1,x0-mx), Y0=Math.max(1,y0-m), Y1=Math.min(N-1,y0+N/2+m); let any=false;
+  for(let y=0;y<N;y++){ const lat=(W.v+(y+0.5)/N*W.dv-0.5)*Math.PI; armX[y]=Math.max(0.2,KMU*Math.cos(lat)/(nc*CORE)/km); }
+  const X1=Math.min(N-1,x0+N/2+mx);
+  for(let i=0;i<NN;i++){ armS[i]=-1; armD[i]=1e9; if(A[i]>=T&&rec[i]!==i){ const q=Math.min(1,Math.log10(A[i]/T)/1.5), w=0.35+1.75*q*q*(3-2*q)+0.5*q; armS[i]=i; armW[i]=w; armD[i]=-w; any=true; } }
+  if(!any)return;
+  const look=(i,j)=>{ const k=armS[j]; if(k<0)return; const w=armX[(i/N)|0], r=rec[k], cx=(k%N)*w, cy=(k/N)|0, ex=(r%N)*w-cx, ey=((r/N)|0)-cy, px=(i%N)*w-cx, py=((i/N)|0)-cy, l=ex*ex+ey*ey;
+    let t=l>0?(px*ex+py*ey)/l:0; t=t<0?0:t>1?1:t; const ax=px-t*ex, ay=py-t*ey, d=Math.sqrt(ax*ax+ay*ay)*km-armW[k]; if(d<armD[i]){armD[i]=d;armS[i]=k;} };
+  for(let y=Y0;y<Y1;y++){ for(let x=X0;x<X1;x++){const i=y*N+x; look(i,i-1);look(i,i-N-1);look(i,i-N);look(i,i-N+1);} for(let x=X1-1;x>=X0;x--){const i=y*N+x; look(i,i+1);} }
+  for(let y=Y1-1;y>=Y0;y--){ for(let x=X1-1;x>=X0;x--){const i=y*N+x; look(i,i+1);look(i,i+N-1);look(i,i+N);look(i,i+N+1);} for(let x=X0;x<X1;x++){const i=y*N+x; look(i,i-1);} }
+  for(let y=0;y<N;y++){ const v=y0+y*0.5-0.25, yi=Math.min(N-2,Math.max(0,Math.floor(v))), fy=v-yi; for(let x=0;x<N;x++){ const u=x0+x*0.5-0.25, xi=Math.min(N-2,Math.max(0,Math.floor(u))), fx=u-xi, k=yi*N+xi;
+    const d=(Math.min(9,armD[k])*(1-fx)+Math.min(9,armD[k+1])*fx)*(1-fy)+(Math.min(9,armD[k+N])*(1-fx)+Math.min(9,armD[k+N+1])*fx)*fy; out[c+(y*N+x)*4]=d>=4?255:Math.max(0,Math.round((d+4)*31.75)); } }
+}
+const lowLand=z=>{ for(let i=0;i<NN;i++)if(z[i]>0&&z[i]<600)return true; return false; };     // an arm stands at most 560 m up its valley
 /* THE SAME, COMPILED (3.37): build/carve.c as WebAssembly, three to four times
    as fast. fast() gives what carve() and pack() give together, or null where
    the browser has no WebAssembly with 128-bit arithmetic: then the JavaScript
@@ -349,11 +370,11 @@ if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope){
     if(w){ const m=w.memory.buffer, F=(p,n)=>new Float32Array(m,p,n);
       unpack(inp,F(w.inp(),NN*8)); if(q.par)readPar(slabPar(b,SLAB.par),{d:F(w.pard(),NN),A:F(w.parA(),NN),rec:new Int32Array(m,w.parRec(),NN)});
       w.carve(q.level,q.row,q.col,q.par?1:0);
-      out.set(new Uint8Array(w.memory.buffer,w.px(),NN*12)); if(!top){ const n=w.memory.buffer; keepPar({d:new Float32Array(n,w.d(),NN),A:new Float32Array(n,w.A(),NN),rec:new Int32Array(n,w.rec(),NN)},slabPar(b,SLAB.par)); } }
-    else{ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
+      out.set(new Uint8Array(w.memory.buffer,w.px(),NN*12)); if(q.par&&lowLand(new Float32Array(w.memory.buffer,w.z(),NN))){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top){ const n=w.memory.buffer; keepPar({d:new Float32Array(n,w.d(),NN),A:new Float32Array(n,w.A(),NN),rec:new Int32Array(n,w.rec(),NN)},slabPar(b,SLAB.par)); } }
+    else{ const c=carve(q.level,q.row,q.col,unpack(inp),q.par?readPar(slabPar(b,SLAB.par)):null); out.set(pack(c)); if(q.par&&lowLand(c.z)){ readPar(slabPar(b,SLAB.par),{d:armD,A:armA,rec:armR}); arms(out,armA,armR,q.level,q.row,q.col); } if(!top)keepPar({d:c.d,A:c.A,rec:c.rec},slabPar(b,SLAB.par)); }
     root.postMessage({id:q.id,ms:performance.now()-t0,slab:b,par:!top},[b]); };
 }
-const api={SLAB,pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
+const api={SLAB,arms,pack,fast,unpack,keepPar,readPar,reliefOf,CORE,PAD,N,ROWS,LEVELS,cols,rows,cellKm,tileWin,parentOf,carve,P};
 root.TectonicCarve=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof self!=='undefined'?self:globalThis);

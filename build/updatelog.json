@@ -2,6 +2,28 @@
  "_note": "User-facing release notes. Newest first. Keep bullets short, concrete and in the reader's language -- what changed on screen, not which module changed. build_webdata.py copies this to web/updatelog.json. The September 2026 releases were once numbered 2.3-2.5 in the shipped copy while the August 5-9 releases 2.3-3.0 had never reached the site; reconciled 2026-09-08 as 3.1-3.3 after 3.0. This file is the only source: edit here, then build_webdata.py (or build_site.py) writes web/updatelog.json.",
  "releases": [
   {
+   "version": "3.54",
+   "date": "2 January 2027",
+   "title": "Fjords, lakes and a clearer blue",
+   "summary": "Fjords fill real valleys, lake country is full of small lakes, and the sea has lost its violet tint.",
+   "sections": [
+    {
+     "name": "Water",
+     "items": [
+      "Fjords stand in the valleys the rivers have cut, with side arms and natural shores that run down to the sea.",
+      "Country scoured by ice, such as Canada and Finland, is full of small dark lakes drawn out along the way the ice moved, and lakes have lost their even pale rim.",
+      "The sea is a clearer blue, close in, from afar and in ambient mode, and the pale line along shelf edges is softer."
+     ]
+    },
+    {
+     "name": "Repairs",
+     "items": [
+      "A straight seam in the sea floor at 50 Ma and a ruled row of islets at 720 Ma are gone, and a hard edge beside the snow at 450 Ma is softer."
+     ]
+    }
+   ]
+  },
+  {
    "version": "3.53",
    "date": "1 January 2027",
    "title": "One coast at a time",
