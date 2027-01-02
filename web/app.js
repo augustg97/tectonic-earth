@@ -204,9 +204,9 @@ function ensureBitmap(kind,i,force){
   // Elevation defines the world, then the kinds that define how time LOOKS
   // between keyframes (KIND_PRIORITY), then the rest.
   const pri=kind==='e'?20:(kind==='r'||kind==='v'||kind==='p')?15:10;
-  let t0=0;
+  let t0=0, arms;
   const p=fieldBlob(i,kind,pri)
-    .then(b=>{t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
+    .then(async b=>{if(kind==='d')arms=await riverArms(b); t0=performance.now();return createImageBitmap(b,{imageOrientation:'flipY',
       premultiplyAlpha:'none',colorSpaceConversion:'none'});})
     .then(bm=>{
       _bmPending.delete(key);
@@ -222,7 +222,7 @@ function ensureBitmap(kind,i,force){
         lim=Math.max(4,nb<0?1e9:Math.abs(nb-cur));   // closer than what's shown
       }
       if(Math.abs(i-cur)>Math.max(lim,_mapReach(cur))){bm.close&&bm.close();return;}
-      const e={bm,t:null,u:0,b:bm.width*bm.height*8};
+      const e={bm,arms,t:null,u:0,b:bm.width*bm.height*8};
       TEXCACHE.set(key,e);_texBytes+=e.b;_cacheTouch(e);
       _cacheEvict(key);
     })
@@ -274,6 +274,7 @@ function getTex(kind,i){
     if((kind==='e'||kind==='r')&&_sq.get('red')!=='0'){t.format=THREE.RedFormat;t.unpackAlignment=1;e.one=true;}
     t.needsUpdate=true;
     if(_BITMAPS&&kind!=='m'&&kind!=='p')t.onUpdate=()=>_bmShed(e);
+    if(e.arms)t.arms=e.arms;
     e.t=t;
   }
   _cacheTouch(e);
@@ -517,7 +518,7 @@ const FIELD_KINDS=[['e',()=>ELI],['r',()=>RNI],['m',()=>MOI],
                    ['w',()=>WLI],['d',()=>SFI],['o',()=>OCI],['v',()=>VLI],['p',()=>PLI],['i',()=>ICI],['t',()=>TCI],['b',()=>BMI],['g',()=>GMI],['f',()=>FRI],
                    ['q',()=>FQI],    // fold coordinates (build_foldphase.py), lossless WebP
                    ['x',()=>FXI]];   // drainage coordinates (build_drainphase.py), lossless WebP
-const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V;
+const fieldSrc=n=>(FIELD_BASE||'fields/')+n+'?v='+FIELD_V+(n.endsWith('_d.webp')||n==='phan_0000_i.webp'?'-357':'');   // outlet lines, today's glaciers (3.57)
 const _fieldTried=new Set();     // kind+i once a fetch has SETTLED, success or not
 const _fieldPending=new Map();   // kind+i -> in-flight promise, so nothing is asked for twice
 
@@ -4257,10 +4258,92 @@ function _poolProbe(ms){
   p.got.push(p.one/ms); if(p.got.length===POOL_TRY){ p.cores=+p.got.reduce((a,b)=>a+Math.min(1,b),0).toFixed(1); _workersSet(Math.max(_workers,Math.round(p.cores)-1)); }
 }
 function _workersSet(n){ if(_cg.G){_cg.was=n;return;} _workers=n; for(let i=_pyr.pool.length-1;i>=0&&_pyr.pool.length>n;i--)if(!_pyr.pool[i].load){_pyr.pool[i].terminate();_pyr.pool.splice(i,1);} }
+/* The field's optional outlet lines (3.57). Keep the decoded alpha for
+   drainage, including the parent tiles. A fork must never divert the trunk. */
+async function riverArms(blob){
+  const b=await blob.arrayBuffer(), v=new DataView(b);
+  for(let i=12;i+8<=b.byteLength;){
+    const n=v.getUint32(i+4,true);
+    if(v.getUint32(i)===0x41524d53 && i+8+n<=b.byteLength){ // ARMS
+      let j=i+8;
+      const end=j+n, word=()=>{ j+=2; return v.getInt16(j-2,true); }, arms=[];
+      while(j+8<=end){
+        const rank=word(), count=word(), line=[];
+        let x=word(), y=word();
+        if(count<2||j+4*count>end||rank<0||rank>3)return;
+        for(let k=0;k<count;k++)line.push([x+=word()/1024,y+=word()/1024]);
+        arms.push([rank,line]);
+      }
+      return arms;
+    }
+    i+=8+n+(n&1);
+  }
+}
+/* Snap the fork to the flowing bed on the way down the pyramid. Children
+   inherit that choice across tile edges, even when the fork is off tile.
+   Only the picture's spare alpha holds the distance from the bank (3.57). */
+function drawArms(t,px){
+  const T=TectonicCarve, N=T.N, src=t.arms;
+  t.arms=null;
+  const win=T.tileWin(t.L,t.r,t.c), km=T.cellKm(t.L), cx=(win.u+win.du/2)*2048, cy=(1-win.v-win.dv/2)*1024;
+  const sx=N/(2048*win.du), sy=N/(1024*win.dv), mid=(N-1)/2, wx=win.du*40030*Math.sin(Math.PI*cy/1024)/N;
+  const X=x=>mid+(x-cx-2048*Math.round((x-cx)/2048))*sx, Y=y=>mid+(cy-y)*sy;
+  for(const [rank,line] of src){
+    if(!line.some(([x,y])=>Math.abs(Y(y)-mid)<mid+12/km&&Math.abs(X(x)-mid)<mid+12/wx))continue;
+    let path=line;
+    const x0=X(line[0][0]), y0=Y(line[0][1]), r=Math.min(22,16*km);
+    if(Math.abs(x0-mid)+r/wx<=mid && Math.abs(y0-mid)+r/km<=mid){
+      // Take a wide fork upstream of the pools at the tip (3.57).
+      const tip=line[Math.min(6,line.length-1)], tx=(X(tip[0])-x0)*wx, ty=(Y(tip[1])-y0)*km;
+      const length=Math.max(.01,Math.hypot(tx,ty));
+      function through(x,y){
+        const cells=new Set([y*N+x]);
+        for(const i of cells){
+          const a=i%N, b=Math.floor(i/N);
+          if(Math.hypot((a-x)*wx,(b-y)*km)>Math.min(18,60*km))return true;
+          for(let j=Math.max(0,b-1);j<=Math.min(N-1,b+1);j++)for(let k=Math.max(0,a-1);k<=Math.min(N-1,a+1);k++){
+            const h=4*(N*N+j*N+k);
+            if(px[h]<=1&&px[h+1]>=130)cells.add(j*N+k);
+          }
+        }
+        return false;
+      }
+      let best=Infinity, dx=0, dy=0;
+      for(let y=Math.ceil(y0-r/km);y<=y0+r/km;y++)for(let x=Math.ceil(x0-r/wx);x<=x0+r/wx;x++){
+        const i=4*(N*N+y*N+x), q=px[i+1]*6.5/255;
+        if(px[i]>1||q<3.32)continue;
+        const ex=(x-x0)*wx, ey=(y-y0)*km, d=Math.hypot(ex,ey);
+        const cost=d+(rank?0.65:0)*(ex*tx+ey*ty)/length+r*Math.max(0,5.05+0.12*rank-q);
+        if(d<=r&&cost<best&&through(x,y)){best=cost;dx=(x-x0)/sx;dy=(y0-y)/sy;}
+      }
+      if(!isFinite(best)&&t.L===1)continue;
+      const len=Math.min(1.5*r,Math.hypot((X(line[line.length-1][0])-x0)*wx,(Y(line[line.length-1][1])-y0)*km));
+      path=line.map(([x,y])=>{
+        const k=Math.min(1,Math.hypot((X(x)-x0)*wx,(Y(y)-y0)*km)/Math.max(.01,len)), w=1-k*k*(3-2*k);
+        return [x+w*dx,y+w*dy];
+      });
+    }
+    (t.arms||(t.arms=[])).push([rank,path]);
+    const hw=[.30,.46,.77,1.2][rank], m=hw+1.6;
+    if(km>hw)continue;
+    let a=X(path[0][0]), b=Y(path[0][1]);
+    for(let j=1;j<path.length;j++){
+      const f=X(path[j][0]), g=Y(path[j][1]), dx=(f-a)*wx, dy=(g-b)*km, l=Math.max(1e-9,dx*dx+dy*dy);
+      const right=Math.min(N-1,Math.floor(Math.max(a,f)+m/wx)), top=Math.min(N-1,Math.floor(Math.max(b,g)+m/km));
+      for(let y=Math.max(0,Math.ceil(Math.min(b,g)-m/km));y<=top;y++)for(let x=Math.max(0,Math.ceil(Math.min(a,f)-m/wx));x<=right;x++){
+        const ex=(x-a)*wx, ey=(y-b)*km, k=Math.max(0,Math.min(1,(ex*dx+ey*dy)/l));
+        const i=4*(N*N+y*N+x)+3, d=Math.sqrt((ex-k*dx)**2+(ey-k*dy)**2);
+        px[i]=Math.min(px[i],Math.round(128+80*(d-hw)));
+      }
+      a=f;b=g;
+    }
+  }
+}
 function _pyrWorker(){
   const w=_cg.G?_cgWorker(_cg.G):new Worker('carve.js?v='+CARVE_V); w.load=0;
   w.onmessage=e=>{ if(e.data.probe){_poolProbe(e.data.ms);return;} w.load--; _pyr.flight--; _pyr.fell=0; const q=e.data, t=_pyr.jobs.get(q.id), B=TectonicCarve.SLAB, NN=TectonicCarve.N**2; _pyr.jobs.delete(q.id); if(!t){_slabBack(q.slab);return;} _pt('cut'+t.L,q.ms); if(!_pyr.slow&&!w.gpu&&!_cg.G&&_prof.cut1&&_prof.cut1[0]>=6&&_prof.cut1[1]>1500)_pyr.slow=true; _pt('wait',performance.now()-t.sent-q.ms);
     _parDrop(t); if(q.par){ t.par=_pars.pop()||new Uint8Array(NN*5); t.par.set(new Uint8Array(q.slab,B.par,NN*5)); }
+    if(t.arms)drawArms(t,new Uint8Array(q.slab,B.px,NN*12));
     _pxDrop(t); if(t.img&&!t.deep&&!t.plain&&!t.re)_slabBack(q.slab); else{ t.px=_pxs.pop()||new Uint8Array(NN*12); t.px.set(new Uint8Array(q.slab,B.px,NN*12)); _slabBack(q.slab); } t.state=3; _pyr.cut++; };
   /* One that falls over is replaced and its tiles are asked for again; only four in a row without a tile between them
      mean that carving does not work here (3.48). Until then the first fall ended it for good. */
@@ -4474,6 +4557,8 @@ function _pyrHarvest(rawMs){
     if(!land||(p&&!par)){ t.sea=!land; t.state=land?0:3; _pyr.flight--; _slabBack(slab); continue; }      // open sea; or the parent's ground was let go meanwhile
     let w=_pyr.pool[0]; if(_pyr.pool.length<_workers&&(!w||w.load>0)){w=_pyrWorker();_pyr.pool.push(w);} else for(const o of _pyr.pool)if(o.load<w.load)w=o;
     w.load++; t.state=2; t.sent=performance.now(); _pt('read',t.sent-t.asked); const id=++_pyr.jobN; t.wk=w; _pyr.jobs.set(id,t);
+    const u=mat.uniforms, source=pt||(u.mixf.value<0.5?u.surfA.value:u.surfB.value);
+    t.arms=source&&source.arms;   // same keyframe as the carved bed (3.57)
     if(par)new Uint8Array(slab,T.SLAB.par,n*n*5).set(par); w.postMessage({id,level:t.L,row:t.r,col:t.c,slab,par:!!par},[slab]);
   }
 }

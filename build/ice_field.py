@@ -1,6 +1,7 @@
 """Where the ice was: one small map per keyframe, `_i.webp` (3.28).
 
     python3 ice_field.py [--only 300,445] [--preview DIR]
+    python3 ice_field.py --refresh-present notes/phan_0000_i.webp new/fields/phan_0000_i.webp
 
 Until 3.27 ice was a temperature test, and the temperature is a function of
 latitude, so every sheet on land and every pack on the sea ended on a parallel:
@@ -25,8 +26,9 @@ outline is a reconstruction in the style of real sheets, and MODEL-GAPS says so.
 TODAY IS SURVEYED. At 0 Ma the land field is the distance to the real outline
 (Natural Earth's glaciated areas and Antarctic ice shelves, public domain, in
 present_ice.json), so Greenland, Ellesmere, Iceland, Svalbard and Patagonia
-have their own shapes. Ice masses under SHEET_KM2, and everything between 48 N
-and 48 S, are mountain glaciers: far smaller than a texel, so the shader places
+have their own shapes. Apart from the two Patagonian icefields, ice masses
+under SHEET_KM2 and everything between 48 N and 48 S are mountain glaciers:
+far smaller than a texel, so the shader places
 them by height, and this file tells it how far to move the glacier line there
 (blue less red, 20 m a step; every other file is grey, which means no move).
 
@@ -43,14 +45,76 @@ import sys
 
 import numpy as np
 from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+W, H = 1024, 512                # working grid
+SHIFT_M = 20.0
+
+
+def survey_fraction(x0, y0, w, h, min_area):
+    """Resolve even a narrow field crossing between texel centres (3.57)."""
+    k = 64
+    im = Image.new("L", (w * k, h * k))
+    draw = ImageDraw.Draw(im)
+    with open(os.path.join(HERE, "present_ice.json")) as src:
+        for poly in json.load(src):
+            x, y = np.array(poly[0]).reshape(-1, 2).T
+            if ((x.max()+180)*W/360 < x0 or (x.min()+180)*W/360 > x0+w or
+                    (90-y.min())*H/180 < y0 or (90-y.max())*H/180 > y0+h):
+                continue
+            area = abs(np.sum(x * np.roll(y, 1) - y * np.roll(x, 1))) * 0.5
+            area *= 111**2 * np.cos(np.radians(y.mean()))
+            if area > min_area:
+                for n, ring in enumerate(poly):
+                    u, v = np.array(ring).reshape(-1, 2).T
+                    draw.polygon(list(zip(((180 + u) * W / 360 - x0) * k,
+                                          ((90 - v) * H / 180 - y0) * k)), fill=int(n == 0))
+    return np.asarray(im).reshape(h, k, w, k).mean((1, 3))
+
+
+def present_ranges(g):
+    """Refine the two ranges in the packed land half, before WebP encoding (3.57)."""
+    # In the Karakoram the smoothed shift saturates even between icefields (3.57).
+    x0, y0 = int((180 + 73) * W / 360), int((90 - 38) * H / 180)
+    w, h = 18, 13
+    f = survey_fraction(x0, y0, w, h, 0)
+    j, i = np.indices(f.shape)
+    weight = np.clip(np.minimum.reduce([i, j, w-1-i, h-1-j]) / 3, 0, 1)
+    rgb = g[y0:y0+h, x0:x0+w]
+    shift = rgb[..., 2].astype(float) - rgb[..., 0]
+    target = np.clip(160 - 1760*f, -920, 160) / SHIFT_M
+    weight *= np.clip(-shift * SHIFT_M / 400, 0, 1)
+    rgb[..., 2] = np.clip(np.rint(rgb[..., 2] + weight * (target - shift)), 0, 255)
+
+    # Both Patagonian icefields straddle just two columns (3.57).
+    x0, y0 = int((180 - 77) * W / 360), int((90 + 44) * H / 180)
+    h, w = 30, 18
+    f = survey_fraction(x0, y0, w, h, 3000)
+    # Extend the signed field outside the northern cap for interpolation (3.57).
+    j, i = np.indices(f.shape)
+    dx = 40030 / W * np.cos(np.radians(90 - (y0 + j + 0.5) * 180 / H))
+    field = np.full_like(f, -8.0)
+    for y, x in zip(*np.where(f > 0.0)):
+        d = np.hypot((i - x) * dx, (j - y) * 20015 / H)
+        field = np.maximum(field, 2.8 * (f[y, x] - 0.33) - d / 10.0)
+    rgb = g[y0:y0+h, x0:x0+w]
+    delta = np.maximum(0, np.rint(128 + 10 * field) - np.maximum(48, rgb[..., 0]))
+    rgb[:] = rgb + delta[..., None]   # keep blue less red
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--refresh-present"]:
+    # Keep the decoded samples elsewhere, including the sea, bit for bit (3.57).
+    g = np.array(Image.open(sys.argv[2]).convert("RGB"))
+    present_ranges(g)
+    Image.fromarray(g).save(sys.argv[3], lossless=True, method=6)
+    sys.exit()
+
 from scipy import ndimage as ndi
 
 import crust_frame as CF
 from climate import climate_at
 
-HERE = os.path.dirname(os.path.abspath(__file__))
 FIELDS = os.path.join(HERE, "..", "web", "fields")
-W, H = 1024, 512                # working grid
 Z_RANGE = 8000.0
 TEMP_REF = -0.55
 CODE = 10.0
@@ -221,7 +285,6 @@ def centres_at(age):
 
 
 SHEET_KM2 = 600.0
-SHIFT_M = 20.0
 
 
 def present_mask(k=4):
@@ -417,6 +480,7 @@ def main():
             if age == 0:
                 g[:H, :, 0] = g[:H, :, 1] = np.clip(g[:H, :, 0], 48, 208)       # room for blue either side
                 g[:H, :, 2] = np.clip(g[:H, :, 0] + glacier_shift(*present_mask()) / SHIFT_M, 0, 255)
+                present_ranges(g)
             Image.fromarray(np.clip(g + 0.5, 0, 255).astype(np.uint8)).save(p, "WEBP", quality=96 if age == 0 else 86, method=6)
             tot += os.path.getsize(p)
         lf = AREA[land & (F > 0)].sum() / AREA[z >= 0].sum()
