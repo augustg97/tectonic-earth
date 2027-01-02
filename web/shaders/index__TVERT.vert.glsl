@@ -8,7 +8,7 @@ varying vec2 vQ; varying vec3 vP; varying vec4 vRect, vK; varying float vLay, vK
    and four turns of a sphere, in every layer of ground: on a large screen the dearest step of a frame in playback. Those maps have a point every
    20 to 40 km and the mesh of a tile one every 6, so between its corners the way back is straight. Only where two crusts meet (mvOne), near a
    pole or on a very coarse tile does a pixel still find it alone (vFine below 1). */
-varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine;
+varying vec2 vQb, vUn; varying vec4 vOf; varying vec3 vAp; varying float vGm, vFine, vOz;
 /*@motion*/
 vec3 fwdAt(vec2 q){
   vec2 n=vec2(textureSize(fwd,0)), s=vec2(fract(q.x),clamp(q.y,0.0,1.0))*n-0.5, i=floor(s), f=s-i; i+=0.5;
@@ -33,7 +33,7 @@ vec2 keptAt(sampler2D tr, vec3 x){
 }
 void main(){
   vec2 q=vec2(aRect.x+uv.x*aRect.z,clamp(aRect.y+uv.y*aRect.w,0.0,1.0));
-  vec2 mid=q; vQb=uv; vUn=q; vOf=vec4(0.0); vAp=vec3(0.0); vGm=mixf; vFine=0.0;
+  vec2 mid=q; vQb=uv; vUn=q; vOf=vec4(0.0); vAp=vec3(0.0); vGm=mixf; vFine=0.0; vOz=0.0;
   if(uMov>0.5){                                   // the whole tile is round the back
     vec4 m=texture2D(fwd,vec2(fract(aRect.x+0.5*aRect.z),clamp(aRect.y+0.5*aRect.w,0.0,1.0))); if(m.w>0.5&&dot(m.xyz,uCamP)<0.6){ gl_Position=vec4(2.0,2.0,2.0,1.0); return; }
     if(m.w>0.5){                                  // or out of the picture, by more than twice its own size
@@ -47,7 +47,7 @@ void main(){
     vec2 cell=max(vec2(textureSize(trc,0)),uWarp>0.5?vec2(textureSize(dispA,0)):vec2(1.0))*aRect.zw/16.0; vec2 un=mvUv(vP);
     if(max(cell.x,cell.y)<0.45&&max(abs(un.y-0.5),abs(q.y-0.5))<0.45){
       mvOne=1.0; un.x-=floor(un.x-mid.x+0.5); vUn=un;
-      if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; if(mvShare>=0.0) vGm=mix(vGm,mvShare,uPair); vOf=vec4(mvOff(un,mv.xy),mvOff(un,mv.zw)); }
+      if(uWarp>0.5&&uPair>0.004){ vec4 mv=mvWay(dispA,un)*uPair; vOz=mvOrder; if(mvShare>=0.0) vGm=mix(vGm,mvShare,uPair); vOf=vec4(mvOff(un,mv.xy),mvOff(un,mv.zw)); }
       vec4 at=mvRead(trc,un+vOf.xy); vAp=normalize(at.xyz+vec3(0.0,1e-9,0.0)); vec2 ru=mvUv(vAp); float du=ru.x-aRect.x-0.5*aRect.z; du-=floor(du+0.5);
       vQb=vec2(du/aRect.z+0.5,(ru.y-aRect.y)/aRect.w); vFine=mvOne*step(0.999,at.w)*step(max(abs(vQb.x-0.5),abs(vQb.y-0.5)),4.0);
     }
