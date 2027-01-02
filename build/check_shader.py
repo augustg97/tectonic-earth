@@ -45,7 +45,7 @@ SOURCES = {"FRAG": "index__FRAG.frag.glsl", "LFRAG": "index__LFRAG.frag.glsl", "
            # the halo (3.23): the air beyond the planet's edge, on both pages
            "HFRAG": "index__HFRAG.frag.glsl", "HVERT": "index__HVERT.vert.glsl"}
 # light shared by every lit surface, spliced here so shaders.js carries it whole
-INCLUDES = {"/*@air*/": "_air.glsl", "/*@icefront*/": "_icefront.glsl", "/*@iceshare*/": "_iceshare.glsl", "/*@motion*/": "_motion.glsl"}
+INCLUDES = {"/*@air*/": "_air.glsl", "/*@icefront*/": "_icefront.glsl", "/*@iceshare*/": "_iceshare.glsl", "/*@motion*/": "_motion.glsl", "/*@seablue*/": "_seablue.glsl"}
 # the JS source that carries each shader's material (app.js unless named here)
 JS_FOR = {"AFRAG": "ambient.html", "ACFRAG": "ambient.html"}
 MARKERS = {"/*@vnoise*/": "VN_NEW", "/*@cnoise*/": "CN_NEW"}
